@@ -217,11 +217,11 @@ class ListEditor(ttk.LabelFrame):
     permissions editor, beside their segments); on_change() is
     called when the list changes."""
 
-    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None):
+    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None, width=16):
         super().__init__(parent, text="" if bare else title, padding=0 if bare else 6, **({"style": "Bare.TLabelframe"} if bare else {}))
         self.title, self.browse, self.on_change = title, browse, on_change
         holder = ttk.Frame(self)  # long names and paths scroll sideways, a long list scrolls down
-        self.box = tk.Listbox(holder, height=height, width=16, exportselection=False, selectmode="extended")
+        self.box = tk.Listbox(holder, height=height, width=width, exportselection=False, selectmode="extended")
         down = ttk.Scrollbar(holder, command=self.box.yview)
         across = ttk.Scrollbar(holder, orient="horizontal", command=self.box.xview)
         self.box.configure(yscrollcommand=autohide_grid(down), xscrollcommand=autohide_grid(across))
@@ -551,8 +551,9 @@ def permissions_editor(parent, name, state):
     access.pack(fill="both", expand=True, pady=(10, 0))
 
     def lister(title, key, hint="", browse=None):
+        # a wide list: the dialog keeps the width at which the Permissions card above lays out in few rows
         return lambda parent, changed: ListEditor(parent, title, state.get(key, ()), hint, browse=browse, height=4, bare=True,
-                                                  on_change=changed)
+                                                  on_change=changed, width=36)
     lists = Segmented(access, (
         ("dirs", "Directories", lister("Directories", "dirs", "PATH or PATH:rw", browse="dir")),
         ("dbus_filter", "D-Bus names (talk)", lister("D-Bus names (talk)", "dbus_filter")),
