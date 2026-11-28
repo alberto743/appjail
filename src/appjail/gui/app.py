@@ -11,10 +11,10 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import cli, manifest, textsafe, tools
+from .. import cli, manifest, store, textsafe, tools
 from ..catalog import IndexProblem
 from ..permargs import PERMISSION_FLAGS
-from . import apps, argv, dialogs, files, icons, theme, worker
+from . import apps, argv, dialogs, files, geometry, icons, theme, worker
 from .dialogs import autohide_pack as autohide
 
 POLL_MS = 60
@@ -22,6 +22,10 @@ DARK_WAIT = 0.25  # seconds the window waits for the desktop's dark-mode setting
 KEEP = "(unchanged)"
 PAGES = (("apps", "Apps"), ("add", "Add"), ("search", "Search"), ("tools", "Tools"))
 LIST_ICON, CARD_ICON = 32, 64  # sides of an app's icon in the list and in the detail pane, at 96 dpi
+NARROW = 900  # window width below which the action groups lose their names
+ADD_COLUMNS = 1100  # window width from which the Add form takes two columns (back to one below this less HYSTERESIS)
+HYSTERESIS = 40
+PAGE_FRAME = 200  # the sidebar, the page's padding and the gap beside the list: the page is the window less this
 # how a line of output is coloured: (tag, prefix)
 LOG_TAGS = (("cmd", "$ appjail"), ("err", "error:"), ("warn", "! warning:"), ("note", "note:"), ("ok", "-- exit status 0 --"),
             ("err", "-- exit status"), ("err", "cancelled"))
@@ -78,11 +82,20 @@ class Scrolled(ttk.Frame):
 
 
 class App:
-    def __init__(self, root, dark=None):
+    def __init__(self, root, dark=None, state_path=None):
         self.root = root
         root.title(f"appjail {cli.version_string()}")
         # width caps are in pixels for a 96 dpi screen; Tk's scaling follows the real one, and so do the fonts
         self.scale = max(float(root.tk.call("tk", "scaling")) / (96 / 72), 1.0)
+        # the size is fixed before anything is built or shown: the window is mapped once, at this size, and the pages
+        # fit it (or scroll); nothing measures the layout to resize the window
+        self.state_path = state_path
+        self.saved = geometry.load_state(state_path) if state_path else {}
+        width, height, min_w, min_h = geometry.start_size(self.scale, root.winfo_screenwidth(), root.winfo_screenheight(),
+                                                          self.saved.get("size"))
+        root.geometry(f"{width}x{height}")
+        root.minsize(min_w, min_h)
+        self.start_width = width
         self.calls = queue.Queue()  # (function, result, error) of work done off the Tk thread, run by _poll
         asked = {}
         if dark is None:  # the portal usually answers at once; a slow one must not hold the window back
@@ -104,7 +117,9 @@ class App:
         self.names_before_add = None  # (names, rw) while an add waits for its file-types follow-up
         self.search_seq = 0  # the newest search; the results of an older one are dropped
         self.portals_pending = False
-        self.narrow = False  # below 900 pixels: the action groups lose their names, the list narrows
+        self.narrow = False  # the action groups lose their names
+        self.add_wide = width >= self.px(ADD_COLUMNS)  # the Add form in two columns, chosen before the window is shown
+        self.list_sized = False  # the list's starting width is set once, on the first fill
         self.images = {}  # PhotoImages by key; Tk forgets an image nobody holds
         self.icon_keys = {}  # app name: the icon_key its images were made from
         self.status = tk.StringVar(value="ready")
@@ -138,9 +153,10 @@ class App:
         self.progress = ttk.Progressbar(bar, mode="indeterminate", length=self.px(160))
         self.show("apps")
         self.refresh()
-        self._fit_window()
+        self._narrow(width)
         self.polling = root.after(POLL_MS, self._poll)
         root.bind("<Destroy>", self._closed, add="+")
+        root.protocol("WM_DELETE_WINDOW", self.close)
 
     def px(self, n):
         return self.theme.px(n)
@@ -315,6 +331,21 @@ class App:
             if self.polling is not None:  # None once the window is closing
                 self.polling = self.root.after(POLL_MS, self._poll)
 
+    def close(self):
+        """The user closes the window: keep its size and the list's width for the next start, then go."""
+        if self.state_path:
+            state = {"list_width": round(self.split.sashpos(0) / self.scale)}
+            try:
+                zoomed = bool(int(self.root.wm_attributes("-zoomed")))
+            except (tk.TclError, ValueError):
+                zoomed = False
+            if not zoomed:  # a maximised window keeps the size it had before
+                state["size"] = [round(self.root.winfo_width() / self.scale), round(self.root.winfo_height() / self.scale)]
+            elif "size" in self.saved:
+                state["size"] = list(self.saved["size"])
+            geometry.save_state(self.state_path, state)
+        self.root.destroy()
+
     def _closed(self, event):
         """The window is going: stop polling (Tk would report the pending call on a destroyed window)."""
         if event.widget is self.root and getattr(self, "polling", None):
@@ -428,47 +459,28 @@ class App:
     def filter_text(self):
         return self.filter.get().strip()
 
-    def _fit_window(self):
-        """Start at the size the layout asks for (the tallest page), so no button is hidden by default.
-        Rows that wrap (Flow, WrapLabel, the detail text) ask for more height the narrower they are, so the heights are
-        measured with each page shown at the starting width, not at the narrow width of the first layout."""
-        key = self.page.get()
-        main = self.paned.master
-        side = self.root.grid_slaves(row=0, column=0)[0]
-
-        def asked():  # what the window asks for with each page shown: the page's size plus the frame around it
-            sizes = []
-            for name in self.pages:
-                self.show(name)
-                self.root.update_idletasks()
-                self.add_scroll.fit()
-                self.card_scroll.fit()
-                self.root.update_idletasks()
-                # the paned window keeps the request its pane made first, so the pages' holder is measured instead
-                # (it is the only pane at the start: the output pane is added on request)
-                width = side.winfo_reqwidth() + main.winfo_reqwidth() - self.paned.winfo_reqwidth() + self.content.winfo_reqwidth()
-                height = max(side.winfo_reqheight(),
-                             main.winfo_reqheight() - self.paned.winfo_reqheight() + self.content.winfo_reqheight())
-                sizes.append((width, height))
-            self.show(key)
-            return max(w for w, _h in sizes), max(h for _w, h in sizes)
-
-        req_w, _ = asked()
-        width = min(max(req_w, int(1100 * self.scale)), self.root.winfo_screenwidth() - 40)
-        self.root.geometry(f"{width}x{self.root.winfo_screenheight() - 80}")  # the starting width, room for every page
-        _, req_h = asked()
-        height = min(req_h + 16, self.root.winfo_screenheight() - 80)
-        self.root.minsize(min(req_w, width), min(req_h, height))
-        self.root.geometry(f"{width}x{height}")
-
     def _fit_columns(self):
-        """The name column is as wide as the longest name, within a cap."""
+        """On the first fill the list starts as wide as its longest name (or as it was left), within a cap and a share of
+        the page; from then on the divider beside it decides, and the name column fills the list."""
+        if self.list_sized:
+            return
+        self.list_sized = True
         font = tkfont.nametofont("TkDefaultFont")
         names = [self.tree.item(k, "text") for k in self.tree.get_children()]
-        width = max([font.measure("Installed apps"), *(font.measure(n) for n in names)]) + self.px(LIST_ICON) + self.px(40)
-        cap = 170 if self.narrow else 300  # a narrow window gives the room to the actions
-        # not stretchable: Tk 9 fits a stretchable column to the width the list has, which is what the column asked for
-        self.tree.column("#0", width=min(width, int(cap * self.scale)), minwidth=self.px(120), stretch=False)
+        # the text, the icon with its margin, the list's border, the scroll bar and the gap beside the list
+        asked = max([font.measure("Filter apps  (Ctrl+F)"), *(font.measure(n) for n in names)]) + self.px(LIST_ICON) + self.px(54)
+        width = geometry.list_width(self.scale, asked, self.start_width - self.px(PAGE_FRAME), self.saved.get("list_width"))
+        self.list_pane.configure(width=width)
+
+    def _clamp_divider(self):
+        """The divider never hides the list nor squeezes the detail pane below their narrowest."""
+        total = self.split.winfo_width()
+        if total <= 1:
+            return
+        pos = self.split.sashpos(0)
+        want = geometry.clamp_list(self.scale, pos, total)
+        if want != pos:
+            self.split.sashpos(0, want)
 
     def _show_detail(self):
         """Fill the detail pane for the selected app (or the empty state)."""
@@ -529,13 +541,17 @@ class App:
         page, header = self._page("apps", "Apps", "")
         ttk.Button(header, text="Update all", command=lambda: self.run(argv.update_argv())).pack(side="right")
         ttk.Button(header, text="Refresh", command=self.refresh).pack(side="right", padx=self.px(8))
-        body = ttk.Frame(page)
-        body.pack(fill="both", expand=True)
-        body.columnconfigure(1, weight=1)
-        body.rowconfigure(0, weight=1)
-        # the list: icon and name; the rest is in the detail pane
-        left = ttk.Frame(body)
-        left.grid(row=0, column=0, sticky="ns", padx=(0, self.px(14)))
+        # the list and the detail pane, with a divider the user can drag
+        self.split = ttk.PanedWindow(page, orient="horizontal")
+        self.split.pack(fill="both", expand=True)
+        self.split.bind("<ButtonRelease-1>", lambda _e: self._clamp_divider(), add="+")
+        self.split.bind("<Configure>", lambda _e: self.root.after_idle(self._clamp_divider), add="+")
+        # the list: icon and name; the rest is in the detail pane. The pane sets its width, not the list's request
+        self.list_pane = ttk.Frame(self.split, width=self.px(geometry.LIST[0]))
+        self.list_pane.pack_propagate(False)
+        self.split.add(self.list_pane, weight=0)
+        left = ttk.Frame(self.list_pane)
+        left.pack(fill="both", expand=True, padx=(0, self.px(14)))
         self.filter = tk.StringVar()
         self.filter_entry = dialogs.HintEntry(left, "Filter apps  (Ctrl+F)", textvariable=self.filter, width=12)
         self.filter_entry.pack(fill="x", pady=(0, self.px(8)))
@@ -552,13 +568,14 @@ class App:
         scroll = ttk.Scrollbar(holder, command=self.tree.yview)
         self.tree.configure(yscrollcommand=autohide(scroll, self.tree, side="right", fill="y"))
         self.tree.pack(side="left", fill="both", expand=True)
+        self.tree.column("#0", minwidth=self.px(80), stretch=True)  # the name fills the list, as wide as the divider leaves it
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show_detail())
         self.tree.bind("<Double-1>", lambda _e: self._for_app(lambda a: self.launch(argv.run_argv(a))))
         self.tree.bind("<Return>", lambda _e: self._for_app(lambda a: self.launch(argv.run_argv(a))))
         # the detail pane: who the app is, what it is granted, and what can be done with it; it scrolls when the window
         # is too short for it (a small screen), so no button is ever cut off
-        card = ttk.Frame(body, style="Card.TFrame", padding=(self.px(18), self.px(14), self.px(8), self.px(14)))
-        card.grid(row=0, column=1, sticky="nsew")
+        card = ttk.Frame(self.split, style="Card.TFrame", padding=(self.px(18), self.px(14), self.px(8), self.px(14)))
+        self.split.add(card, weight=1)
         self.card_scroll = Scrolled(card)
         self.card_scroll.pack(fill="both", expand=True)
         inside = self.card_scroll.body
@@ -612,14 +629,16 @@ class App:
         self.root.bind("<Configure>", lambda e: e.widget is self.root and self._narrow(e.width), add="+")
 
     def _narrow(self, width):
-        narrow = width < int(900 * self.scale)
-        if narrow != self.narrow:
-            self.narrow = narrow
-            self._fit_columns()
+        """What follows the window's width: the action groups' names, and one or two columns in the Add form."""
+        self.narrow = width < self.px(NARROW)
+        wide = width >= self.px(ADD_COLUMNS) or (self.add_wide and width >= self.px(ADD_COLUMNS - HYSTERESIS))
+        if wide != self.add_wide:
+            self.add_wide = wide
+            self._add_columns()
         for label in self.group_labels:
-            if narrow and label.winfo_manager():
+            if self.narrow and label.winfo_manager():
                 label.grid_remove()
-            elif not narrow and not label.winfo_manager():
+            elif not self.narrow and not label.winfo_manager():
                 label.grid()
 
     def _fit_detail(self):
@@ -752,8 +771,8 @@ class App:
         self.add_scroll = Scrolled(page)
         self.add_scroll.pack(fill="both", expand=True)
         body = self.add_scroll.body
-        source = ttk.LabelFrame(body, text="Source")
-        source.pack(fill="x")
+        # Source, Permissions and Access: one below the other in a narrow window, in two columns in a wide one
+        source = self.add_source = ttk.LabelFrame(body, text="Source")
         top = ttk.Frame(source)
         top.pack(fill="x")
         self.kind = tk.StringVar(value="github")
@@ -788,8 +807,7 @@ class App:
                           style="Small.TLabel").pack(fill="x")
         self.kind.trace_add("write", lambda *_: self._kind_changed())
         self.flag = {}
-        grants = ttk.LabelFrame(body, text="Permissions")
-        grants.pack(fill="x", pady=(gap, 0))
+        grants = self.add_grants = ttk.LabelFrame(body, text="Permissions")
         flags_row = dialogs.Flow(grants, gap=gap, uniform=True)  # in columns, as many as fit
         flags_row.pack(fill="x")
         for flag in PERMISSION_FLAGS:
@@ -816,8 +834,8 @@ class App:
         dialogs.WrapLabel(grants, text="Window size: for the rootful Xwayland display. Limits: 2G, 200%, 512; empty for none.",
                           style="Small.TLabel").pack(fill="x", pady=(self.px(4), 0))
         # the lists, one at a time beside a column of segments; each segment counts its entries, so none is forgotten
-        access = ttk.LabelFrame(body, text="Access")
-        access.pack(fill="x", pady=(gap, 0))
+        access = self.add_access = ttk.LabelFrame(body, text="Access")
+        self._add_columns()
 
         def lister(title, hint="", browse=None):
             return lambda parent, changed: dialogs.ListEditor(parent, title, (), hint, browse=browse, bare=True, on_change=changed)
@@ -827,9 +845,9 @@ class App:
             ("dbus_own", "D-Bus names (own)", lister("D-Bus names (own)")),
             ("portals", "Privileged portals",
              lambda parent, changed: dialogs.PortalChecks(parent, "Privileged portals", (), "needs the portals permission",
-                                                          wrap=int(360 * self.scale), height=int(96 * self.scale), bare=True,
+                                                          wrap=int(160 * self.scale), height=int(96 * self.scale), bare=True,
                                                           on_change=changed)),
-            ("schemes", "URL schemes", lister("URL schemes", "gemini; links of these open the app"))))
+            ("schemes", "URL schemes", lister("URL schemes", "gemini, for gemini:// links"))))
         self.access_lists.pack(fill="both", expand=True)
         self.editors, self.segments, self.access = self.access_lists.editors, self.access_lists.segments, self.access_lists.current
         self._show_access = self.access_lists.show
@@ -847,6 +865,23 @@ class App:
         ttk.Entry(types, textvariable=self.mime, width=14).pack(side="left")
         menu.add(types)
         self._kind_changed()
+
+    def _add_columns(self):
+        """A wide window grows the form sideways: Source and Access on the left, Permissions on the right (the split
+        with the shortest tallest column, measured at 1366x768). A narrow one stacks Source, Permissions, Access."""
+        body, gap = self.add_scroll.body, self.px(10)
+        if self.add_wide:
+            self.add_source.grid(row=0, column=0, sticky="new", padx=0, pady=0)
+            self.add_access.grid(row=1, column=0, sticky="nsew", padx=0, pady=(gap, 0))
+            self.add_grants.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=(gap, 0), pady=0)
+        else:
+            self.add_source.grid(row=0, column=0, sticky="new", padx=0, pady=0)
+            self.add_grants.grid(row=1, column=0, rowspan=1, sticky="new", padx=0, pady=(gap, 0))
+            self.add_access.grid(row=2, column=0, sticky="nsew", padx=0, pady=(gap, 0))
+        body.columnconfigure(0, weight=1, uniform="add" if self.add_wide else "")
+        body.columnconfigure(1, weight=1 if self.add_wide else 0, uniform="add" if self.add_wide else "")
+        for row in (0, 1, 2):
+            body.rowconfigure(row, weight=1 if (self.add_wide and row == 1) or (not self.add_wide and row == 2) else 0)
 
     def _kind_changed(self):
         """Options that do not apply to the chosen source are greyed out, as the CLI refuses them."""
@@ -1055,6 +1090,6 @@ class App:
 
 def main():
     root = tk.Tk()
-    App(root)
+    App(root, state_path=store.data_dir() / "gui.json")  # kept out of the config directory, whose history is the apps'
     root.mainloop()
     return 0

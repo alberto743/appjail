@@ -31,17 +31,49 @@ lines and runs the same CLI.
   window decodes that file in Python, scales it and encodes a new PNG; Tk only ever decodes images appjail wrote. The
   decoding runs on a thread, since a large icon takes a moment in Python; an app without an icon gets a stand-in, a
   rounded square in a colour chosen by its name.
-- **Small screens, down to 800x600.** The window asks for the size of its tallest page, measured with each page shown at
-  the starting width: rows that wrap ask for more height when narrow, and measured in the first, narrow layout they
-  made the window start as tall as the screen allowed. Where the screen is shorter,
-  the Add form and the app's detail pane scroll (the Add… button stays in view); where it is narrower, rows of buttons
-  and fields wrap instead of being cut off, and below 900 pixels the action groups lose their names and the list
-  narrows. The Catalogs card on the Search page is closed until opened, and the permissions editor shows one list at a
-  time, as the Add page does (about 700x550, where it was 1014x765). A 1920x1080 screen at 200 % scaling is 960x540
-  and fits. A phone-sized screen would need a different, single-column layout; it is not attempted.
+- **A fixed starting size, shown once.** The window starts at 1200x840 (at 96 dpi, scaled with the screen), a
+  landscape shape, within the screen less 40 pixels across and 80 down for the desktop's panels and the title bar. The
+  size is set before the window is first shown, so it is mapped once and never resized while it settles. The 0.7.1 and
+  0.7.2 windows measured their pages instead, by showing each one and letting the window grow to it: rows that wrap
+  (the Add form's fields, the buttons) ask for more height the narrower they are, so the measure was taken twice, at
+  two widths. Every step resized a window already on screen, and under a window manager it was placed, moved and
+  resized up to eight times in its first second, sometimes from one monitor to the other (measured with mutter and two
+  virtual monitors). Measuring a hidden window does not work: Tk lays out nothing in a window that was never shown. X
+  reports two monitors as one screen; one more than twice as wide as tall is taken as monitors side by side, each 16:9
+  at its height. Monitors stacked one above the other are not told apart.
+- **Every page fits from a 1366x768 screen up.** There the window starts at 1200x688; the pages' heights, measured in
+  the Debian guest (DejaVu Sans, Tk 8.6) with the Catalogs card open and the tallest app's detail pane:
+
+  | page | needs at 1200 px wide | room at 1366x768 | room at 1920x1080 |
+  | --- | --- | --- | --- |
+  | Apps | 557 | 646 | 798 |
+  | Add, one column | 723 | 646 | 798 |
+  | Add, two columns | 633 | 646 | 798 |
+  | Search | 590 | 646 | 798 |
+  | Tools | 259 | 646 | 798 |
+
+  So the Add form takes two columns from 1100 pixels of window (Source and Access on the left, Permissions on the
+  right; the other split, Access alone on the right, made the left column 806 pixels tall), and back to one below 1060.
+  The choice is made before the window is shown, from its starting width. The list editors of the Access card put
+  their buttons beside the list and show their hint inside the empty entry, to fit half a page.
+- **Small screens, down to 800x600.** Where the screen is shorter, the Add form and the app's detail pane scroll (the
+  Add… button stays in view); where it is narrower, rows of buttons and fields wrap instead of being cut off, and below
+  900 pixels the action groups lose their names. The Catalogs card on the Search page is closed until opened, and the
+  permissions editor shows one list at a time, as the Add page does (about 700x550, where it was 1014x765). A 1920x1080
+  screen at 200 % scaling is 960x540 and fits. A phone-sized screen would need a different, single-column layout; it is
+  not attempted.
+- **The apps list has a divider.** The list starts as wide as its longest name (at most 360 pixels and 40 % of the
+  page) and the divider beside it can be dragged; the name column follows. It never hides the list (160 pixels) nor
+  squeezes the detail pane below 360.
+- **The window remembers its size and the divider** in `~/.local/share/appjail/gui.json`, written when the window is
+  closed (not when it is killed) and read at the next start, within the screen. A maximised window keeps the size it
+  had before. The file is not in `~/.config/appjail`, whose history records every change to the apps' manifests; a
+  window's size is not one. A file appjail did not write (another shape, a number out of range) is ignored.
 
 **Rejected.** A theme from PyPI, for the standard-library rule. Tk's own decoder for app icons: it would read bytes an
-app chose, in the host process, with no limit but the file's.
+app chose, in the host process, with no limit but the file's. Sizing the window from its pages at start (0.7.1, 0.7.2):
+the window flashed and jumped while it measured them. Restoring the window's position: the window manager places a new
+window on the monitor in use, and a saved position can be on a monitor that is gone.
 
 **Consequences.** The look is the same on every desktop rather than the desktop's own theme. Tk draws a 9-slice image by
 tiling its middle and, on X11, blends each tile through the X server, so the images are drawn larger than their corners

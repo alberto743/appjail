@@ -36,7 +36,8 @@ class WrapLabel(ttk.Label):
 
     def __init__(self, parent, **options):
         super().__init__(parent, justify="left", width=options.pop("width", 24), **options)  # asks for little: pack it to fill
-        self.bind("<Configure>", lambda e: self.configure(wraplength=max(e.width, 120)))
+        # ttk draws the text inside the label's border and padding: wrapping at the full width cut the last letters
+        self.bind("<Configure>", lambda e: self.configure(wraplength=max(e.width - 6, 120)))
 
 
 class HintEntry(ttk.Entry):
@@ -212,14 +213,15 @@ def _scrolled_listbox(parent, items, **options):
 
 class ListEditor(ttk.LabelFrame):
     """A list of strings with add and remove. browse="dir" or "file" adds a chooser; for directories a box makes the entry writable.
-    bare=True draws no frame or title and puts the controls beside the list (the Add page's Access card); on_change() is
+    bare=True draws no frame or title and lays the controls around the list (the Access cards of the Add page and the
+    permissions editor, beside their segments); on_change() is
     called when the list changes."""
 
-    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None):
+    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None, width=16):
         super().__init__(parent, text="" if bare else title, padding=0 if bare else 6, **({"style": "Bare.TLabelframe"} if bare else {}))
         self.title, self.browse, self.on_change = title, browse, on_change
         holder = ttk.Frame(self)  # long names and paths scroll sideways, a long list scrolls down
-        self.box = tk.Listbox(holder, height=height, width=16, exportselection=False, selectmode="extended")
+        self.box = tk.Listbox(holder, height=height, width=width, exportselection=False, selectmode="extended")
         down = ttk.Scrollbar(holder, command=self.box.yview)
         across = ttk.Scrollbar(holder, orient="horizontal", command=self.box.xview)
         self.box.configure(yscrollcommand=autohide_grid(down), xscrollcommand=autohide_grid(across))
@@ -230,19 +232,17 @@ class ListEditor(ttk.LabelFrame):
         self.box.grid(row=0, column=0, sticky="nsew")
         holder.columnconfigure(0, weight=1)
         holder.rowconfigure(0, weight=1)
-        if bare:
-            holder.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
-            controls, first = ttk.Frame(self), 0
-            controls.grid(row=0, column=1, sticky="nw")
-        else:
-            holder.grid(row=0, column=0, columnspan=3, sticky="nsew")
-            controls, first = self, 1
         self.var = tk.StringVar()
-        entry = ttk.Entry(controls, textvariable=self.var, width=22 if bare else 10)
+        self.writable = tk.BooleanVar()
+        if bare:
+            self._bare(holder, hint)
+            return
+        holder.grid(row=0, column=0, columnspan=3, sticky="nsew")
+        controls, first = self, 1
+        entry = ttk.Entry(controls, textvariable=self.var, width=10)
         entry.grid(row=first, column=0, sticky="ew")
         entry.bind("<Return>", lambda _e: self.add())
         ttk.Button(controls, text="Add", width=6, command=self.add).grid(row=first, column=1, padx=(4, 0))
-        self.writable = tk.BooleanVar()
         row = ttk.Frame(controls)
         row.grid(row=first + 1, column=0, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Button(row, text="Remove", command=self.remove).pack(side="left")
@@ -257,6 +257,25 @@ class ListEditor(ttk.LabelFrame):
             ttk.Label(controls, text=hint, style="Small.TLabel").grid(row=below, column=0, columnspan=3, sticky="w")
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
+
+    def _bare(self, holder, hint):
+        """The entry (its hint shown in it while empty) and Add above; the list with Remove, Browse… and the writable box
+        stacked at its right. It keeps the list wide in the half page the Add form gives it, and no taller than the
+        segments beside it."""
+        entry = HintEntry(self, hint, textvariable=self.var, width=12) if hint else ttk.Entry(self, textvariable=self.var, width=12)
+        entry.grid(row=0, column=0, sticky="ew")
+        entry.bind("<Return>", lambda _e: self.add())
+        ttk.Button(self, text="Add", command=self.add).grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        holder.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        side = ttk.Frame(self)
+        side.grid(row=1, column=1, sticky="new", padx=(6, 0), pady=(6, 0))
+        ttk.Button(side, text="Remove", command=self.remove).pack(fill="x")
+        if self.browse:
+            ttk.Button(side, text="Browse…", command=self.choose).pack(fill="x", pady=(4, 0))
+        if self.browse == "dir":
+            ttk.Checkbutton(side, text="writable (:rw)", variable=self.writable).pack(anchor="w", pady=(4, 0))
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
 
     def choose(self):
         from . import files  # here: files builds on this module
@@ -300,14 +319,24 @@ class PortalChecks(ttk.LabelFrame):
         scroll = ttk.Scrollbar(holder, command=canvas.yview)
         canvas.configure(yscrollcommand=scroll.set)
         inner = ttk.Frame(canvas)
-        canvas.create_window((0, 0), window=inner, anchor="nw")
+        window = canvas.create_window((0, 0), window=inner, anchor="nw")
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         self.checks = {}
+        boxes, notes = [], []
         for row, name in enumerate(PORTAL_OPT_IN):
             self.checks[name] = tk.BooleanVar(value=name in selected)
-            ttk.Checkbutton(inner, text=name, variable=self.checks[name], command=on_change).grid(row=row, column=0, sticky="nw")
-            ttk.Label(inner, text=PORTAL_DESCRIPTIONS[name], style="Small.TLabel", wraplength=wrap,
-                      justify="left").grid(row=row, column=1, sticky="w", padx=(6, 0), pady=1)
+            boxes.append(ttk.Checkbutton(inner, text=name, variable=self.checks[name], command=on_change))
+            boxes[-1].grid(row=row, column=0, sticky="nw")
+            notes.append(ttk.Label(inner, text=PORTAL_DESCRIPTIONS[name], style="Small.TLabel", wraplength=wrap, justify="left"))
+            notes[-1].grid(row=row, column=1, sticky="w", padx=(6, 0), pady=1)
+
+        def fit(width):  # the descriptions wrap at the width the canvas is given, not at a fixed one
+            canvas.itemconfigure(window, width=width)
+            wrap_at = max(width - max(b.winfo_reqwidth() for b in boxes) - 12, 120)
+            for note in notes:
+                if int(str(note.cget("wraplength")) or 0) != wrap_at:
+                    note.configure(wraplength=wrap_at)
+        canvas.bind("<Configure>", lambda e: fit(e.width), add="+")
         scroll.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
         canvas.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
@@ -522,8 +551,9 @@ def permissions_editor(parent, name, state):
     access.pack(fill="both", expand=True, pady=(10, 0))
 
     def lister(title, key, hint="", browse=None):
+        # a wide list: the dialog keeps the width at which the Permissions card above lays out in few rows
         return lambda parent, changed: ListEditor(parent, title, state.get(key, ()), hint, browse=browse, height=4, bare=True,
-                                                  on_change=changed)
+                                                  on_change=changed, width=36)
     lists = Segmented(access, (
         ("dirs", "Directories", lister("Directories", "dirs", "PATH or PATH:rw", browse="dir")),
         ("dbus_filter", "D-Bus names (talk)", lister("D-Bus names (talk)", "dbus_filter")),
@@ -531,8 +561,8 @@ def permissions_editor(parent, name, state):
         ("portal_interfaces", "Privileged portals",
          lambda parent, changed: PortalChecks(parent, "Privileged portals", state.get("portal_interfaces", ()), "needs the portals permission",
                                               wrap=240, height=110, bare=True, on_change=changed)),
-        ("schemes", "URL schemes", lister("URL schemes", "schemes", "gemini; links of these open the app")),
-        ("env", "Environment", lister("Environment", "env", "NAME=VALUE; plain text, no secrets"))))
+        ("schemes", "URL schemes", lister("URL schemes", "schemes", "gemini, for gemini:// links")),
+        ("env", "Environment", lister("Environment", "env", "NAME=VALUE (no secrets)"))))
     lists.pack(fill="both", expand=True)
     editors = lists.editors
     result = {"value": None}

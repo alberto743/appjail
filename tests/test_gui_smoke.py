@@ -13,7 +13,7 @@ import pytest
 tk = pytest.importorskip("tkinter")
 
 from appjail import grants
-from appjail.gui import app, dialogs
+from appjail.gui import app, dialogs, geometry
 from appjail.gui.console import Request
 
 
@@ -211,15 +211,36 @@ def test_the_list_fits_a_long_name_and_the_detail_pane_shows_the_rest(display, h
     root = tk.Tk()
     try:
         w = app.App(root)
-        root.update()  # the window at its starting size (while it is laid out, it can pass through the narrow layout)
+        root.update()
         assert not w.narrow
         from tkinter import font as tkfont
         font = tkfont.nametofont("TkDefaultFont")
-        assert int(w.tree.column("#0", "width")) >= font.measure("a-rather-long-application-name") + w.px(app.LIST_ICON)
+        needed = font.measure("a-rather-long-application-name") + w.px(app.LIST_ICON) + w.px(10)
+        assert int(w.tree.column("#0", "width")) >= needed  # on a 1024x768 screen, at the starting size
         w.tree.selection_set("a-rather-long-application-name")
         root.update()
         assert w.card_title.cget("text") == "a-rather-long-application-name"
         assert "github:o/App" in w.card_subtitle.cget("text")  # the version and the source, whole, wrapping when long
+    finally:
+        root.destroy()
+
+
+def test_the_divider_widens_the_list_and_keeps_both_sides(display, h):
+    h.add()
+    root = tk.Tk()
+    try:
+        w = app.App(root)
+        root.update()
+        start, total = w.split.sashpos(0), w.split.winfo_width()
+        w.split.sashpos(0, start + 80)
+        root.update()
+        assert int(w.tree.column("#0", "width")) > start  # the name column follows the divider
+        for pos in (0, total):  # dragged to either end, the divider comes back to where both sides keep their room
+            w.split.sashpos(0, pos)
+            w._clamp_divider()
+            root.update()
+            assert w.split.sashpos(0) >= w.px(geometry.LIST[0])
+            assert total - w.split.sashpos(0) >= w.px(geometry.CARD_MIN)
     finally:
         root.destroy()
 
@@ -381,9 +402,10 @@ def servers():
         proc.wait()
 
 
-@pytest.fixture(params=["1024x768", "800x600"])
+@pytest.fixture(params=["1366x768", "1024x768", "800x600"])
 def screen(request, servers, monkeypatch):
-    """A display at each supported smallest size (800x600 is the smallest the window is laid out for)."""
+    """A display at each small size: 1366x768 (a common laptop), 1024x768, 800x600 (the smallest the window is laid
+    out for)."""
     monkeypatch.setenv("DISPLAY", servers(request.param))
     return request.param
 
@@ -420,35 +442,115 @@ def test_every_control_is_reachable_at_the_starting_size(screen, h, dark):
                             root.update()
                             _assert_inside(widget, scroll.canvas, (screen, key, segment))
                     _assert_inside(widget, root, (screen, key, segment))
-        assert root.winfo_width() >= min(root.winfo_reqwidth(), root.winfo_screenwidth() - 40)
-        assert root.winfo_height() >= min(root.winfo_reqheight(), root.winfo_screenheight() - 80)
+        size = geometry.start_size(window.scale, root.winfo_screenwidth(), root.winfo_screenheight())[:2]
+        assert (root.winfo_width(), root.winfo_height()) == size
     finally:
         root.destroy()
 
 
-@pytest.mark.parametrize("installed", [False, True])
-def test_on_a_large_screen_the_window_starts_as_tall_as_its_tallest_page(servers, h, monkeypatch, installed):
-    """The heights are those of the pages at the starting width: rows that wrap at the narrow width of the first layout
-    must not make the window start as tall as the screen allows, and an installed app must not change it."""
-    monkeypatch.setenv("DISPLAY", servers("1920x1080"))
-    if installed:
-        h.add()
+MANY_GRANTS = ["--allow", "network", "--allow", "gpu", "--allow", "audio", "--allow", "portals", "--allow", "linger",
+               "--portal", "OpenURI"]
+
+
+@pytest.mark.parametrize("size", ["1366x768", "1920x1080"])
+@pytest.mark.parametrize("installed", [None, MANY_GRANTS])
+def test_at_the_starting_size_no_page_scrolls(servers, h, monkeypatch, size, installed):
+    """From a 1366x768 screen up, every page fits the window it starts in: nothing scrolls and every control is in
+    view, with the Catalogs card open and an app with many grants selected."""
+    monkeypatch.setenv("DISPLAY", servers(size))
+    if installed is not None:
+        h.add(extra=installed)
     root = tk.Tk()
     try:
         window = app.App(root, dark=False)
+        window.catalogs.open()
         root.update()
-        height = root.winfo_height()
-        assert height < root.winfo_screenheight() - 80
-        tallest = 0
         for key in window.pages:
             window.show(key)
             root.update()
-            tallest = max(tallest, window.pages[key].winfo_reqheight())
-            assert window.add_scroll.canvas.yview() == (0.0, 1.0) and window.card_scroll.canvas.yview() == (0.0, 1.0), key
-        chrome = height - window.content.winfo_height()  # the status line and its rule
-        assert tallest <= window.content.winfo_height() <= tallest + 16 + 2, (tallest, height, chrome)
+            root.update()
+            assert window.pages[key].winfo_reqheight() <= window.content.winfo_height(), (size, key)
+            scroll = {"add": window.add_scroll, "apps": window.card_scroll}.get(key)
+            if scroll is not None:
+                assert scroll.canvas.yview() == (0.0, 1.0), (size, key)
+            hidden = [str(e) for k, e in window.editors.items() if k != window.access.get()] if key == "add" else []
+            for widget in _controls(window.pages[key]):
+                if not any(str(widget).startswith(h) for h in hidden):
+                    _assert_inside(widget, window.content, (size, key))
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize("size", ["1920x1080", "1366x768", "1024x768", "800x600", "3840x1080"])
+def test_the_window_is_shown_once_at_its_starting_size(servers, h, monkeypatch, size):
+    """The size is fixed before the window is first shown: it is mapped once, and never resized while it settles
+    (a window that measured its pages by showing them flashed and jumped between monitors). Two monitors side by side
+    count as one."""
+    monkeypatch.setenv("DISPLAY", servers(size))
+    h.add()
+    root = tk.Tk()
+    seen = []
+    root.bind("<Map>", lambda e: e.widget is root and seen.append(("map", root.winfo_width(), root.winfo_height())), add="+")
+    root.bind("<Configure>", lambda e: e.widget is root and seen.append(("size", e.width, e.height)), add="+")
+    try:
+        window = app.App(root, dark=False)
+        for _ in range(20):
+            root.update()
+            time.sleep(0.01)
+        want = geometry.start_size(window.scale, root.winfo_screenwidth(), root.winfo_screenheight())[:2]
+        assert [kind for kind, *_ in seen].count("map") == 1, seen
+        assert {tuple(s) for _k, *s in seen} == {want}, seen
+        assert want[0] <= root.winfo_screenheight() * 16 // 9 - geometry.MARGIN[0]
+    finally:
+        root.destroy()
+
+
+def test_the_add_form_takes_two_columns_in_a_wide_window(window):
+    """Access beside Source in a wide window, below Permissions in a narrow one; a width at the threshold does not
+    switch it back and forth."""
+    root = window.root
+    window.show("add")
+    for width, wide in ((1300, True), (800, False), (app.ADD_COLUMNS - app.HYSTERESIS // 2, False), (1300, True),
+                        (app.ADD_COLUMNS - app.HYSTERESIS // 2, True)):
+        root.geometry(f"{window.px(width)}x700")
+        root.update()
+        root.update()
+        assert window.add_wide is wide, width
+        column = int(window.add_access.grid_info()["column"])
+        assert column == 0 and int(window.add_grants.grid_info()["column"]) == (1 if wide else 0), width
+
+
+def test_the_window_keeps_its_size_and_divider_for_the_next_start(display, h, tmp_path):
+    from appjail import history, store
+    state = tmp_path / "data" / "gui.json"
+    root = tk.Tk()
+    w = app.App(root, dark=False, state_path=state)
+    root.update()
+    root.geometry(f"{w.px(900)}x{w.px(600)}")
+    root.update()
+    w.split.sashpos(0, w.px(250))
+    root.update()
+    w.close()  # what the window manager's close button does
+    saved = geometry.load_state(state)
+    assert saved["size"] == (900, 600) and abs(saved["list_width"] - 250) <= 1
+    assert state.parent == store.data_dir() and history.log() == []  # not in the config directory, whose history is the apps'
+    root = tk.Tk()
+    try:
+        w = app.App(root, dark=False, state_path=state)
+        root.update()
+        assert (root.winfo_width(), root.winfo_height()) == (w.px(900), w.px(600))
+        assert abs(w.split.sashpos(0) - w.px(250)) <= 1
+    finally:
+        root.destroy()
+
+
+def test_without_a_state_file_the_window_neither_reads_nor_writes_one(display, h, tmp_path):
+    from appjail import store
+    root = tk.Tk()
+    w = app.App(root, dark=False)
+    root.update()
+    w.close()
+    assert not (store.data_dir() / "gui.json").exists()
 
 
 def test_on_a_tall_screen_the_add_form_does_not_scroll(window):

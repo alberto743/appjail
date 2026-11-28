@@ -142,9 +142,11 @@ tests/vm/sync.sh && tests/vm/ssh.sh 'cd ~/appjail && python3 tests/gui_screensho
 tests/vm/ssh.sh 'cd /tmp/shots && tar cf - .' | tar xf - -C SOMEWHERE
 ```
 
-800x600 is the smallest screen the window is laid out for (`test_gui_smoke.py` checks it, and 1024x768); a larger
-size shows the layout with room to spare. `--readme OUTDIR` instead of the size takes the four images of the README
-and the guide; when the window's look changes, take them again and replace those in `docs/assets/screenshots/`.
+800x600 is the smallest screen the window is laid out for (`test_gui_smoke.py` checks it, 1024x768 and 1366x768,
+where no page may scroll, and that the window is shown once at its starting size, also on a 3840x1080 screen that
+stands for two monitors); a larger size shows the layout with room to spare. `--readme OUTDIR` instead of the size
+takes the four images of the README and the guide; when the window's look changes, take them again and replace those
+in `docs/assets/screenshots/`.
 
 ## What the tests cover
 
