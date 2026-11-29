@@ -16,7 +16,8 @@ open a file; permissions and environment variables, and portals; the menu entry 
 history; reset the app's private home and remove it. Double-click an app (or press Return) to run it. **Add** installs
 from GitHub, a URL or a file, with every permission option and limit; options that do not apply to the chosen source are
 greyed out, and the directories, D-Bus names, portals and URL schemes are one list at a time, each showing how many
-entries it has. **Search** shows results from the catalogs, and "Add this app…" copies a hit into the Add form.
+entries it has; the app's environment variables have their own list, under the permissions. **Search** shows results
+from the catalogs, and "Add this app…" copies a hit into the Add form.
 **Tools** has the helpers, the version and the history of all apps.
 The window follows the desktop's dark or light preference (read from the Settings portal when it starts); the **Dark**
 switch at the bottom of the sidebar changes it until you close the window. An app's icon is the one its menu entry

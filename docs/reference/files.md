@@ -57,4 +57,4 @@ No other variable of yours reaches an app: the jail's environment is cleared and
 | `WAYLAND_DISPLAY`, `XDG_SESSION_TYPE` and toolkit hints (`GDK_BACKEND`, `QT_QPA_PLATFORM`, `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, `SDL_VIDEODRIVER`) | for a Wayland app; X11 values and `DISPLAY` for an Xwayland app; none with `display = none` |
 | `DBUS_SESSION_BUS_ADDRESS`, `PULSE_SERVER`, `GTK_USE_PORTAL`, `AT_SPI_BUS_ADDRESS` | only with the grants that need them |
 | `TERM`, `TERMINFO_DIRS` | with `raw_terminal` or `run --raw`: your `TERM`, and the host's terminfo directories; the `[env]` table may set them instead |
-| the names in the manifest's `[env]` table | as set with `perms --set-env`; never one of the names above, except `TERM` and `TERMINFO_DIRS` |
+| the names in the manifest's `[env]` table | as set with `add --env` or `perms --set-env`; never one of the names above, except `TERM` and `TERMINFO_DIRS` |

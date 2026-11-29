@@ -91,6 +91,8 @@ def build_parser():
                      help="also allow this privileged portal interface (needs --allow portals); repeatable")
     add.add_argument("--scheme", action="append", default=[], metavar="SCHEME",
                      help="offer the app as a handler of this URL scheme (needs --desktop to register it); repeatable")
+    add.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
+                     help="set an environment variable of the app (stored in the manifest in clear text); repeatable")
     add.add_argument("--allow", action="append", default=[], choices=PERMISSION_FLAGS,
                      help="grant a permission (repeatable); everything is denied unless granted")
     add.add_argument("--audio-mode", choices=manifest.AUDIO_MODES, default=manifest.DEFAULT_AUDIO_MODE,

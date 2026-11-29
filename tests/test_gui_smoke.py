@@ -83,6 +83,16 @@ def test_add_form_builds_the_expected_command(window, monkeypatch):
     assert seen == [["add", "o/App", "--dir", "~/x:rw", "--allow", "network"]]
 
 
+def test_add_form_passes_the_environment(window, monkeypatch):
+    seen = []
+    monkeypatch.setattr(window, "run", lambda command, label=None: seen.append(command))
+    window.source.set("o/App")
+    window.env_editor.var.set("MYAPP_USE_WAYLAND=1")
+    window.env_editor.add()
+    window._add()
+    assert seen == [["add", "o/App", "--env", "MYAPP_USE_WAYLAND=1"]]
+
+
 def test_add_form_passes_the_limits(window, monkeypatch):
     seen = []
     monkeypatch.setattr(window, "run", lambda command, label=None: seen.append(command))
@@ -558,7 +568,7 @@ def test_the_add_form_takes_two_columns_in_a_wide_window(window):
         root.update()
         assert window.add_wide is wide, width
         column = int(window.add_access.grid_info()["column"])
-        assert column == 0 and int(window.add_grants.grid_info()["column"]) == (1 if wide else 0), width
+        assert column == 0 and int(window.add_right.grid_info()["column"]) == (1 if wide else 0), width
 
 
 def test_the_window_keeps_its_size_and_divider_for_the_next_start(display, h, tmp_path):

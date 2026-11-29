@@ -31,6 +31,7 @@ appjail add --url URL [options]
 | `--dbus-own NAME` | let the app own this session-bus name; repeatable |
 | `--portal NAME` | also allow this privileged portal interface (needs `--allow portals`); repeatable |
 | `--scheme SCHEME` | offer the app as a handler of this URL scheme (stored in lower case, never `file`); repeatable. The menu entry made by `--desktop` or `desktop` registers it |
+| `--env NAME=VALUE` | set an environment variable of the app, in the manifest's `[env]` (plain text: no secrets); repeatable. The same names are refused as for `perms --set-env` |
 | `--audio-mode pipewire\|pulse` | with `--allow audio`: the private graph (default) or the host's Pulse socket |
 | `--display none\|wayland\|xwayland\|xwayland-rootful` | the display mode (default `wayland`) |
 | `--display-size WxH` | with `--display xwayland-rootful`: the size of its window (default 1280x800) |

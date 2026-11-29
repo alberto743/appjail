@@ -105,9 +105,11 @@ Nothing given to `run` is saved. Opening a file from the app's menu entry works 
 ## Environment variables
 
 An app runs with a cleared environment, so a variable your shell sets does not reach it. Some apps need one to start
-(an Electron launcher that picks Wayland only when asked, for example). Set it in the manifest:
+(an Electron launcher that picks Wayland only when asked, for example). Set it in the manifest, when you add the app or
+later:
 
 ```sh
+appjail add OWNER/REPO --env MYAPP_USE_WAYLAND=1
 appjail perms NAME --set-env MYAPP_USE_WAYLAND=1
 appjail perms NAME --unset-env MYAPP_USE_WAYLAND
 ```

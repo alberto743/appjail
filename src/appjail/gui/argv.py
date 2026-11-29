@@ -38,6 +38,7 @@ def add_argv(form):
     argv += _repeat("--dbus-own", form.get("dbus_own", ()))
     argv += _repeat("--portal", form.get("portals", ()))
     argv += _repeat("--scheme", form.get("schemes", ()))
+    argv += _repeat("--env", form.get("env", ()))
     argv += _repeat("--allow", form.get("allow", ()))
     if form.get("audio_mode") and form["audio_mode"] != manifest.DEFAULT_AUDIO_MODE:
         argv += ["--audio-mode", form["audio_mode"]]

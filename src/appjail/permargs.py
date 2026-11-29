@@ -213,8 +213,11 @@ def permission_changes(old, new):
     return lines
 
 
-def env_from_args(current, set_specs, unset_names):
-    """The [env] pairs after --unset-env and --set-env (NAME=VALUE), sorted by name."""
+ENV_IN_CLEAR = "the manifest is plain text and kept in git: do not store tokens or passwords in env"
+
+
+def env_from_args(current, set_specs, unset_names, flag="--set-env"):
+    """The [env] pairs after --unset-env and the NAME=VALUE options (perms' --set-env, add's --env), sorted by name."""
     env = dict(current)
     for name in unset_names:
         if name not in env:
@@ -223,13 +226,20 @@ def env_from_args(current, set_specs, unset_names):
     for spec in set_specs:
         key, eq, value = spec.partition("=")
         if not eq:
-            raise Abort(f"--set-env {spec}: expected NAME=VALUE")
+            raise Abort(f"{flag} {spec}: expected NAME=VALUE")
         try:
             grants.check_env(key, value)
         except manifest.ManifestError as e:
-            raise Abort(f"--set-env {key}: {e}") from e
+            raise Abort(f"{flag} {key}: {e}") from e
         env[key] = value
     return tuple(sorted(env.items()))
+
+
+def show_env(console, env):
+    """The [env] an install sets, with the reminder that the manifest is no place for secrets; nothing when empty."""
+    if env:
+        console.kv("Environment", ", ".join(f"{k}={v}" for k, v in env))
+        console.warn(ENV_IN_CLEAR)
 
 
 def env_lines(env):

@@ -809,7 +809,10 @@ class App:
                           style="Small.TLabel").pack(fill="x")
         self.kind.trace_add("write", lambda *_: self._kind_changed())
         self.flag = {}
-        grants = self.add_grants = ttk.LabelFrame(body, text="Permissions")
+        # Permissions with Environment below it: one column in a wide window, beside Source and Access
+        right = self.add_right = ttk.Frame(body)
+        grants = self.add_grants = ttk.LabelFrame(right, text="Permissions")
+        grants.pack(fill="x")
         flags_row = dialogs.Flow(grants, gap=gap, uniform=True)  # in columns, as many as fit
         flags_row.pack(fill="x")
         for flag in PERMISSION_FLAGS:
@@ -835,6 +838,10 @@ class App:
                 row.add(pair)
         dialogs.WrapLabel(grants, text="Window size: for the rootful Xwayland display. Limits: 2G, 200%, 512; empty for none.",
                           style="Small.TLabel").pack(fill="x", pady=(self.px(4), 0))
+        env = ttk.LabelFrame(right, text="Environment")
+        env.pack(fill="both", expand=True, pady=(gap, 0))
+        self.env_editor = dialogs.ListEditor(env, "Environment", (), "NAME=VALUE (no secrets)", bare=True)
+        self.env_editor.pack(fill="both", expand=True)
         # the lists, one at a time beside a column of segments; each segment counts its entries, so none is forgotten
         access = self.add_access = ttk.LabelFrame(body, text="Access")
         self._add_columns()
@@ -869,16 +876,17 @@ class App:
         self._kind_changed()
 
     def _add_columns(self):
-        """A wide window grows the form sideways: Source and Access on the left, Permissions on the right (the split
-        with the shortest tallest column, measured at 1366x768). A narrow one stacks Source, Permissions, Access."""
+        """A wide window grows the form sideways: Source and Access on the left, Permissions and Environment on the right
+        (the split with the shortest tallest column, measured at 1366x768). A narrow one stacks Source, Permissions and
+        Environment, Access."""
         body, gap = self.add_scroll.body, self.px(10)
         if self.add_wide:
             self.add_source.grid(row=0, column=0, sticky="new", padx=0, pady=0)
             self.add_access.grid(row=1, column=0, sticky="nsew", padx=0, pady=(gap, 0))
-            self.add_grants.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=(gap, 0), pady=0)
+            self.add_right.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=(gap, 0), pady=0)
         else:
             self.add_source.grid(row=0, column=0, sticky="new", padx=0, pady=0)
-            self.add_grants.grid(row=1, column=0, rowspan=1, sticky="new", padx=0, pady=(gap, 0))
+            self.add_right.grid(row=1, column=0, rowspan=1, sticky="new", padx=0, pady=(gap, 0))
             self.add_access.grid(row=2, column=0, sticky="nsew", padx=0, pady=(gap, 0))
         body.columnconfigure(0, weight=1, uniform="add" if self.add_wide else "")
         body.columnconfigure(1, weight=1 if self.add_wide else 0, uniform="add" if self.add_wide else "")
@@ -906,7 +914,7 @@ class App:
                     **{k: v.get().strip() for k, v in self.limits.items()},
                     desktop=self.desktop.get(), mime_all=self.mime_all.get(),
                     mime=self.mime.get().replace(",", " ").split(), rw=self.rw.get())
-        form.update({k: ed.values() for k, ed in self.editors.items()})
+        form.update({k: ed.values() for k, ed in self.editors.items()}, env=self.env_editor.values())
         form["allow_private_redirects"] = self.private_redirects.get()
         if not form["source"].strip():
             dialogs.notice(self.root, "Give a source first.")

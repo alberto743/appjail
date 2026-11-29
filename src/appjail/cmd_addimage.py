@@ -37,8 +37,10 @@ from .install import (
     swap_in,
 )
 from .permargs import (
+    env_from_args,
     permissions_from_args,
     require_network_isolation,
+    show_env,
     show_permissions,
 )
 from .services import Services
@@ -56,6 +58,7 @@ def cmd_add_file(args, console, svc=None, now=None):
     if not 0 < st.st_size <= MAX_ASSET:
         raise Abort(f"unexpected file size ({st.st_size} bytes)")
     perms = permissions_from_args(args)  # validates every option before anything is copied
+    env = env_from_args((), args.env, (), flag="--env")
     require_network_isolation(perms)
 
     console.kv("File", real)
@@ -63,6 +66,7 @@ def cmd_add_file(args, console, svc=None, now=None):
                f"{datetime.fromtimestamp(st.st_mtime, UTC).strftime('%Y-%m-%d %H:%M')} UTC")
     console.warn(NO_ORIGIN)
     show_permissions(console, perms)
+    show_env(console, env)
     fallback = ask_extractor(console, svc.extract_ok)
     if not console.confirm(f"Copy {real.name} into appjail's store as '{name}'?"):
         raise Abort("cancelled")
@@ -78,7 +82,7 @@ def cmd_add_file(args, console, svc=None, now=None):
         console.kv("sha256", digest + ("  (matches --sha256)" if tier == 4 else ""))
         record = manifest.Manifest(
             name=name, source=f"file:{real.name}", version=version_of(digest), sha256=digest, evidence_tier=tier,
-            published_at=timestamp(now), permissions=perms)
+            published_at=timestamp(now), permissions=perms, env=env)
         check_record(record, "this file")
         entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)
     finish_add(console, args, record, entries, size)
@@ -106,6 +110,7 @@ def cmd_add_url(args, console, svc=None, now=None):
     if not 0 < max_mib * 1024 ** 2 <= MAX_ASSET:
         raise Abort(f"--max-size must be between 1 and {MAX_ASSET // 1024 ** 2} MiB")
     perms = permissions_from_args(args)
+    env = env_from_args((), args.env, (), flag="--env")
     require_network_isolation(perms)
 
     console.kv("URL", url)
@@ -114,6 +119,7 @@ def cmd_add_url(args, console, svc=None, now=None):
                   else "but not to a private network address"))
     console.warn(NO_ORIGIN)
     show_permissions(console, perms)
+    show_env(console, env)
     fallback = ask_extractor(console, svc.extract_ok)
     if not console.confirm(f"Download {urlsplit(url).hostname} in a network-only jail?"):
         raise Abort("cancelled")
@@ -131,7 +137,7 @@ def cmd_add_url(args, console, svc=None, now=None):
         check_download_info(console, url, info, tier)
         record = manifest.Manifest(
             name=name, source=f"url:{url}", version=version_of(digest), sha256=digest, evidence_tier=tier,
-            published_at=timestamp(now), fingerprint=url_fingerprint(staged, info), permissions=perms)
+            published_at=timestamp(now), fingerprint=url_fingerprint(staged, info), permissions=perms, env=env)
         check_record(record, "this download")
         entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)
     finish_add(console, args, record, entries, size)
