@@ -23,6 +23,7 @@ from .cmd_desktop import forget, refresh_schemes
 from .console import Abort, human_size
 from .errors import RunError
 from .permargs import (
+    ENV_IN_CLEAR,
     PERMISSION_FLAGS,
     dbus_from_args,
     dirs_from_args,
@@ -293,7 +294,7 @@ def cmd_perms(args, console):
     for label, text in (*permission_changes(p, new.permissions), *env_changes(m.env, env)):
         console.kv("  " + label, text, width=10)
     if env != m.env:
-        console.warn("the manifest is plain text and kept in git: do not store tokens or passwords in env")
+        console.warn(ENV_IN_CLEAR)
     warn_new_grants(console, p, new.permissions)
     if not args.yes and not console.confirm("Save these permissions?"):
         raise Abort("cancelled")

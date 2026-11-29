@@ -10,8 +10,9 @@ private home, which `reset` deletes and `perms` does not show.
 **Options.** A file in the private home, documented; a fix in each launcher; an `[env]` table in the manifest; an
 `env` permission.
 
-**Decision.** An optional top-level `[env]` table of names and string values, edited with `perms --set-env NAME=VALUE`
-and `--unset-env NAME`, shown by `perms` and `list --long`, and recorded in the manifest's history. It is not a
+**Decision.** An optional top-level `[env]` table of names and string values, set at install with `add --env NAME=VALUE`
+(and the Environment list of the GUI's Add page) and edited with `perms --set-env NAME=VALUE` and `--unset-env NAME`,
+shown by `add`'s review, `perms` and `list --long`, and recorded in the manifest's history. It is not a
 permission: a variable grants no capability, so changing it asks no "this grants" warning (the usual confirmation
 stays). Names are `[A-Z_][A-Z0-9_]*`, at most 64 characters; values are at most 1024 characters without control
 characters (an empty value is allowed); at most 32 entries. The table is added last, and refused names are rejected when

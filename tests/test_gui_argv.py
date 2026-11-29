@@ -188,6 +188,12 @@ def test_open_is_read_only_unless_asked():
     assert command == ["open", "app", "--rw", "--", "/f/-x"] and parses(command).rw and parses(command).files == ["/f/-x"]
 
 
+def test_env_goes_to_add():
+    out = argv.add_argv({"source": "o/r", "env": ("A=1", "B=x y")})
+    assert out == ["add", "o/r", "--env", "A=1", "--env", "B=x y"]
+    assert parses(out).env == ["A=1", "B=x y"]
+
+
 def test_schemes_go_to_add_and_to_perms():
     out = argv.add_argv({"source": "o/r", "schemes": ("gemini", "gopher")})
     assert [a for i, a in enumerate(out) if a == "--scheme" or out[i - 1] == "--scheme"] == ["--scheme", "gemini", "--scheme", "gopher"]

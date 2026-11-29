@@ -17,8 +17,10 @@ from .install import (
     swap_in,
 )
 from .permargs import (
+    env_from_args,
     permissions_from_args,
     require_network_isolation,
+    show_env,
     show_permissions,
 )
 from .services import Services
@@ -89,6 +91,7 @@ def cmd_add(args, client, console, svc=None, now=None):
     name = new_app_name(args.name, args.source.partition("/")[2])
 
     perms = permissions_from_args(args)  # validates every option before any network access
+    env = env_from_args((), args.env, (), flag="--env")
     require_network_isolation(perms)
 
     info = client.repo_info(args.source)
@@ -100,6 +103,7 @@ def cmd_add(args, client, console, svc=None, now=None):
     release, asset = choose_release_asset(client, console, source, args)
     tier = show_asset_evidence(client, console, source, asset)
     show_permissions(console, perms)
+    show_env(console, env)
 
     fallback = ask_extractor(console, svc.extract_ok)
 
@@ -116,7 +120,7 @@ def cmd_add(args, client, console, svc=None, now=None):
         record = manifest.Manifest(
             name=name, source=manifest.github_source(source), asset_pattern=github.suggest_pattern(asset.name, release.tag),
             version=release.tag, sha256=digest, evidence_tier=tier, published_at=release.published_at,
-            owner_id=info.owner_id, permissions=perms,
+            owner_id=info.owner_id, permissions=perms, env=env,
             channel="pinned" if args.tag else "prerelease" if args.prerelease else "stable")
         check_record(record, "this release")
         entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)

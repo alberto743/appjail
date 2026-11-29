@@ -9,7 +9,17 @@ from appjail import cli, grants, manifest, runtimejail, store
 from appjail.errors import RunError
 from appjail.manifest import Manifest, ManifestError
 
-from .helpers import FakeClient, Script, build, release2, update
+from .helpers import (
+    FAKE_APPIMAGE,
+    FakeClient,
+    Script,
+    UrlServer,
+    build,
+    install_file,
+    install_url,
+    release2,
+    update,
+)
 
 
 def sample(**kw):
@@ -124,6 +134,40 @@ def test_perms_refuses_bad_env(h):
         with pytest.raises(cli.Abort):
             perms(*argv)
     assert saved().env == ()
+
+
+# -- add --env ---------------------------------------------------------------------------
+
+
+def test_add_sets_env_and_says_it_is_in_clear_text(h):
+    c = h.add(extra=("--env", "MYAPP_USE_WAYLAND=1", "--env", "B=2"))
+    assert saved().env == (("B", "2"), ("MYAPP_USE_WAYLAND", "1"))
+    assert "B=2, MYAPP_USE_WAYLAND=1" in c.text and "plain text" in c.text
+    assert "plain text" not in h.add(source="o/Other", extra=("--name", "other")).text
+
+
+@pytest.mark.parametrize("spec", ["NOVALUE", "PATH=/x", "LD_PRELOAD=/x.so", "lower=1"])
+def test_add_refuses_bad_env_before_any_network_access(h, spec):
+    client = FakeClient()
+    with pytest.raises(cli.Abort, match="--env"):
+        h.add(client=client, extra=("--env", spec))
+    assert client.calls == []
+    h.assert_nothing_installed()
+
+
+def test_add_file_sets_env_and_refuses_a_bad_one(h, tmp_path):
+    image = tmp_path / "App.AppImage"
+    image.write_bytes(FAKE_APPIMAGE)
+    with pytest.raises(cli.Abort, match="--env PATH"):
+        install_file(h, image, "--env", "PATH=/x")
+    h.assert_nothing_installed()
+    install_file(h, image, "--env", "A=1")
+    assert saved().env == (("A", "1"),)
+
+
+def test_add_url_sets_env(h):
+    install_url(h, UrlServer(), "--env", "A=2")
+    assert saved().env == (("A", "2"),)
 
 
 def test_env_survives_a_permission_change_and_an_update(h):
