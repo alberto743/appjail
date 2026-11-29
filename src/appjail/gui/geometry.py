@@ -1,10 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-"""The window's starting size and the little it remembers between runs. No Tk here: the window passes in what it knows
-(its scale, the screen's size) and gets numbers back, so the size is fixed before the window is first shown."""
+"""The window's scale, its starting size and the little it remembers between runs. No Tk here: the window passes in
+what it knows (Tk's dpi, the text's line height, the screen's size, the pointer) and gets numbers back, so the size is
+fixed before the window is first shown. The monitors are read from `xrandr --listmonitors` when it is installed."""
 
 import json
+import re
+import shutil
+import subprocess
 
 from .. import store
 
@@ -17,6 +21,51 @@ CARD_MIN = 360  # the detail pane beside the list never gets narrower
 LIST_SHARE = 0.4  # at start the list takes at most this share of the page
 STATE_KEYS = {"size", "list_width"}
 STATE_MAX = 10000  # a saved number beyond this is not a size
+LINE = 17  # the height of a line of text the layout was drawn for (DejaVu Sans 10 pt at 96 dpi), in pixels
+MONITOR = re.compile(r"^\s*\d+:\s+\+?(\*?)\S*\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)")
+
+
+def window_scale(dpi_scale, linespace):
+    """The window's scale: Tk's own (from the screen's dpi) or the text's, whichever is larger. A desktop at 200 %
+    may report 96 dpi to X clients and still have fontconfig draw text at 192: the line height tells, and the layout
+    follows it. Rounded to a half, so a font with a taller line than DejaVu Sans does not change it."""
+    return max(dpi_scale, round(2 * linespace / LINE) / 2, 1.0)
+
+
+def parse_monitors(text):
+    """[(x, y, width, height, primary)] from `xrandr --listmonitors`."""
+    found = []
+    for line in text.splitlines():
+        m = MONITOR.match(line)
+        if m:
+            star, w, h, x, y = m.groups()
+            found.append((int(x), int(y), int(w), int(h), star == "*"))
+    return found
+
+
+def read_monitors():
+    """The monitors X knows of, or [] when `xrandr` is missing or says nothing usable."""
+    tool = shutil.which("xrandr")
+    if not tool:
+        return []
+    try:
+        out = subprocess.run([tool, "--listmonitors"], capture_output=True, text=True, timeout=2, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return parse_monitors(out)
+
+
+def pick_monitor(monitors, pointer, screen_w, screen_h):
+    """(width, height) of the monitor the window will probably open on: the one under the pointer, else the primary,
+    else the first. Without monitors, a guess from the screen."""
+    if not monitors:
+        return monitor(screen_w, screen_h)
+    px_, py = pointer
+    for x, y, w, h, _ in monitors:
+        if x <= px_ < x + w and y <= py < y + h:
+            return w, h
+    x, y, w, h, _ = next((m for m in monitors if m[4]), monitors[0])
+    return w, h
 
 
 def monitor(screen_w, screen_h):
@@ -28,9 +77,10 @@ def monitor(screen_w, screen_h):
     return screen_w, screen_h
 
 
-def start_size(scale, screen_w, screen_h, saved=None):
-    """(width, height, min_width, min_height) in screen pixels: the saved size or the design size, within the screen."""
-    w, h = monitor(screen_w, screen_h)
+def start_size(scale, screen_w, screen_h, saved=None, on=None):
+    """(width, height, min_width, min_height) in screen pixels: the saved size or the design size, within the monitor
+    `on` (width, height), or a guess from the screen."""
+    w, h = on or monitor(screen_w, screen_h)
     cap_w, cap_h = w - MARGIN[0], h - MARGIN[1]
     want = saved if saved is not None else DESIGN
     min_w, min_h = (min(px(n, scale), cap) for n, cap in zip(MINIMUM, (cap_w, cap_h)))

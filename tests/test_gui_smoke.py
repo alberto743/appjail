@@ -3,10 +3,13 @@
 
 """Builds the real window under a virtual X server (Xvfb); skipped where tkinter or Xvfb is missing."""
 
+import json
 import os
 import shutil
 import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -479,6 +482,44 @@ def test_at_the_starting_size_no_page_scrolls(servers, h, monkeypatch, size, ins
                     _assert_inside(widget, window.content, (size, key))
     finally:
         root.destroy()
+
+
+HIDPI_FONTS = """<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+<match target="pattern"><edit name="dpi" mode="assign"><double>192</double></edit></match></fontconfig>
+"""
+HIDPI_CHECK = """
+import json, tkinter as tk
+from appjail.gui import app
+root = tk.Tk()
+window = app.App(root, dark=False)
+window.catalogs.open()
+root.update()
+needs = {}
+for key in window.pages:
+    window.show(key)
+    root.update()
+    root.update()
+    needs[key] = window.pages[key].winfo_reqheight()
+print(json.dumps({"scale": window.scale, "size": [root.winfo_width(), root.winfo_height()], "room": window.content.winfo_height(),
+                  "line": window.theme.fonts["strong"].metrics("linespace"), "needs": needs}))
+root.destroy()
+"""
+
+
+def test_text_drawn_at_twice_the_dpi_doubles_the_layout(servers, h, tmp_path):
+    """A desktop at 200 % may tell X clients the screen is 96 dpi while fontconfig draws text at 192: the window
+    follows the text, so its pages fit as they do at 100 %, instead of text twice as large in a layout that is not.
+    Fontconfig reads its configuration once per process, hence the child."""
+    (tmp_path / "fonts.conf").write_text(HIDPI_FONTS)
+    h.add()
+    env = {**os.environ, "DISPLAY": servers("3840x2160"), "FONTCONFIG_FILE": str(tmp_path / "fonts.conf"),
+           "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(app.__file__).parents[2]), os.environ.get("PYTHONPATH")]))}
+    out = json.loads(subprocess.run([sys.executable, "-c", HIDPI_CHECK], env=env, capture_output=True, text=True, check=True,
+                                    timeout=120).stdout)
+    assert out["line"] >= 2 * geometry.LINE - 4  # the configuration took: the text is twice as tall
+    assert out["scale"] == 2.0 and out["size"] == [2400, 1680]
+    assert all(need <= out["room"] for need in out["needs"].values()), out
 
 
 @pytest.mark.parametrize("size", ["1920x1080", "1366x768", "1024x768", "800x600", "3840x1080"])

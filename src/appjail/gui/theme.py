@@ -13,7 +13,13 @@ from tkinter import ttk
 
 from .. import portal
 from ..errors import RunError
-from . import icons
+from . import geometry, icons
+
+
+def scale_of(widget):
+    """How much larger than at 96 dpi the window is drawn: from Tk's dpi, or from the text when it is larger."""
+    dpi = float(widget.tk.call("tk", "scaling")) / (96 / 72)
+    return geometry.window_scale(dpi, tkfont.nametofont("TkDefaultFont", root=widget).metrics("linespace"))
 
 LIGHT = {
     "bg": "#ffffff", "side": "#f1f5f9", "border": "#e2e8f0", "line": "#cbd5e1", "text": "#0f172a", "muted": "#64748b",

@@ -20,10 +20,10 @@ entries it has. **Search** shows results from the catalogs, and "Add this app…
 **Tools** has the helpers, the version and the history of all apps.
 The window follows the desktop's dark or light preference (read from the Settings portal when it starts); the **Dark**
 switch at the bottom of the sidebar changes it until you close the window. An app's icon is the one its menu entry
-installed; an app without a menu entry shows a coloured square. The window opens at 1200x840, or what the screen
-allows; from a 1366x768 screen up, nothing in it scrolls, and a wide window puts the Add form in two columns. It
-remembers its size and the divider when you close it, in `~/.local/share/appjail/gui.json` (delete the file to go
-back to the starting size). It works on screens down to 800x600: where it is short, the Add form and the app's detail
+installed; an app without a menu entry shows a coloured square. The window opens at 1200x840 (twice that on a desktop at
+200 %, following the size of its text), or what the monitor it opens on allows; from a 1366x768 screen up, nothing in
+it scrolls, and a wide window puts the Add form in two columns. It remembers its size and the divider when you close
+it, in `~/.local/share/appjail/gui.json` (delete the file to go back to the starting size). It works on screens down to 800x600: where it is short, the Add form and the app's detail
 pane scroll (the Add… button stays in view), and where it is narrow, rows of buttons wrap. The **Catalogs** card on
 the Search page opens when you click its title. Files and folders are chosen in the window's own chooser (places on
 the left, folders first, AppImages only unless you pick "All files", **Hidden files** to show dot files), and its

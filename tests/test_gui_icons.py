@@ -151,6 +151,20 @@ def test_app_icon_gives_each_size_with_its_margin_as_a_png_pngclean_accepts():
     assert icons.app_icon(b"nope", (32,)) is None
 
 
+@pytest.mark.parametrize(("width", "height", "radius", "border", "line"), [
+    (160, 48, 8, "#cbd5e1", 1.0), (333, 100, 16, "#cbd5e1", 2.0), (400, 300, 10, "#e2e8f0", 1.04), (96, 24, 9, None, 1.0),
+    (4, 120, 4, None, 1.0), (120, 4, 4, None, 1.0), (20, 20, 8, "#000000", 1.0), (21, 300, 3, "#000000", 1.5)])
+def test_a_frame_is_the_same_as_one_drawn_in_full(width, height, radius, border, line):
+    """frame() draws its corners and repeats the straight middle: the pixels are those of a full drawing."""
+    full = icons.Canvas(width, height)
+    if border:
+        full.paint(icons.rounded_rect(0, 0, width, height, radius), border)
+        full.paint(icons.rounded_rect(line, line, width - line, height - line, max(radius - line, 0)), "#ffffff")
+    else:
+        full.paint(icons.rounded_rect(0, 0, width, height, radius), "#ffffff")
+    assert icons.frame(width, height, radius, "#ffffff", border, line) == full.png()
+
+
 def test_drawn_images_are_valid_and_the_stand_in_depends_only_on_the_name():
     for png in (icons.frame(20, 20, 8, "#ffffff", "#000000"), icons.logo(64), icons.check(18, "#ffffff", "#000000", margin=7),
                 icons.radio(18, None, "#0369a1", "#ffffff"), icons.switch(20, "#0369a1", "#ffffff", 8)):

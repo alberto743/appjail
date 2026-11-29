@@ -85,14 +85,16 @@ class App:
     def __init__(self, root, dark=None, state_path=None):
         self.root = root
         root.title(f"appjail {cli.version_string()}")
-        # width caps are in pixels for a 96 dpi screen; Tk's scaling follows the real one, and so do the fonts
-        self.scale = max(float(root.tk.call("tk", "scaling")) / (96 / 72), 1.0)
+        # sizes are in pixels for a 96 dpi screen, multiplied by the scale: Tk's dpi, or the text's size when larger
+        self.scale = theme.scale_of(root)
         # the size is fixed before anything is built or shown: the window is mapped once, at this size, and the pages
         # fit it (or scroll); nothing measures the layout to resize the window
         self.state_path = state_path
         self.saved = geometry.load_state(state_path) if state_path else {}
+        on = geometry.pick_monitor(geometry.read_monitors(), root.winfo_pointerxy(), root.winfo_screenwidth(),
+                                   root.winfo_screenheight())
         width, height, min_w, min_h = geometry.start_size(self.scale, root.winfo_screenwidth(), root.winfo_screenheight(),
-                                                          self.saved.get("size"))
+                                                          self.saved.get("size"), on)
         root.geometry(f"{width}x{height}")
         root.minsize(min_w, min_h)
         self.start_width = width

@@ -17,7 +17,7 @@ from pathlib import Path
 from tkinter import ttk
 
 from .. import textsafe
-from . import dialogs, icons
+from . import dialogs, icons, theme
 
 MAX_ENTRIES = 5000  # a folder with more is listed in part, and says so
 ALL = ("All files", "*")
@@ -74,7 +74,7 @@ class Chooser:
         self.patterns = [*patterns, ALL] if not directory else [ALL]
         self.result = None
         self.top = top = dialogs._modal(parent, title)
-        scale = max(float(parent.tk.call("tk", "scaling")) / (96 / 72), 1.0)
+        scale = theme.scale_of(parent)
         px = lambda n: max(round(n * scale), 1)
         self.images = {"dir": self._image(icons.folder(px(18), px(6))), "file": self._image(icons.document(px(18), px(6)))}
         frame = ttk.Frame(top, padding=dialogs.PAD)

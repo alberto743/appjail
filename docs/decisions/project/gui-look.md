@@ -39,8 +39,21 @@ lines and runs the same CLI.
   two widths. Every step resized a window already on screen, and under a window manager it was placed, moved and
   resized up to eight times in its first second, sometimes from one monitor to the other (measured with mutter and two
   virtual monitors). Measuring a hidden window does not work: Tk lays out nothing in a window that was never shown. X
-  reports two monitors as one screen; one more than twice as wide as tall is taken as monitors side by side, each 16:9
-  at its height. Monitors stacked one above the other are not told apart.
+  reports every monitor as one screen (a 4K monitor above a laptop's panel is a 3840x3888 screen), so the window reads
+  the monitors from `xrandr --listmonitors` and fits the one under the pointer (else the primary). Without `xrandr`,
+  a screen more than twice as wide as tall is taken as monitors side by side, each 16:9 at its height; monitors
+  stacked one above the other are then not told apart.
+- **The scale follows the text.** Sizes are pixels at 96 dpi, multiplied by a scale. Tk's own scale comes from the
+  dpi X reports, but GNOME at 200 % tells X clients 96 dpi while fontconfig draws their text at 192: the text was
+  twice as tall in a layout that was not, and the Apps and Add pages needed 1041 and 1204 pixels in a window of 840.
+  So the scale is the larger of Tk's and the text's line height over 17 pixels (DejaVu Sans 10 pt at 96 dpi, which
+  the layout was drawn for), rounded to a half: a font with a taller line (Noto Sans: 20) leaves it at 1, text at
+  192 dpi makes it 2 and the window 2400x1680. Comparing a font asked for in points with one asked for in pixels does
+  not tell: Tk turns pixels into points, and both double.
+- **The theme is drawn in a fraction of a second.** The images are painted pixel by pixel in Python, which took about
+  1.1 s of a 1.3 s start at 100 %, four times that at 200 %. A rounded frame is the same all along its straight edges,
+  so only a frame just large enough for its corners is painted, and its middle row and column are repeated to the
+  size asked for: the same pixels, and the window shows in about 0.45 s (0.6 s at 200 %).
 - **Every page fits from a 1366x768 screen up.** There the window starts at 1200x688; the pages' heights, measured in
   the Debian guest (DejaVu Sans, Tk 8.6) with the Catalogs card open and the tallest app's detail pane:
 

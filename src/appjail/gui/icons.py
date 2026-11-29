@@ -206,14 +206,17 @@ class Canvas:
                     p[3] = cover + p[3] * keep
         return self
 
-    def png(self):
+    def rgba(self):
         out = bytearray()
         for r, g, b, a in self.px:
             if a:
                 out += bytes((round(r / a * 255), round(g / a * 255), round(b / a * 255), round(a * 255)))
             else:
                 out += b"\0\0\0\0"
-        return encode_png(self.width, self.height, out)
+        return bytes(out)
+
+    def png(self):
+        return encode_png(self.width, self.height, self.rgba())
 
 
 def rounded_rect(x0, y0, x1, y1, radius):
@@ -260,14 +263,31 @@ def union(*sdfs):
 
 
 def frame(width, height, radius, fill, border=None, line=1.0):
-    """A rounded rectangle, filled and optionally outlined: the 9-slice image of a button, a field or a card."""
-    c = Canvas(width, height)
+    """A rounded rectangle, filled and optionally outlined: the 9-slice image of a button, a field or a card.
+
+    Only the corners need drawing: away from them a row (or column) of pixels is the same all along the edge. So a
+    small frame is drawn, just large enough for its corners, and its middle column and row are repeated to the size
+    asked for; the pixels are the ones a full drawing gives, at a fraction of the time (a card at 200 % is 800x600)."""
+    k = math.ceil(radius + line) + 2  # past this, from every edge, the shape is straight
+    sw, sh = min(width, 2 * k + 1), min(height, 2 * k + 1)
+    c = Canvas(sw, sh)
     if border:
-        c.paint(rounded_rect(0, 0, width, height, radius), border)
-        c.paint(rounded_rect(line, line, width - line, height - line, max(radius - line, 0)), fill)
+        c.paint(rounded_rect(0, 0, sw, sh, radius), border)
+        c.paint(rounded_rect(line, line, sw - line, sh - line, max(radius - line, 0)), fill)
     else:
-        c.paint(rounded_rect(0, 0, width, height, radius), fill)
-    return c.png()
+        c.paint(rounded_rect(0, 0, sw, sh, radius), fill)
+    small = c.rgba()
+    if (sw, sh) == (width, height):
+        return encode_png(width, height, small)
+
+    def stretch(n, s):  # the source index for each of n pixels, from a strip of s whose middle one repeats
+        return list(range(n)) if n == s else [*range(k), *[k] * (n - 2 * k), *range(s - k, s)]
+    cols, rows = stretch(width, sw), stretch(height, sh)
+    lines = {}
+    for sy in set(rows):
+        src = small[sy * sw * 4:(sy + 1) * sw * 4]
+        lines[sy] = b"".join(src[x * 4:x * 4 + 4] for x in cols)
+    return encode_png(width, height, b"".join(lines[sy] for sy in rows))
 
 
 def check(side, fill, border, mark=None, margin=0):
