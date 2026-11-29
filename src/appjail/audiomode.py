@@ -41,14 +41,27 @@ def host_pulse(host_env):
 
 def _holders(inode, proc):
     """The names of the processes that hold the socket with this inode, except systemd (which holds a socket-activated one)."""
-    names = set()
+    names, target = set(), f"socket:[{inode}]"
     for fds in Path(proc).glob("[0-9]*/fd"):
         try:
-            if any(os.readlink(fd) == f"socket:[{inode}]" for fd in fds.iterdir()):
-                names.add((fds.parent / "comm").read_text().strip())
-        except OSError:
+            listed = list(fds.iterdir())
+        except OSError:  # gone, or another user's
             continue
+        # an fd closed after it was listed is skipped alone: a busy server closes some while they are read, and this
+        # process lists its own with one more that is closed before it is read
+        if any(_link(fd) == target for fd in listed):
+            try:
+                names.add((fds.parent / "comm").read_text().strip())
+            except OSError:
+                continue
     return names - {"systemd"}
+
+
+def _link(path):
+    try:
+        return os.readlink(path)
+    except OSError:
+        return None
 
 
 def host_server(path, proc="/proc", unix_table="/proc/net/unix", wait=3.0):

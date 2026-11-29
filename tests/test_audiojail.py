@@ -9,6 +9,7 @@ import shutil
 import socket
 import subprocess
 import sys
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
@@ -268,6 +269,33 @@ def fake_proc(tmp_path, socket_path, holders):
 def test_the_server_behind_a_socket_is_found_by_its_inode_and_systemd_does_not_count(pulse_socket, tmp_path):
     assert audiomode.host_server(pulse_socket, **fake_proc(tmp_path, pulse_socket, ["systemd", "pulseaudio"])) == "pulseaudio"
     assert audiomode.host_server(pulse_socket, **fake_proc(tmp_path / "b", pulse_socket, ["pipewire-pulse"])) == "pipewire-pulse"
+
+
+def test_an_fd_that_vanishes_during_the_scan_does_not_hide_its_process(pulse_socket, tmp_path):
+    """A busy server closes fds while they are listed, and the scanning process lists its own fds with one that is
+    closed before it is read: an fd that cannot be read is skipped, not the process that holds the socket."""
+    kw = fake_proc(tmp_path, pulse_socket, ["pipewire-pulse"])
+    (tmp_path / "proc/100/fd/3").write_text("")  # listed below the socket, unreadable as a link (readlink fails)
+    assert audiomode.host_server(pulse_socket, **kw) == "pipewire-pulse"
+
+
+def test_the_scanning_process_finds_its_own_socket_above_a_free_fd():
+    """The real /proc: a socket with a high fd number, the lower numbers free (as after a long test run)."""
+    import tempfile
+    placeholders = [os.open(os.devnull, os.O_RDONLY) for _ in range(20)]
+    base = Path(tempfile.mkdtemp(prefix="rt"))  # short: sun_path is limited
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.bind(str(base / "s"))
+            s.listen(1)
+            for fd in placeholders:
+                os.close(fd)
+            placeholders = []
+            assert audiomode.host_server(str(base / "s"), wait=0) == Path("/proc/self/comm").read_text().strip()
+    finally:
+        for fd in placeholders:
+            os.close(fd)
+        store.remove_tree(base)
 
 
 def test_a_socket_held_only_by_systemd_has_no_known_server_yet(pulse_socket, tmp_path):
