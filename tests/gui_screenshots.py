@@ -53,7 +53,9 @@ def setup(base):
     os.environ.update(HOME=str(base), APPJAIL_DATA_DIR=str(base / ".local/share/appjail"),
                       APPJAIL_CONFIG_DIR=str(base / ".config/appjail"), XDG_DATA_HOME=str(base / ".local/share"), DISPLAY=DISPLAY)
     sys.path[:0] = [str(HERE.parent), str(HERE.parent / "src")]
-    from appjail import github, history
+    from datetime import UTC, datetime
+
+    from appjail import github, history, updater
     from appjail.gui import icons
     from tests.helpers import FAKE_APPIMAGE, SHA, FakeClient, Harness, info
 
@@ -73,6 +75,8 @@ def setup(base):
             target = base / f".local/share/icons/hicolor/256x256/apps/appjail-{name}.png"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(demo_icon(icons, colours, name))
+    # one app with a newer release seen by `update` and waiting out its quarantine: the list shows its dot
+    updater.note_seen("sketchbook", "demo", "v1.9.0", datetime(2026, 11, 20, 9, 0, tzinfo=UTC))
 
 
 def screenshot(path, box):

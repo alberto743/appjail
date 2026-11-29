@@ -8,7 +8,10 @@ appjail-gui --desktop           # add appjail to your application menu (--remove
 
 ![The appjail window: the installed apps with their icons, and the selected app's grants and actions](../assets/screenshots/apps-light.png)
 
-The sidebar has four pages. **Apps** lists the installed apps with their icons; type in the filter box above the list
+The sidebar has four pages. **Apps** lists the installed apps with their icons; an amber dot on an icon marks an app for
+which the last `update` (or **Update all**) saw a newer release it has not installed yet, usually one waiting out its
+quarantine, and the line under the title counts them. The window does not check for releases itself: run **Update all**
+to look again. Type in the filter box above the list
 (**Ctrl+F**) to show only the apps whose name or source contains the text. Drag the divider between the list and the
 pane beside it to widen the list for long names. The pane beside the list shows the selected
 app's version, source, evidence tier and grants, with its actions in groups: run, run with extra access for one run and

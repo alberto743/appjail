@@ -31,6 +31,11 @@ lines and runs the same CLI.
   window decodes that file in Python, scales it and encodes a new PNG; Tk only ever decodes images appjail wrote. The
   decoding runs on a thread, since a large icon takes a moment in Python; an app without an icon gets a stand-in, a
   rounded square in a colour chosen by its name.
+- **An update seen is marked in the list.** An app with a pending release (`pending.json`, written by `update`) has an
+  amber dot with a darker rim on the top-left corner of its list icon, the same in both themes so it shows on any
+  icon, and the page's subtitle counts these apps in words, so the colour is not the only sign. The window reads what
+  the last `update` recorded and never asks GitHub itself: the 60 requests an hour are shared, and a check at every
+  start would spend them unasked.
 - **A fixed starting size, shown once.** The window starts at 1200x840 (at 96 dpi, scaled with the screen), a
   landscape shape, within the screen less 40 pixels across and 80 down for the desktop's panels and the title bar. The
   size is set before the window is first shown, so it is mapped once and never resized while it settles. The 0.7.1 and

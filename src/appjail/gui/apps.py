@@ -115,6 +115,11 @@ def rows():
     return result
 
 
+def updates_seen(names):
+    """The apps for which the last `update` saw a newer release it has not installed yet (no network here)."""
+    return {name for name in names if updater.load_pending(name)}
+
+
 def portal_grants(name, host_env=None):
     """What the Portals dialog shows: (header lines, [(document id, line)]). The header has the interfaces granted in
     the manifest and the count of document grants of the permission store (or why they cannot be read)."""
