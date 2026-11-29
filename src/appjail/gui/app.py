@@ -22,6 +22,7 @@ DARK_WAIT = 0.25  # seconds the window waits for the desktop's dark-mode setting
 KEEP = "(unchanged)"
 PAGES = (("apps", "Apps"), ("add", "Add"), ("search", "Search"), ("tools", "Tools"))
 LIST_ICON, CARD_ICON = 32, 64  # sides of an app's icon in the list and in the detail pane, at 96 dpi
+UPDATE_DOT = 12  # side of the dot on the list icon of an app with an update seen
 NARROW = 900  # window width below which the action groups lose their names
 ADD_COLUMNS = 1100  # window width from which the Add form takes two columns (back to one below this less HYSTERESIS)
 HYSTERESIS = 40
@@ -123,6 +124,7 @@ class App:
         self.add_wide = width >= self.px(ADD_COLUMNS)  # the Add form in two columns, chosen before the window is shown
         self.list_sized = False  # the list's starting width is set once, on the first fill
         self.images = {}  # PhotoImages by key; Tk forgets an image nobody holds
+        self.outdated = set()  # the apps whose list icon has the update dot (refresh() fills it)
         self.icon_keys = {}  # app name: the icon_key its images were made from
         self.status = tk.StringVar(value="ready")
         self.logo = self._photo("logo", icons.logo(self.px(30)))
@@ -388,7 +390,24 @@ class App:
     # --- icons ------------------------------------------------------------------------------------------------------
 
     def icon(self, name, side):
-        """The app's icon at `side` (LIST_ICON or CARD_ICON): its own once loaded, a stand-in until then or without one."""
+        """The app's icon at `side` (LIST_ICON or CARD_ICON): its own once loaded, a stand-in until then or without one.
+        In the list, an app with an update seen has a dot on its icon's corner."""
+        base = self._plain_icon(name, side)
+        return self._with_dot(name, base) if side == LIST_ICON and name in self.outdated else base
+
+    def _with_dot(self, name, base):
+        """A copy of the list icon with the update dot over its top-left corner, made again from the current base."""
+        dot = self.images.get("update-dot") or self._photo("update-dot", icons.update_dot(self.px(UPDATE_DOT)))
+        image = self.images.get(f"dotted:{name}")
+        if image is None:
+            image = self.images[f"dotted:{name}"] = tk.PhotoImage(master=self.root)
+        image.blank()
+        image.configure(width=base.width(), height=base.height())
+        image.tk.call(image, "copy", base)
+        image.tk.call(image, "copy", dot, "-to", 0, 0)  # Tk's default compositing: the dot's edge blends over the icon
+        return image
+
+    def _plain_icon(self, name, side):
         own = self.images.get(f"app:{name}:{side}")
         if own is not None:
             return own
@@ -433,9 +452,14 @@ class App:
 
     def refresh(self):
         self.rows = apps.rows()
-        self._load_icons([row[0] for row in self.rows])
-        count = len(self.rows)
-        self.pages["apps"].subtitle.configure(text=f"{count} installed, each in its own jail" if count else "Nothing installed yet")
+        names = [row[0] for row in self.rows]
+        self.outdated = apps.updates_seen(names)
+        self._load_icons(names)
+        count, waiting = len(self.rows), len(self.outdated)
+        text = f"{count} installed, each in its own jail" if count else "Nothing installed yet"
+        if waiting:  # said in words too: the dot is not the only sign
+            text += f"; {waiting} with an update waiting (the dot)"
+        self.pages["apps"].subtitle.configure(text=text)
         self._fill_list()
 
     def _fill_list(self):

@@ -371,6 +371,19 @@ def document(side, margin=0, colour="#94a3b8"):
 STAND_IN_HUES = ("#0ea5e9", "#8b5cf6", "#f59e0b", "#10b981", "#ef4444", "#ec4899", "#6366f1", "#14b8a6")
 
 
+UPDATE_DOT = ("#f79009", "#b54708")  # amber with a darker rim: seen on a light or dark list and on any app icon
+
+
+def update_dot(side):
+    """The mark on the list icon of an app for which `update` saw a newer release: an amber dot with a darker rim."""
+    fill, rim = UPDATE_DOT
+    c = Canvas(side, side)
+    r = side / 2
+    c.paint(circle(r, r, r - 0.5), rim)
+    c.paint(circle(r, r, r - max(1.5, side / 8)), fill)
+    return c.png()
+
+
 def stand_in(name, side, margin=0):
     """The icon of an app that has none: a rounded square in a colour chosen by its name, with the logo's inner box."""
     hue = STAND_IN_HUES[zlib.crc32(name.encode()) % len(STAND_IN_HUES)]

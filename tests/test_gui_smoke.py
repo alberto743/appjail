@@ -296,6 +296,33 @@ def test_an_empty_list_offers_the_ways_to_add_an_app(window):
     assert window.page.get() == "add"
 
 
+def test_an_update_seen_puts_a_dot_on_the_list_icon_and_says_so(display, h):
+    from datetime import UTC, datetime
+
+    from appjail import updater
+    h.add()
+    h.add(source="o/Other", extra=("--name", "other"))
+    root = tk.Tk()
+    try:
+        w = app.App(root)
+        plain = w.icon("app", app.LIST_ICON)
+        assert "update" not in w.pages["apps"].subtitle.cget("text")
+        updater.note_seen("app", "k", "v2.0", datetime.now(UTC))
+        w.refresh()
+        dotted = w.tree.item("app", "image")[0]
+        assert str(dotted) != str(plain) and str(w.tree.item("other", "image")[0]) == str(w.icon("other", app.LIST_ICON))
+        centre = w.px(app.UPDATE_DOT) // 2
+        assert w.images["dotted:app"].get(centre, centre) == (0xf7, 0x90, 0x09)
+        assert w.images["dotted:app"].width() == plain.width()
+        assert "1 with an update waiting" in w.pages["apps"].subtitle.cget("text")
+        assert str(w.card_icon.cget("image")) != str(dotted)  # the detail pane has its badge instead
+        updater.clear_pending("app")
+        w.refresh()
+        assert str(w.tree.item("app", "image")[0]) == str(plain)
+    finally:
+        root.destroy()
+
+
 def test_an_installed_icon_replaces_the_stand_in(display, h, monkeypatch, tmp_path):
     from appjail.gui import icons
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
