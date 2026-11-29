@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -262,12 +263,17 @@ def test_playback_reaches_the_host_speaker(sandbox, host, native):
     with private(host, mic=False) as audio:
         assert in_jail(sandbox, audio, ["/usr/bin/python3", "-c", TONE]).returncode == 0
         out = sandbox / "host.wav"
-        rec = subprocess.Popen(["timeout", "6", "parec", "-s", host.pulse, "-d", "host-speaker.monitor", "--file-format=wav", str(out)],
+        # recorded from the moment the recorder is attached until the tone has played, however long the jail takes to start
+        # on a loaded machine (a fixed head start and a fixed length could miss the tone)
+        rec = subprocess.Popen(["parec", "-s", host.pulse, "-d", "host-speaker.monitor", "--file-format=wav", str(out)],
                                env=host.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(1)
-        play = ["/usr/bin/pw-cat", "--playback", "/home/app/tone.wav"] if native else ["/usr/bin/paplay", "/home/app/tone.wav"]
-        assert in_jail(sandbox, audio, play).returncode == 0
-        rec.wait(10)
+        try:
+            assert wait_for(lambda: any(s.get("device") == "host-speaker.monitor" for s in host.streams("source-output")), 10)
+            play = ["/usr/bin/pw-cat", "--playback", "/home/app/tone.wav"] if native else ["/usr/bin/paplay", "/home/app/tone.wav"]
+            assert in_jail(sandbox, audio, play).returncode == 0
+        finally:
+            rec.send_signal(signal.SIGINT)
+            rec.wait(10)
         assert peak(out.read_bytes()) > 3000
 
 
@@ -391,8 +397,7 @@ def test_a_tunnel_on_a_headset_that_is_unplugged_goes_silent_for_good(sandbox, h
         assert wait_for(lambda: host.links() == (["headset"], ["headset"]), 8), host.links()
         index = next(line.split("\t")[0] for line in host.pactl("list", "short", "modules").splitlines() if "sink_name=headset" in line)
         host.pactl("unload-module", index)
-        time.sleep(3)
-        assert host.links() == ([], [])  # attached to nothing
+        assert wait_for(lambda: host.links() == ([], []), 10), host.links()  # attached to nothing
         # PipeWire up to 1.6.2: the app is not told, its graph is unchanged. PipeWire 1.6.11: the tunnel nodes go away and the
         # app has no audio device at all. Either way nothing of the host is reachable.
         seen = set(node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"])))
