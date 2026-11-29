@@ -13,6 +13,13 @@ file is written with only the essential chunks (`IHDR`, `PLTE`, `tRNS`, `IDAT`, 
 that does not fit is refused, not repaired. An SVG icon is first rendered to PNG by `rsvg-convert` in a jail with no
 network, and the result goes through the same rewrite; the host never decodes the SVG.
 
+The rewrite runs at `add` and at each `update`, menu entry or not, and keeps the result beside the app
+(`~/.local/share/appjail/apps/NAME/icon.png`), a directory the desktop does not read. The menu entry's icon is a copy of
+it, and the window shows it, so an app without a menu entry has its icon there too. A copy that is not a PNG the
+rewrite accepts is ignored and made again from the tree. A failure (an SVG with `rsvg-convert` missing) is told and
+leaves the app without an icon; it never stops the install or the update. An app installed before this copy existed gets
+it at its next `update` or `desktop`.
+
 **Why not a jail for PNG.** It would need an image tool that is not a dependency, and that tool would itself decode the
 untrusted file. The rewrite removes what crafted icons rely on: malformed structure, text and profile chunks, trailing
 bytes, oversized data.

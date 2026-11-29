@@ -57,9 +57,11 @@ def card(name):
 
 
 def icon_key(name):
-    """(path, size, mtime) of the app's installed icon, the largest one, or None: it changes when the icon does."""
+    """(path, size, mtime) of the app's icon, or None: it changes when the icon does. appjail's private copy (made at
+    `add` and `update`, with or without a menu entry), else the largest one the menu entry installed."""
     try:
-        files = [(f.stat(), f) for f in desktop.icon_files(name)]
+        own = desktop.private_icon(name)
+        files = [(own.stat(), own)] if own.is_file() else [(f.stat(), f) for f in desktop.icon_files(name)]
     except OSError:
         return None
     if not files:

@@ -209,8 +209,10 @@ def test_svg_without_converter_gives_a_note_not_a_failure(h, xdg, monkeypatch):
         (dest / "app.desktop").write_text("[Desktop Entry]\nName=X\nIcon=logo\n")
         (dest / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
         return 1, 1
-    h.add(extract=extract)
     monkeypatch.setattr(desktop, "RSVG", "/nonexistent/rsvg-convert")
+    added_out = h.add(extract=extract).text
+    assert "no icon: rsvg-convert is not installed" in added_out and store.manifest_path("app").is_file()
+    assert not desktop.private_icon("app").exists()
     out = run(["desktop", "app", "--yes"]).text
     assert "rsvg-convert is not installed" in out and desktop.entry_path("app").is_file()
     assert "Icon=" not in desktop.entry_path("app").read_text()
@@ -264,13 +266,53 @@ def test_svg_without_converter_is_explained_by_show_and_fixed_by_update(h, xdg, 
         (dest / "app.desktop").write_text("[Desktop Entry]\nName=X\nIcon=logo\n")
         (dest / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
         return 1, 1
-    h.add(extract=extract)
     monkeypatch.setattr(desktop, "RSVG", "/nonexistent/rsvg-convert")
+    h.add(extract=extract)
     run(["desktop", "app", "--yes"])
     console = Script()
     refresh_after_update("app", console)
     assert "rsvg-convert is not installed" in console.text
     assert "rsvg-convert missing" in run(["desktop", "app", "--show"]).text
+
+
+def test_add_keeps_a_rewritten_icon_without_a_menu_entry(h, xdg):
+    added(h)
+    assert pngclean.sanitize(desktop.private_icon("app").read_bytes())[1] == (64, 64)
+    assert desktop.icon_files("app") == [] and not desktop.entry_path("app").exists()
+
+
+def test_the_menu_entry_icon_is_made_from_the_private_copy(h, xdg):
+    from appjail.install import save_icon
+    added(h)
+    (store.root_path("app") / "myicon.png").write_bytes(png(128))  # the tree changes, the copy does not yet
+    run(["desktop", "app", "--yes"])
+    assert "64x64" in str(desktop.icon_files("app")[0])
+    save_icon("app", Script())  # what `update` does with the new tree, before it refreshes the entry
+    assert pngclean.sanitize(desktop.private_icon("app").read_bytes())[1] == (128, 128)
+    refresh_after_update("app", Script())
+    assert "128x128" in str(desktop.icon_files("app")[0])
+
+
+def test_an_app_installed_before_the_private_copy_gets_one_from_desktop(h, xdg):
+    added(h)
+    desktop.private_icon("app").unlink()
+    run(["desktop", "app", "--yes"])
+    assert desktop.private_icon("app").is_file() and desktop.icon_files("app")
+
+
+def test_a_release_without_an_icon_drops_the_old_copy(h, xdg):
+    from appjail.install import save_icon
+    added(h)
+    (store.root_path("app") / "myicon.png").unlink()
+    save_icon("app", Script())
+    assert not desktop.private_icon("app").exists()
+
+
+def test_a_private_copy_that_is_not_a_clean_png_is_not_used(h, xdg):
+    added(h)
+    desktop.private_icon("app").write_bytes(b"not a png")
+    run(["desktop", "app", "--yes"])  # made again from the tree, as for an app with no copy
+    assert pngclean.sanitize(desktop.private_icon("app").read_bytes()) is not None and desktop.icon_files("app")
 
 
 def test_show_reports_the_installed_icon(h, xdg):

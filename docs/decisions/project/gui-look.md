@@ -27,7 +27,8 @@ lines and runs the same CLI.
   light in dark mode), so the window has its own: a notice, a one-line prompt and a chooser (`gui/files.py`) with
   places, folders first, a pattern such as AppImages, and hidden files on request. Names are shown cleaned of control
   characters; the path returned is the real one.
-- **App icons** are the ones `desktop` installed, already rewritten by `pngclean` ([icons](../desktop/icons.md)). The
+- **App icons** are the copies `add` and `update` keep beside each app, already rewritten by `pngclean`
+  ([icons](../desktop/icons.md)), so an app without a menu entry has its icon too (before, only `desktop` made one). The
   window decodes that file in Python, scales it and encodes a new PNG; Tk only ever decodes images appjail wrote. The
   decoding runs on a thread, since a large icon takes a moment in Python; an app without an icon gets a stand-in, a
   rounded square in a colour chosen by its name.

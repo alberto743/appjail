@@ -323,6 +323,22 @@ def test_an_update_seen_puts_a_dot_on_the_list_icon_and_says_so(display, h):
         root.destroy()
 
 
+def test_the_private_icon_is_shown_without_a_menu_entry(display, h, monkeypatch, tmp_path):
+    from appjail import desktop
+    from appjail.gui import icons
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    h.add()
+    desktop.private_icon("app").write_bytes(icons.Canvas(48, 48).paint(icons.circle(24, 24, 20), "#00ff00").png())
+    root = tk.Tk()
+    try:
+        w = app.App(root)
+        pump(w, lambda: w.images.get(f"app:app:{app.LIST_ICON}") is not None)
+        assert str(w.tree.item("app", "image")[0]) == str(w.images[f"app:app:{app.LIST_ICON}"])
+        assert desktop.icon_files("app") == []
+    finally:
+        root.destroy()
+
+
 def test_an_installed_icon_replaces_the_stand_in(display, h, monkeypatch, tmp_path):
     from appjail.gui import icons
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))

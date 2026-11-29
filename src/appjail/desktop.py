@@ -285,9 +285,14 @@ def svg_to_png(svg, convert=None):
         return png.read_bytes()
 
 
-def install_icon(name, root, fields, convert=None):
-    """Install the app's icon under hicolor as a validated PNG. Returns the size string, or None (with a reason raised
-    as DesktopError only when an SVG could not be converted)."""
+def private_icon(name):
+    """appjail's own rewritten copy of the app's icon, beside the app: the desktop never reads this directory. `add` and
+    `update` write it from the new tree; the menu entry's icon and the GUI's are made from it."""
+    return store.app_dir(name) / "icon.png"
+
+
+def _cleaned_icon(root, fields, convert=None):
+    """(png bytes, (w, h)) of the app's icon rewritten by pngclean, or None; DesktopError when an SVG cannot be converted."""
     data = find_icon(root, fields)
     if data is None:
         return None
@@ -295,9 +300,47 @@ def install_icon(name, root, fields, convert=None):
         if not _is_svg(data):
             return None
         data = svg_to_png(data, convert)
-    if len(data) > MAX_PNG_BYTES or (cleaned := pngclean.sanitize(data, *ICON_SIZE_RANGE)) is None:
+    if len(data) > MAX_PNG_BYTES:
         return None
-    data, size = cleaned  # a new, canonical file: the desktop's image loaders never see the app's bytes
+    return pngclean.sanitize(data, *ICON_SIZE_RANGE)  # a new, canonical file: no image loader sees the app's bytes
+
+
+def save_private_icon(name, root, convert=None):
+    """Write the private copy from the app's tree (or delete a stale one when the app has no usable icon). Returns the
+    size string or None; DesktopError when an SVG could not be converted (the stale copy is deleted first)."""
+    path = private_icon(name)
+    path.unlink(missing_ok=True)
+    cleaned = _cleaned_icon(root, read_app_desktop(root), convert)
+    if cleaned is None:
+        return None
+    data, size = cleaned
+    store.atomic_write(path, data)
+    return f"{size[0]}x{size[1]}"
+
+
+def _private_icon_cleaned(name):
+    """The private copy, checked again, or None when there is none (or it is not one appjail would have written)."""
+    try:
+        with open(private_icon(name), "rb") as f:
+            data = f.read(MAX_PNG_BYTES + 1)
+    except OSError:
+        return None
+    return pngclean.sanitize(data, *ICON_SIZE_RANGE) if len(data) <= MAX_PNG_BYTES else None
+
+
+def install_icon(name, root, fields, convert=None):
+    """Install the app's icon under hicolor as a validated PNG, from the private copy (made first when an app installed
+    before it existed has none). Returns the size string, or None (with a reason raised as DesktopError only when an
+    SVG could not be converted)."""
+    cleaned = _private_icon_cleaned(name)
+    if cleaned is None:
+        cleaned = _cleaned_icon(root, fields, convert)
+        if cleaned is not None:
+            store.atomic_write(private_icon(name), cleaned[0])
+    if cleaned is None:
+        remove_icons(name)
+        return None
+    data, size = cleaned
     remove_icons(name)
     target = data_home() / f"icons/hicolor/{size[0]}x{size[1]}/apps/appjail-{name}.png"
     target.parent.mkdir(parents=True, exist_ok=True)

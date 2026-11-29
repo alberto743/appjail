@@ -31,7 +31,7 @@ README = ("apps-light", "apps-dark", "add-light", "permissions-dark")
 
 
 def demo_icon(icons, colours, kind):
-    """A made-up 256 px icon: a rounded square with a simple mark, as `desktop` would have installed it."""
+    """A made-up 256 px icon: a rounded square with a simple mark, as `add` would have kept it beside the app."""
     back, mark = colours
     c = icons.Canvas(256, 256)
     c.paint(icons.rounded_rect(12, 12, 244, 244, 56), back)
@@ -55,7 +55,7 @@ def setup(base):
     sys.path[:0] = [str(HERE.parent), str(HERE.parent / "src")]
     from datetime import UTC, datetime
 
-    from appjail import github, history, updater
+    from appjail import desktop, github, history, updater
     from appjail.gui import icons
     from tests.helpers import FAKE_APPIMAGE, SHA, FakeClient, Harness, info
 
@@ -72,9 +72,7 @@ def setup(base):
                                            (github.Asset(filename, len(FAKE_APPIMAGE), SHA, url),)))
         h.add(client=client, extra=["--name", name, *grants], source=repo)
         if colours:
-            target = base / f".local/share/icons/hicolor/256x256/apps/appjail-{name}.png"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(demo_icon(icons, colours, name))
+            desktop.private_icon(name).write_bytes(demo_icon(icons, colours, name))
     # one app with a newer release seen by `update` and waiting out its quarantine: the list shows its dot
     updater.note_seen("sketchbook", "demo", "v1.9.0", datetime(2026, 11, 20, 9, 0, tzinfo=UTC))
 

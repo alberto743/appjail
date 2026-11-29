@@ -15,6 +15,7 @@ converted).
 | `~/.local/share/appjail/apps/NAME/root/` | the extracted tree, with `root.sha256` and `root.tree.sha256` beside it |
 | `~/.local/share/appjail/apps/NAME/home/` | the app's private home, `/home/app` in the jail |
 | `~/.local/share/appjail/apps/NAME/etc/` | the generated `passwd` and `group` of the jail |
+| `~/.local/share/appjail/apps/NAME/icon.png` | the app's icon rewritten by appjail, made at `add` and `update`; the menu entry's icon and the window's are made from it |
 | `~/.local/share/appjail/apps/NAME/pending.json` | a candidate in quarantine (and `pending.AppImage` for URL apps) |
 | `~/.local/share/appjail/tools/` | the pinned helper tools |
 | `~/.local/share/appjail/index/sources.json` | the registered catalog sources |

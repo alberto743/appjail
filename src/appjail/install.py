@@ -7,7 +7,7 @@ the evidence tier, extracting and swapping a version in, and the report afterwar
 import os
 import re
 
-from . import appimage, attest, github, history, manifest, store, updater
+from . import appimage, attest, desktop, github, history, manifest, store, updater
 from .cmd_desktop import install_entry, refresh_after_update
 from .console import ARROW, ARROW_NB, INDENTED_LABEL, Abort, human_size
 from .permargs import granted_summary
@@ -151,10 +151,19 @@ def _swap_in(name, staged, stage, record, extract, fallback):
     return entries, size
 
 
+def save_icon(name, console):
+    """appjail's rewritten copy of the app's icon (for the GUI and the menu entry); a failure is told, never fatal."""
+    try:
+        desktop.save_private_icon(name, store.root_path(name))
+    except desktop.DesktopError as e:
+        console.note(f"no icon: {e}")
+
+
 def finish_add(console, args, record, entries, size):
-    """The report after an install, the history entry and the optional menu entry."""
+    """The report after an install, the history entry, the app's icon and the optional menu entry."""
     name = record.name
     console.kv("Extracted", f"{entries} entries, {human_size(size)}")
+    save_icon(name, console)
     history.record(f"add {name} {record.version} (tier {record.evidence_tier})")
     console.out(f"Added '{name}' {record.version}: sha256 {record.sha256}, evidence tier {record.evidence_tier}")
     console.kv("Manifest", store.manifest_path(name))
@@ -166,11 +175,13 @@ def finish_add(console, args, record, entries, size):
 
 
 def finish_update(run, record, entries, size):
-    """After the new version is in place: forget the pending candidate, record the change, report, refresh the menu entry."""
+    """After the new version is in place: forget the pending candidate, record the change, report, remake the icon from
+    the new tree, refresh the menu entry."""
     name, m = run.name, run.m
     updater.clear_pending(name)
     history.record(f"update {name} {m.version} -> {record.version} (tier {record.evidence_tier})")
     run.console.out(f"  updated {name}: {m.version} → {record.version}, sha256 {record.sha256}, {entries} entries, {human_size(size)}")
+    save_icon(name, run.console)
     refresh_after_update(name, run.console)
     return "updated"
 
