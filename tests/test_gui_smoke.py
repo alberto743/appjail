@@ -901,6 +901,58 @@ def test_a_late_dark_answer_is_followed_once_the_window_is_up(display, h, monkey
         root.destroy()
 
 
+def test_the_window_starts_as_the_desktop_was_last_time_and_follows_a_change(display, h, monkeypatch, tmp_path):
+    import threading
+    release, answer = threading.Event(), {"dark": True}
+    monkeypatch.setattr(app.theme, "prefers_dark", lambda: release.wait(5) and answer["dark"])
+    state = tmp_path / "gui.json"
+    geometry.save_state(state, {"desktop_dark": True})
+    root = tk.Tk()
+    w = app.App(root, state_path=state)
+    try:
+        assert w.theme.dark and w.dark.get()  # dark before the desktop answered: from the last start
+        answer["dark"] = False  # the desktop went light since then
+        release.set()
+        pump(w, lambda: not w.theme.dark)
+        assert not w.dark.get()
+    finally:
+        release.set()
+        w.close()
+    assert geometry.load_state(state)["desktop_dark"] is False
+
+
+def test_with_no_answer_kept_the_first_start_waits_a_moment_for_the_desktop(display, h, monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(app.theme, "prefers_dark", lambda: asked.append(1) or True)
+    state = tmp_path / "gui.json"
+    root = tk.Tk()
+    w = app.App(root, state_path=state)
+    assert asked and w.theme.dark  # answered within the wait: started dark
+    w.close()
+    assert geometry.load_state(state)["desktop_dark"] is True
+
+
+def test_after_the_switch_a_late_answer_is_ignored_and_the_desktops_is_kept(display, h, monkeypatch, tmp_path):
+    import threading
+    release = threading.Event()
+    monkeypatch.setattr(app.theme, "prefers_dark", lambda: release.wait(5) and True)
+    state = tmp_path / "gui.json"
+    geometry.save_state(state, {"desktop_dark": False})
+    root = tk.Tk()
+    w = app.App(root, state_path=state)
+    try:
+        assert not w.theme.dark
+        w.dark.set(False)  # the user picks light on purpose
+        w._dark_switched()
+        release.set()
+        pump(w, lambda: w.desktop_dark is True)  # the answer arrives, and is noted
+        assert not w.theme.dark
+    finally:
+        release.set()
+        w.close()
+    assert geometry.load_state(state)["desktop_dark"] is True  # what the desktop said, not the switch
+
+
 def test_the_themed_notice_and_text_prompt(window, monkeypatch):
     def press(name):
         def fake_wait(top, focus=None):

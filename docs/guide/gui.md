@@ -22,8 +22,9 @@ greyed out, and the directories, D-Bus names, portals and URL schemes are one li
 entries it has; the app's environment variables have their own list, under the permissions. **Search** shows results
 from the catalogs, and "Add this app…" copies a hit into the Add form.
 **Tools** has the helpers, the version and the history of all apps.
-The window follows the desktop's dark or light preference (read from the Settings portal when it starts); the **Dark**
-switch at the bottom of the sidebar changes it until you close the window. An app's icon is the one appjail rewrote
+The window follows the desktop's dark or light preference (read from the Settings portal when it starts; it opens as
+the desktop was the last time and changes if the desktop changed since); the **Dark** switch at the bottom of the
+sidebar changes it until you close the window. An app's icon is the one appjail rewrote
 from it at `add` or `update`, with or without a menu entry; an app without a usable icon shows a coloured square (one
 installed before this version gets its icon at its next `update`, or from `appjail desktop`). The window opens at
 1200x840 (twice that on a desktop at 200 %, following the size of its text), or what the monitor it opens on allows;

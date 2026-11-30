@@ -92,8 +92,15 @@ def test_the_divider_leaves_both_sides_their_room():
 
 def test_the_state_round_trips(tmp_path):
     path = tmp_path / "gui.json"
-    geometry.save_state(path, {"size": [1300, 860], "list_width": 280})
-    assert geometry.load_state(path) == {"size": (1300, 860), "list_width": 280}
+    geometry.save_state(path, {"size": [1300, 860], "list_width": 280, "desktop_dark": True})
+    assert geometry.load_state(path) == {"size": (1300, 860), "list_width": 280, "desktop_dark": True}
+
+
+@pytest.mark.parametrize("value", [1, 0, "true", None, [True]])
+def test_a_dark_setting_that_is_not_a_boolean_is_dropped(tmp_path, value):
+    path = tmp_path / "gui.json"
+    path.write_text(json.dumps({"list_width": 280, "desktop_dark": value}))
+    assert geometry.load_state(path) == {"list_width": 280}
 
 
 @pytest.mark.parametrize("text", [

@@ -18,7 +18,7 @@ from . import apps, argv, dialogs, drawn, files, geometry, icons, theme, worker
 from .dialogs import autohide_pack as autohide
 
 POLL_MS = 60
-DARK_WAIT = 0.25  # seconds the window waits for the desktop's dark-mode setting before starting light
+DARK_WAIT = 0.25  # seconds a first start waits for the desktop's dark-mode setting before starting light
 KEEP = "(unchanged)"
 PAGES = (("apps", "Apps"), ("add", "Add"), ("search", "Search"), ("tools", "Tools"))
 LIST_ICON, CARD_ICON = 32, 64  # sides of an app's icon in the list and in the detail pane, at 96 dpi
@@ -101,14 +101,20 @@ class App:
         self.start_width = width
         self.calls = queue.Queue()  # (function, result, error) of work done off the Tk thread, run by _poll
         self.idle_calls = {}  # after_idle id: call, cancelled when the window closes
-        asked = {}
-        if dark is None:  # the portal usually answers at once; a slow one must not hold the window back
+        self.switched = False  # the Dark switch was used: a late answer from the desktop no longer changes the theme
+        self.desktop_dark = self.saved.get("desktop_dark")  # the desktop's answer at the last start, kept for the next
+        if dark is None:
+            asked = {}
             probe = threading.Thread(target=lambda: asked.setdefault("dark", theme.prefers_dark()), daemon=True)
             probe.start()
-            probe.join(DARK_WAIT)
-            if probe.is_alive():
+            if self.desktop_dark is None:  # no answer kept: wait a moment (the portal usually answers at once)
+                probe.join(DARK_WAIT)
+            if "dark" in asked:
+                self.desktop_dark = asked["dark"]
+            else:  # start as the desktop was last time, and follow it if it changed since
                 self._when_done(probe, lambda: asked.get("dark"))
-        self.theme = theme.Theme(root, asked.get("dark", False) if dark is None else dark, self.scale)
+            dark = bool(self.desktop_dark)
+        self.theme = theme.Theme(root, dark, self.scale)
         font = tkfont.nametofont("TkDefaultFont")
         # ttk keeps a fixed row height: on a larger font the rows would overlap and cut the text
         ttk.Style().configure("Treeview", rowheight=font.metrics("linespace") + self.px(10))
@@ -177,13 +183,16 @@ class App:
         threading.Thread(target=run, daemon=True).start()
 
     def _when_done(self, probe, answer):
-        """The desktop answered the dark-mode question late: follow it once the window is up."""
+        """The desktop answered the dark-mode question after the window started: follow it, unless the switch was used."""
         def wait():
             probe.join()
             return answer()
         def follow(dark, _error):
-            if dark and not self.theme.dark:
-                self.dark.set(True)
+            if dark is None:
+                return
+            self.desktop_dark = dark
+            if dark != self.theme.dark and not self.switched:
+                self.dark.set(dark)
                 self.toggle_dark()
         self.off_thread(wait, follow)
 
@@ -216,7 +225,7 @@ class App:
             ttk.Label(side, text=f"version {version}", style="SideSmall.TLabel").pack(side="bottom", anchor="w", pady=(self.px(8), 0))
         self.dark = tk.BooleanVar(value=self.theme.dark)
         ttk.Checkbutton(side, text="Dark", variable=self.dark, style="Switch.TCheckbutton",
-                        command=self.toggle_dark).pack(side="bottom", anchor="w")
+                        command=self._dark_switched).pack(side="bottom", anchor="w")
 
     def _page(self, key, title, subtitle):
         """A page in the content area, with its title; returns (page, header) so the page can add buttons to the header."""
@@ -240,6 +249,10 @@ class App:
                 page.grid(row=0, column=0, sticky="nsew")
             else:
                 page.grid_remove()
+
+    def _dark_switched(self):
+        self.switched = True  # for this session; the next start follows the desktop again
+        self.toggle_dark()
 
     def toggle_dark(self):
         self.theme.apply(self.dark.get())
@@ -342,6 +355,8 @@ class App:
         """The user closes the window: keep its size and the list's width for the next start, then go."""
         if self.state_path:
             state = {"list_width": round(self.split.sashpos(0) / self.scale)}
+            if self.desktop_dark is not None:  # the desktop's setting, not the switch's
+                state["desktop_dark"] = bool(self.desktop_dark)
             try:
                 zoomed = bool(int(self.root.wm_attributes("-zoomed")))
             except (tk.TclError, ValueError):

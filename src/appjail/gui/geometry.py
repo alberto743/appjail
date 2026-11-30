@@ -19,7 +19,7 @@ MARGIN = (40, 80)  # left to the desktop's panels and the window's title bar
 LIST = (160, 360)  # the apps list: narrowest, widest at start (the user may drag it wider)
 CARD_MIN = 360  # the detail pane beside the list never gets narrower
 LIST_SHARE = 0.4  # at start the list takes at most this share of the page
-STATE_KEYS = {"size", "list_width"}
+STATE_KEYS = {"size", "list_width", "desktop_dark"}
 STATE_MAX = 10000  # a saved number beyond this is not a size
 LINE = 17  # the height of a line of text the layout was drawn for (DejaVu Sans 10 pt at 96 dpi), in pixels
 MONITOR = re.compile(r"^\s*\d+:\s+\+?(\*?)\S*\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)")
@@ -125,6 +125,8 @@ def load_state(path):
         state["size"] = tuple(size)
     if _number(data.get("list_width")):
         state["list_width"] = data["list_width"]
+    if type(data.get("desktop_dark")) is bool:
+        state["desktop_dark"] = data["desktop_dark"]
     return state
 
 

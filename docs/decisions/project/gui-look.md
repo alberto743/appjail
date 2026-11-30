@@ -17,9 +17,14 @@ groups, and an output pane that opens when a command runs and colours errors, wa
 same command lines and runs the same CLI.
 
 - **Dark or light** follows the desktop: at start the window reads `color-scheme` from the Settings portal
-  (`org.freedesktop.portal.Settings.ReadOne`, with `dbus-send`, a one-second limit) on a thread. It waits a quarter of
-  a second for the answer, starts light without one, and turns dark if a late answer says so. The switch in the sidebar
-  changes it for the session; nothing is saved.
+  (`org.freedesktop.portal.Settings.ReadOne`, with `dbus-send`, a one-second limit) on a thread. The answer is kept in
+  `gui.json` when the window closes, and the next start uses it at once and follows a different answer when it comes
+  (a desktop switched since then costs one change of theme after the window is shown). Only a first start, with no
+  answer kept, waits a quarter of a second for it, and starts light without one. Before, every start waited, and
+  where the portal does not answer (the test guests, a desktop without one) every start paid the full quarter of a
+  second: with the answer kept, the window shows in 0.48 s instead of 0.78 s in the Debian guest with 30 apps. The
+  switch in the sidebar changes the theme for the session and is not saved: what is kept is the desktop's answer, and
+  a late answer no longer changes the theme once the switch was used.
 - **Nothing slow on the drawing thread.** Commands already ran on a worker thread; searching the catalogs (each search
   reads them) and reading an app's portal grants from the session bus now do too, so a large catalog or a slow bus never
   freezes the window. A newer search replaces one still running.
@@ -63,8 +68,8 @@ same command lines and runs the same CLI.
   1.1 s of a 1.3 s start at 100 %, four times that at 200 %. A rounded frame is the same all along its straight edges,
   so only a frame just large enough for its corners is painted, and its middle row and column are repeated to the
   size asked for: the same pixels, and the window shows in about 0.45 s (0.6 s at 200 %) with a few apps. Measured
-  from the command to the window on screen with 30 apps, a quarter of a second of it is the wait for the desktop's
-  dark-mode answer when the portal does not give one.
+  from the command to the window on screen with 30 apps, a quarter of a second of it was the wait for the desktop's
+  dark-mode answer when the portal does not give one (now only at a first start, see above).
 - **And drawn once, not at every start.** The images depend only on appjail's code, the palette and the scale, so
   `tests/drawn_images.py` draws all of them ahead of time, at the scales of common screens (1, 1.25, 1.5, 1.75, 2, 2.5
   and 3) and in both palettes, into `gui/drawn.zip`; `gui/drawn.py` reads an image from there and draws only one it
