@@ -1,9 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import os
 import shutil
 import socket
+import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +29,27 @@ def no_portal_store(monkeypatch):
     def unreachable(*a, **k):
         raise RunError("no permission store in tests")
     monkeypatch.setattr(portal, "bus_call", unreachable)
+
+
+@pytest.fixture(scope="session")
+def display():
+    """One X server (Xvfb) for every window of the run. Tk keeps its connection to the first X server it opened until
+    the process ends, so a second server, after the first stopped, makes Xlib end the whole run at the next event;
+    stopping and restarting one on the same number races with its lock file."""
+    if not shutil.which("Xvfb"):
+        pytest.skip("Xvfb is not installed")
+    num = f":{90 + os.getpid() % 500}"
+    proc = subprocess.Popen(["Xvfb", num, "-screen", "0", "1024x768x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    old = os.environ.get("DISPLAY")
+    os.environ["DISPLAY"] = num
+    yield num
+    proc.terminate()
+    proc.wait()
+    if old is None:
+        os.environ.pop("DISPLAY", None)
+    else:
+        os.environ["DISPLAY"] = old
 
 
 @pytest.fixture

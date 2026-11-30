@@ -169,7 +169,8 @@ def test_drawn_images_are_valid_and_the_stand_in_depends_only_on_the_name():
     for png in (icons.frame(20, 20, 8, "#ffffff", "#000000"), icons.logo(64), icons.check(18, "#ffffff", "#000000", margin=7),
                 icons.radio(18, None, "#0369a1", "#ffffff"), icons.switch(20, "#0369a1", "#ffffff", 8)):
         assert png.startswith(pngclean.MAGIC) and zlib.decompress(png[png.index(b"IDAT") + 4:-16])
-    assert icons.stand_in("lagrange", 32) == icons.stand_in("lagrange", 32) != icons.stand_in("htop", 32)
+    assert icons.stand_in_hue("lagrange") == icons.stand_in_hue("lagrange") != icons.stand_in_hue("htop")
+    assert icons.stand_in("#0ea5e9", 32) != icons.stand_in("#8b5cf6", 32)
     assert icons.decode_png(icons.logo(64)) is not None
     logo = icons.decode_png(icons.logo(64))
     assert rgba_at(logo, 0, 0)[3] < 64 and rgba_at(logo, 32, 32)[3] == 255  # rounded corner, solid middle

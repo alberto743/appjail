@@ -389,10 +389,9 @@ def stand_in_hue(name):
     return STAND_IN_HUES[zlib.crc32(name.encode()) % len(STAND_IN_HUES)]
 
 
-def stand_in(name, side, margin=0):
-    """The icon of an app that has none: a rounded square in a colour chosen by its name, with the logo's inner box.
-    Apps whose names give the same colour get the same image."""
-    hue = stand_in_hue(name)
+def stand_in(hue, side, margin=0):
+    """The icon of an app that has none: a rounded square in the colour stand_in_hue gives its name, with the logo's
+    inner box. Apps whose names give the same colour share the image."""
     s = side / 32
     c = Canvas(side + margin, side)
     c.paint(rounded_rect(1 * s, 1 * s, 31 * s, 31 * s, 8 * s), hue)

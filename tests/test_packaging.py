@@ -47,6 +47,9 @@ def test_pip_install_provides_the_appjail_command(tmp_path):
     # the download jail binds this file by its path in the package: it must be installed next to the code
     out = run(str(python), "-I", "-c", "import appjail.jail as j; print(j.FETCHER, j.FETCHER.is_file())", cwd=tmp_path)
     assert out.split()[-1] == "True" and str(venv) in out
+    # the window's images drawn ahead of time travel inside the package, and are current for its icons.py
+    out = run(str(python), "-I", "-c", "from appjail.gui import drawn; print(bool(drawn._open()))", cwd=tmp_path)
+    assert out.strip() == "True"
     assert run(str(appjail), "version", env=env, cwd=tmp_path).strip() == f"appjail {VERSION}"
     assert run(str(appjail), "--version", env=env, cwd=tmp_path).strip() == f"appjail {VERSION}"
     # the window's own menu entry: the command is installed, and the icon travels inside the package

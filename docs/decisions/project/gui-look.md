@@ -4,17 +4,17 @@
 
 **Context.** The window used ttk's default theme: grey, square, with every action in one grid of buttons. It looked
 older than the desktop around it, and the standard-library rule of [the window](gui.md) still applies: no toolkit or
-theme package from PyPI, no image files beyond appjail's own logo.
+theme package from PyPI, no image files beyond appjail's own (its logo, and the images it draws).
 
 **Options.** Keep a stock ttk theme and only change the layout; add a theme package (rejected with the toolkits); draw
 the theme's images in Python at start-up.
 
 **Decision.** `gui/theme.py` builds a light and a dark palette on ttk's `clam` theme, with rounded buttons, fields,
 cards, chips, check boxes, radio buttons and a switch. The images are drawn by `gui/icons.py` with antialiased shapes
-and written as small PNGs in memory; nothing is read from disk. The window has a sidebar with one page per area (Apps,
-Add, Search, Tools), a detail pane for the selected app with its grants as chips and its actions in groups, and an
-output pane that opens when a command runs and colours errors, warnings and notes. It still builds the same command
-lines and runs the same CLI.
+and written as small PNGs, drawn ahead of time at the usual scales (below). The window has a sidebar with one page
+per area (Apps, Add, Search, Tools), a detail pane for the selected app with its grants as chips and its actions in
+groups, and an output pane that opens when a command runs and colours errors, warnings and notes. It still builds the
+same command lines and runs the same CLI.
 
 - **Dark or light** follows the desktop: at start the window reads `color-scheme` from the Settings portal
   (`org.freedesktop.portal.Settings.ReadOne`, with `dbus-send`, a one-second limit) on a thread. It waits a quarter of
@@ -65,6 +65,18 @@ lines and runs the same CLI.
   size asked for: the same pixels, and the window shows in about 0.45 s (0.6 s at 200 %) with a few apps. Measured
   from the command to the window on screen with 30 apps, a quarter of a second of it is the wait for the desktop's
   dark-mode answer when the portal does not give one.
+- **And drawn once, not at every start.** The images depend only on appjail's code, the palette and the scale, so
+  `tests/drawn_images.py` draws all of them ahead of time, at the scales of common screens (1, 1.25, 1.5, 1.75, 2, 2.5
+  and 3) and in both palettes, into `gui/drawn.zip`; `gui/drawn.py` reads an image from there and draws only one it
+  does not find (another scale). The list is not kept by hand: the script builds the real window at each scale and
+  records every image it asks for. The archive carries a digest of `gui/icons.py` and is ignored when the drawing code
+  changed since it was written, so a stale copy is never shown; `tests/test_gui_drawn.py` fails until it is written
+  again. Measured in the Debian guest with 30 apps, the window shows 0.11 to 0.16 s sooner at 100 % and 0.4 to 0.47 s
+  sooner at 200 % (about 0.7 s at both), and switching light and dark at 200 % takes 0.09 s instead of 0.29 s. The
+  archive is 743 images, 576 KB (about 330 KB as git and the wheel compress it); each change to the look adds a new
+  copy to the history. Rejected: a cache written in the user's data directory at the first start (a first start as
+  slow as before, and a file to invalidate), and only the scales 1 and 2 (2.5 and 3 are 200 KB of it, but a 4K laptop
+  panel at 250 % would draw again at every start). An app's own icon is never stored: it changes with the app.
 - **Every page fits from a 1366x768 screen up.** There the window starts at 1200x688; the pages' heights, measured in
   the Debian guest (DejaVu Sans, Tk 8.6) with the Catalogs card open and the tallest app's detail pane:
 

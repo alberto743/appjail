@@ -77,7 +77,8 @@ navigation names a page that does not exist), when a concept page under `underst
 reference link, when a prose line is longer than [120 columns](#line-length), and when
 [the policy lists](../reference/policy.md) no longer match the source; regenerate those with
 `python3 tests/policy_tables.py --write` in the guest. `tests/test_assessment.py` does the same for the compositor
-assessment's tables. The strict build catches broken links and anchors.
+assessment's tables, and `tests/test_gui_drawn.py` for the window's images drawn ahead of time
+(`python3 tests/drawn_images.py --write`). The strict build catches broken links and anchors.
 
 ## The outline
 
