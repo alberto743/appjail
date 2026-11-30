@@ -14,7 +14,7 @@ from tkinter import ttk
 from .. import cli, manifest, store, textsafe, tools
 from ..catalog import IndexProblem
 from ..permargs import PERMISSION_FLAGS
-from . import apps, argv, dialogs, files, geometry, icons, theme, worker
+from . import apps, argv, dialogs, drawn, files, geometry, icons, theme, worker
 from .dialogs import autohide_pack as autohide
 
 POLL_MS = 60
@@ -129,8 +129,8 @@ class App:
         self.icon_keys = {}  # app name: the icon_key its images were made from
         self.icons_todo = []  # (name, icon_key) waiting for the window to be shown before they are decoded
         self.status = tk.StringVar(value="ready")
-        self.logo = self._photo("logo", icons.logo(self.px(30)))
-        root.iconphoto(True, self._photo("logo:window", icons.logo(64)))
+        self.logo = self._photo("logo", drawn.image("logo", self.px(30)))
+        root.iconphoto(True, self._photo("logo:window", drawn.image("logo", 64)))
         root.columnconfigure(1, weight=1)
         root.rowconfigure(0, weight=1)
         self._build_sidebar()
@@ -416,7 +416,7 @@ class App:
 
     def _with_dot(self, name, base):
         """A copy of the list icon with the update dot over its top-left corner, made again from the current base."""
-        dot = self.images.get("update-dot") or self._photo("update-dot", icons.update_dot(self.px(UPDATE_DOT)))
+        dot = self.images.get("update-dot") or self._photo("update-dot", drawn.image("update_dot", self.px(UPDATE_DOT)))
         image = self.images.get(f"dotted:{name}")
         if image is None:
             image = self.images[f"dotted:{name}"] = tk.PhotoImage(master=self.root)
@@ -433,7 +433,7 @@ class App:
         hue = icons.stand_in_hue(name)  # one image per colour, shared by the apps that have it
         key = f"stand-in:{hue}:{side}"
         margin = self.px(10) if side == LIST_ICON else 0  # space between the icon and the name in the list
-        return self.images.get(key) or self._photo(key, icons.stand_in(name, self.px(side), margin))
+        return self.images.get(key) or self._photo(key, drawn.image("stand_in", hue, self.px(side), margin))
 
     def _load_icons(self, names):
         """Decode the icons that changed on a thread (a large icon takes a moment in Python); _take_icons shows them."""

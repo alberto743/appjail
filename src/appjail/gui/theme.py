@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from .. import portal
 from ..errors import RunError
-from . import geometry, icons
+from . import drawn, geometry
 
 
 def scale_of(widget):
@@ -109,7 +109,7 @@ class Theme:
         r = self.px(radius)
         least = r * 2 + 4
         width, height = max(self.px(size[0]), least), max(self.px(size[1]), least)
-        pngs = [(state, icons.frame(width, height, r, fill, border, max(self.scale, 1.0))) for state, fill, border in specs]
+        pngs = [(state, drawn.image("frame", width, height, r, fill, border, max(self.scale, 1.0))) for state, fill, border in specs]
         if name in self.element_images:
             for image, (_, png) in zip(self.element_images[name], pngs):
                 image.configure(data=base64.b64encode(png))
@@ -274,18 +274,18 @@ class Theme:
     def _indicators(self):
         p, side, m = self.p, self.px(18), self.px(7)  # m: the space between an indicator and its label
         made = {
-            "check": icons.check(side, p["field"], p["line"], margin=m),
-            "check:on": icons.check(side, None, p["accent"], p["accent_fg"], margin=m),
-            "check:disabled": icons.check(side, p["bg"], p["border"], margin=m),
-            "check:disabled:on": icons.check(side, None, p["border"], p["disabled"], margin=m),
-            "check:hover": icons.check(side, p["field"], p["accent"], margin=m),
-            "radio": icons.radio(side, p["field"], p["line"], margin=m),
-            "radio:on": icons.radio(side, None, p["accent"], p["accent_fg"], margin=m),
-            "radio:disabled": icons.radio(side, p["bg"], p["border"], margin=m),
-            "radio:disabled:on": icons.radio(side, None, p["border"], p["disabled"], margin=m),
-            "radio:hover": icons.radio(side, p["field"], p["accent"], margin=m),
-            "switch": icons.switch_off(self.px(20), p["line"], "#ffffff", m),
-            "switch:on": icons.switch(self.px(20), p["accent"], "#ffffff", m),
+            "check": drawn.image("check", side, p["field"], p["line"], None, m),
+            "check:on": drawn.image("check", side, None, p["accent"], p["accent_fg"], m),
+            "check:disabled": drawn.image("check", side, p["bg"], p["border"], None, m),
+            "check:disabled:on": drawn.image("check", side, None, p["border"], p["disabled"], m),
+            "check:hover": drawn.image("check", side, p["field"], p["accent"], None, m),
+            "radio": drawn.image("radio", side, p["field"], p["line"], None, m),
+            "radio:on": drawn.image("radio", side, None, p["accent"], p["accent_fg"], m),
+            "radio:disabled": drawn.image("radio", side, p["bg"], p["border"], None, m),
+            "radio:disabled:on": drawn.image("radio", side, None, p["border"], p["disabled"], m),
+            "radio:hover": drawn.image("radio", side, p["field"], p["accent"], None, m),
+            "switch": drawn.image("switch_off", self.px(20), p["line"], "#ffffff", m),
+            "switch:on": drawn.image("switch", self.px(20), p["accent"], "#ffffff", m),
         }
         if "Pretty.checkbutton" in self.style.element_names():
             for key, png in made.items():

@@ -142,6 +142,14 @@ tests/vm/sync.sh && tests/vm/ssh.sh 'cd ~/appjail && python3 tests/gui_screensho
 tests/vm/ssh.sh 'cd /tmp/shots && tar cf - .' | tar xf - -C SOMEWHERE
 ```
 
+The window's own images (theme, logo, stand-ins) are stored in `src/appjail/gui/drawn.zip`. After changing a colour, a
+shape or a size, draw them again in the guest and copy the archive out; `tests/test_gui_drawn.py` fails until then:
+
+```sh
+tests/vm/sync.sh && tests/vm/ssh.sh 'cd ~/appjail && python3 tests/drawn_images.py --write'
+tests/vm/ssh.sh 'cd ~/appjail/src/appjail/gui && tar cf - drawn.zip' | tar xf - -C src/appjail/gui
+```
+
 800x600 is the smallest screen the window is laid out for (`test_gui_smoke.py` checks it, 1024x768 and 1366x768,
 where no page may scroll, and that the window is shown once at its starting size, also on a 3840x1080 screen that
 stands for two monitors); a larger size shows the layout with room to spare. `--readme OUTDIR` instead of the size
