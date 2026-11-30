@@ -13,6 +13,7 @@ import pytest
 from appjail import cli, desktop, pngclean, store
 from appjail.cmd_desktop import refresh_after_update
 from appjail.console import Abort
+from appjail.errors import JailError
 
 from .helpers import Script, make_png
 
@@ -216,6 +217,40 @@ def test_svg_without_converter_gives_a_note_not_a_failure(h, xdg, monkeypatch):
     out = run(["desktop", "app", "--yes"]).text
     assert "rsvg-convert is not installed" in out and desktop.entry_path("app").is_file()
     assert "Icon=" not in desktop.entry_path("app").read_text()
+
+
+def test_the_apps_desktop_file_is_read_up_to_its_limit_and_only_when_regular(tmp_path):
+    entry = "[Desktop Entry]\nName=X\n"
+    (tmp_path / "a.desktop").write_text(entry + "#" * (desktop.MAX_DESKTOP_BYTES - len(entry) - 1) + "\n")
+    assert desktop.read_app_desktop(tmp_path).get("Name") == "X"  # exactly at the limit
+    (tmp_path / "a.desktop").write_text(entry + "#" * (desktop.MAX_DESKTOP_BYTES - len(entry)) + "\n")
+    assert desktop.read_app_desktop(tmp_path) == {}  # one byte over
+    (tmp_path / "a.desktop").unlink()
+    (tmp_path / "a.desktop").mkdir()  # not a regular file: skipped, the next one is read
+    (tmp_path / "b.desktop").write_text("[Desktop Entry]\nName=B\n")
+    assert desktop.read_app_desktop(tmp_path).get("Name") == "B"
+
+
+def test_an_svg_renderer_that_hangs_costs_the_icon_not_the_install(h, xdg, monkeypatch):
+    """`add` makes the icon after the app is in place: a jail that times out must not turn the install into a failure
+    (no history entry, no menu entry) for an app that is installed."""
+    def extract(image, dest, fallback=False):
+        dest = Path(dest)
+        dest.mkdir(parents=True)
+        (dest / "AppRun").write_text("#!/bin/sh\n")
+        (dest / "app.desktop").write_text("[Desktop Entry]\nName=X\nIcon=logo\n")
+        (dest / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+        return 1, 1
+
+    def hang(*_a, **_k):
+        raise JailError("jailed command aborted: timed out")
+    monkeypatch.setattr(desktop, "RSVG", "/bin/true")  # executable: the conversion is attempted
+    monkeypatch.setattr(desktop.jail, "run", hang)
+    out = h.add(extract=extract, extra=["--desktop"]).text
+    assert "no icon: could not convert the SVG icon: jailed command aborted: timed out" in out
+    assert store.manifest_path("app").is_file() and not desktop.private_icon("app").exists()
+    assert "Added 'app'" in out  # the report after the history entry: the install finished
+    assert desktop.entry_path("app").is_file() and "Icon=" not in desktop.entry_path("app").read_text()
 
 
 def test_a_file_that_is_not_ours_is_never_overwritten_or_deleted(h, xdg):

@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 from . import appimage, grants, jail, pngclean, store
+from .errors import JailError
 from .textsafe import clean
 
 MARKER = "X-Appjail-App"
@@ -273,16 +274,21 @@ def svg_to_png(svg, convert=None):
     convert = convert or RSVG
     if not os.access(convert, os.X_OK):
         raise DesktopError("rsvg-convert is not installed (package librsvg2-bin, or librsvg2-tools on Fedora): no icon")
-    with tempfile.TemporaryDirectory(prefix="appjail-icon-") as work:
-        src, out = Path(work, "in.svg"), Path(work, "out")
-        out.mkdir()
-        src.write_bytes(svg)
-        cmd = [convert, "-w", str(SVG_SIZE), "-h", str(SVG_SIZE), "-f", "png", "-o", "/out/icon.png", "/app.AppImage"]
-        proc = jail.run(jail.extract_args(src, out, cmd, tools=()), timeout=60, watch=(out, 4 * 1024 * 1024, 10))
-        png = out / "icon.png"
-        if proc.returncode != 0 or not png.is_file() or png.stat().st_size > MAX_PNG_BYTES:
-            raise DesktopError("could not convert the SVG icon: " + clean(proc.stderr.strip() or "no output", 200))
-        return png.read_bytes()
+    # a renderer that hangs or writes too much, or a jail that cannot start, costs the app its icon and nothing else:
+    # `add` and `update` call this after the app is already in place
+    try:
+        with tempfile.TemporaryDirectory(prefix="appjail-icon-") as work:
+            src, out = Path(work, "in.svg"), Path(work, "out")
+            out.mkdir()
+            src.write_bytes(svg)
+            cmd = [convert, "-w", str(SVG_SIZE), "-h", str(SVG_SIZE), "-f", "png", "-o", "/out/icon.png", "/app.AppImage"]
+            proc = jail.run(jail.extract_args(src, out, cmd, tools=()), timeout=60, watch=(out, 4 * 1024 * 1024, 10))
+            png = out / "icon.png"
+            if proc.returncode != 0 or not png.is_file() or png.stat().st_size > MAX_PNG_BYTES:
+                raise DesktopError("could not convert the SVG icon: " + clean(proc.stderr.strip() or "no output", 200))
+            return png.read_bytes()
+    except (JailError, OSError) as e:
+        raise DesktopError(f"could not convert the SVG icon: {clean(str(e), 200)}") from e
 
 
 def private_icon(name):
