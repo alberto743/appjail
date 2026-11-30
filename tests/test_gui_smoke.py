@@ -20,25 +20,6 @@ from appjail.gui import app, dialogs, geometry
 from appjail.gui.console import Request
 
 
-@pytest.fixture(scope="module")
-def display():
-    """One X server for the module: stopping and restarting one on the same number races with its lock file."""
-    if not shutil.which("Xvfb"):
-        pytest.skip("Xvfb is not installed")
-    num = f":{90 + os.getpid() % 500}"
-    proc = subprocess.Popen(["Xvfb", num, "-screen", "0", "1024x768x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1)
-    old = os.environ.get("DISPLAY")
-    os.environ["DISPLAY"] = num
-    yield num
-    proc.terminate()
-    proc.wait()
-    if old is None:
-        os.environ.pop("DISPLAY", None)
-    else:
-        os.environ["DISPLAY"] = old
-
-
 @pytest.fixture
 def window(display, h):
     root = tk.Tk()
