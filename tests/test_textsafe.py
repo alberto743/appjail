@@ -6,6 +6,12 @@ import pytest
 from appjail import textsafe
 
 
+def test_text_as_long_as_the_limit_is_kept_whole_and_longer_text_is_cut_to_it():
+    assert textsafe.clean("x" * 20, 20) == "x" * 20
+    assert textsafe.clean("x" * 21, 20) == "x" * 19 + "…"
+    assert textsafe.clean("x" * 5000, None) == "x" * 5000
+
+
 def test_plain_text_untouched():
     assert textsafe.clean("Drum machine — C11 audio engine") == "Drum machine — C11 audio engine"
 

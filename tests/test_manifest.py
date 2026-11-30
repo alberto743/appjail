@@ -503,3 +503,33 @@ def test_check_link_compares_the_scheme_in_lower_case_and_keeps_the_link():
             grants.check_link(bad, ("gemini",))
     with pytest.raises(ManifestError):
         grants.check_link("gemini://x", ())
+
+
+def test_a_link_that_is_not_text_is_refused_as_such():
+    for bad in (None, 5, b"gemini://x"):
+        with pytest.raises(ManifestError, match="1 to"):
+            grants.check_link(bad, ("gemini",))
+
+
+# -- limits: what a limit allows is accepted at the limit itself, refused one past it ------------------------------
+
+
+def test_the_display_size_limits_are_inclusive():
+    for size in ("320x320", "8192x8192", "320x8192"):
+        manifest.validate(make(permissions=Permissions(display="xwayland-rootful", display_size=size)))
+    for size in ("319x320", "320x319", "8193x800", "800x8193"):
+        with pytest.raises(ManifestError, match="between 320 and 8192"):
+            manifest.validate(make(permissions=Permissions(display="xwayland-rootful", display_size=size)))
+
+
+def test_a_string_may_be_as_long_as_its_limit():
+    from appjail import valid
+    assert valid.string("x" * 256, "field") == "x" * 256
+    with pytest.raises(ManifestError, match="too long"):
+        valid.string("x" * 257, "field")
+
+
+@pytest.mark.parametrize("url", ["https://example.org/a b.AppImage", "https://example.org/a b"])
+def test_a_url_with_whitespace_is_refused(url):
+    with pytest.raises(ManifestError, match="whitespace"):
+        manifest.check_url(url)

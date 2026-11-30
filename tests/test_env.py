@@ -177,3 +177,21 @@ def test_env_survives_a_permission_change_and_an_update(h):
     assert saved().env == (("A", "1"),)
     update(h, FakeClient(release_=release2()), days=0)
     assert saved().version == "v2.0" and saved().env == (("A", "1"),)
+
+
+def test_as_many_entries_as_the_limit_are_accepted():
+    manifest.validate(sample(env=tuple((f"V{i}", "1") for i in range(grants.ENV_MAX_ENTRIES))))
+
+
+@pytest.mark.parametrize("env", [[("A", "1")], (("A",),), (("A", "1", "2"),), (["A", "1"],)])
+def test_env_must_be_a_tuple_of_pairs(env):
+    with pytest.raises(ManifestError, match="must be a table"):
+        manifest.validate(sample(env=env))
+
+
+def test_the_changes_name_what_was_added_changed_and_removed():
+    from appjail.console import ARROW
+    from appjail.permargs import env_changes
+    lines = env_changes((("KEEP", "1"), ("MOVE", "a"), ("GONE", "x")), (("KEEP", "1"), ("MOVE", "b"), ("NEW", "2")))
+    assert lines == [("env", "+ NEW=2"), ("env", f"MOVE: a {ARROW} b"), ("env", "- GONE")]
+    assert env_changes((("A", "1"),), (("A", "1"),)) == []

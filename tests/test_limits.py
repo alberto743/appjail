@@ -178,6 +178,11 @@ def test_a_scope_that_systemd_refuses_stops_the_launch_with_its_message(monkeypa
         return subprocess.CompletedProcess(command, 1, "", "Failed to start transient scope unit: Access denied\n")
     with pytest.raises(RunError, match="Access denied"):
         limits.check(Permissions(memory_max="2G"), ENV, run=refuse)
+    for failure in (OSError("systemd-run: not found"), subprocess.TimeoutExpired("systemd-run", 20)):
+        def fail(command, failure=failure, **kw):
+            raise failure
+        with pytest.raises(RunError, match="could not be applied"):
+            limits.check(Permissions(memory_max="2G"), ENV, run=fail)
     seen = []
     limits.check(Permissions(memory_max="2G"), ENV, run=lambda c, **kw: seen.append(c) or subprocess.CompletedProcess(c, 0, "", ""))
     assert seen[0][-1] == "true" and "MemoryMax=2G" in seen[0]

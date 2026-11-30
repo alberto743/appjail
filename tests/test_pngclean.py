@@ -123,3 +123,12 @@ def test_the_palette_must_fit_the_depth():
     rows = (b"\0" + b"\0\0") * 16
     png = (pngclean.MAGIC + chunk(b"IHDR", header) + chunk(b"PLTE", b"\0" * 9) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     assert pngclean.sanitize(png) is None  # 3 entries do not fit 1 bit
+
+
+@pytest.mark.parametrize(("colour", "palette"), [(0, b"\0" * 3), (4, b"\0" * 3), (2, b"\0" * 4), (6, b"\0" * 771)])
+def test_a_palette_where_none_belongs_or_of_a_wrong_length_is_refused(colour, palette):
+    """In a true-colour image a palette is only a hint (dropped from the rewrite); in a grey one it has no meaning."""
+    assert pngclean.sanitize(make_png(32, colour, 8, extra=[(b"PLTE", palette)])) is None
+    if colour in (2, 6):
+        data, _ = pngclean.sanitize(make_png(32, colour, 8, extra=[(b"PLTE", b"\0" * 6)]))
+        assert b"PLTE" not in kinds(data)

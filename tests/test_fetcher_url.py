@@ -123,6 +123,13 @@ def test_download_any_cap_without_content_length(server, tmp_path):
         Handler.protocol_version = "HTTP/1.1"
 
 
+def test_download_any_refuses_an_announced_size_over_the_cap_before_reading(server, tmp_path):
+    Handler.lie_length = 10 ** 9  # announced, never sent: refused on the header alone
+    with pytest.raises(ValueError, match="announces"):
+        fetcher.download_any(server + "/file", str(tmp_path / "f"), 10 ** 7)
+    assert (tmp_path / "f").stat().st_size == 0
+
+
 def test_download_any_content_length_must_match(server, tmp_path):
     Handler.lie_length = len(PAYLOAD) + 5
     with pytest.raises((ValueError, OSError, urllib.error.URLError)):

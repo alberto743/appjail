@@ -52,6 +52,10 @@ def test_the_window_fits_the_monitor_under_the_pointer():
     assert geometry.pick_monitor(monitors, (500, 100), 3840, 3888) == (3840, 2160)
     assert geometry.pick_monitor(monitors, (-1, -1), 3840, 3888) == (3840, 2160)  # no pointer: the primary
     assert geometry.pick_monitor([], (0, 0), 3840, 1080) == (1920, 1080)  # no xrandr: the guess
+    # the edges: a monitor's first row is its own, its last row plus one is the next one's
+    assert geometry.pick_monitor(monitors, (398, 2160), 3840, 3888) == (3072, 1728)
+    assert geometry.pick_monitor(monitors, (500, 2159), 3840, 3888) == (3840, 2160)
+    assert geometry.monitor(2160, 1080) == (2160, 1080)  # exactly twice as wide as tall: still one monitor
     w, h = geometry.start_size(2.0, 3840, 3888, on=(3072, 1728))[:2]
     assert (w, h) == (2400, 1728 - geometry.MARGIN[1])
 

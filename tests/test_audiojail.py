@@ -302,6 +302,23 @@ def test_a_socket_held_only_by_systemd_has_no_known_server_yet(pulse_socket, tmp
     assert audiomode.host_server(pulse_socket, **fake_proc(tmp_path, pulse_socket, ["systemd"])) is None
 
 
+def test_a_socket_activated_server_is_awaited_after_the_connection_starts_it(tmp_path, monkeypatch):
+    """Only systemd holds the socket until a client connects; then the server appears, and is named."""
+    path = str(tmp_path / "act")
+    real, looks = audiomode._holders, []
+
+    def holders(inode, proc):
+        looks.append(inode)
+        return real(inode, proc) if len(looks) < 3 else {"pipewire-pulse"}
+    monkeypatch.setattr(audiomode, "_holders", holders)
+    with socket.socket(socket.AF_UNIX) as s:  # listening, as systemd's socket is: the connection succeeds
+        s.bind(path)
+        s.listen(1)
+        kw = dict(fake_proc(tmp_path, path, ["systemd"]), wait=5)
+        assert audiomode.host_server(path, **kw) == "pipewire-pulse"
+    assert len(looks) == 3
+
+
 def test_a_socket_nobody_listens_on_has_no_server(pulse_socket, tmp_path):
     assert audiomode.host_server(pulse_socket + "-other", **fake_proc(tmp_path, pulse_socket, ["pulseaudio"])) is None
 
