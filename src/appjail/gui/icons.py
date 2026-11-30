@@ -384,9 +384,15 @@ def update_dot(side):
     return c.png()
 
 
+def stand_in_hue(name):
+    """The colour of an app's stand-in: the same name always gets the same one."""
+    return STAND_IN_HUES[zlib.crc32(name.encode()) % len(STAND_IN_HUES)]
+
+
 def stand_in(name, side, margin=0):
-    """The icon of an app that has none: a rounded square in a colour chosen by its name, with the logo's inner box."""
-    hue = STAND_IN_HUES[zlib.crc32(name.encode()) % len(STAND_IN_HUES)]
+    """The icon of an app that has none: a rounded square in a colour chosen by its name, with the logo's inner box.
+    Apps whose names give the same colour get the same image."""
+    hue = stand_in_hue(name)
     s = side / 32
     c = Canvas(side + margin, side)
     c.paint(rounded_rect(1 * s, 1 * s, 31 * s, 31 * s, 8 * s), hue)

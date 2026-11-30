@@ -315,7 +315,9 @@ def test_an_update_seen_puts_a_dot_on_the_list_icon_and_says_so(display, h):
         assert w.images["dotted:app"].get(centre, centre) == (0xf7, 0x90, 0x09)
         assert w.images["dotted:app"].width() == plain.width()
         assert "1 with an update waiting" in w.pages["apps"].subtitle.cget("text")
-        assert str(w.card_icon.cget("image")) != str(dotted)  # the detail pane has its badge instead
+        # the detail pane has its badge instead (cget gives a tuple: compared as a string it never equalled a name)
+        assert w.tree.selection() == ("app",)
+        assert str(w.card_icon.cget("image")[0]) == str(w.icon("app", app.CARD_ICON)) != str(dotted)
         updater.clear_pending("app")
         w.refresh()
         assert str(w.tree.item("app", "image")[0]) == str(plain)
@@ -335,6 +337,31 @@ def test_the_private_icon_is_shown_without_a_menu_entry(display, h, monkeypatch,
         pump(w, lambda: w.images.get(f"app:app:{app.LIST_ICON}") is not None)
         assert str(w.tree.item("app", "image")[0]) == str(w.images[f"app:app:{app.LIST_ICON}"])
         assert desktop.icon_files("app") == []
+        assert str(w.card_icon.cget("image")[0]) == str(w.images[f"app:app:{app.CARD_ICON}"])  # the selected app's card too
+    finally:
+        root.destroy()
+
+
+def test_icons_are_decoded_once_the_window_is_shown_and_stand_ins_are_shared(display, h, monkeypatch, tmp_path):
+    """The decoder holds the interpreter while it runs: started before the window is first shown, it held it back."""
+    from appjail import desktop
+    from appjail.gui import apps, icons
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    h.add()
+    desktop.private_icon("app").write_bytes(icons.Canvas(48, 48).paint(icons.circle(24, 24, 20), "#00ff00").png())
+    for name in ("b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"):  # nine apps for eight colours: two share one
+        h.add(extra=["--name", name])
+    decoded = []
+    real = apps.icon_pngs
+    monkeypatch.setattr(apps, "icon_pngs", lambda *a: decoded.append(a[0]) or real(*a))
+    root = tk.Tk()
+    try:
+        w = app.App(root)
+        assert not root.winfo_ismapped() and w.icons_todo and decoded == []
+        pump(w, lambda: w.images.get(f"app:app:{app.LIST_ICON}") is not None)
+        assert len(decoded) == 1 and w.icons_todo == []
+        stand_ins = [k for k in w.images if k.startswith("stand-in:") and k.endswith(f":{app.LIST_ICON}")]
+        assert len(stand_ins) == len({icons.stand_in_hue(n) for n in ("app", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9")}) < 10
     finally:
         root.destroy()
 
@@ -949,6 +976,32 @@ def test_the_chooser_lists_folders_first_filters_and_returns_the_real_path(windo
     assert names[0] == ["Sub", "b.AppImage", textsafe.clean("evil\x1b[31m.AppImage", 200)]
     assert "\x1b" not in "".join(names[0] + names[1]) and "a.txt" in names[1] and ".hidden.AppImage" not in names[1]
     assert got == str(tmp_path / "evil\x1b[31m.AppImage")  # the name shown is cleaned, the path is the real one
+
+
+def test_the_chooser_path_bar_shows_a_cleaned_folder_name_and_keeps_the_real_one(window, monkeypatch, tmp_path):
+    files = app.files
+    folder = tmp_path / "dir\x1b[31m"
+    folder.mkdir()
+    (folder / "inside.AppImage").write_bytes(b"x")
+    seen = {}
+
+    def act(top, _focus):
+        chooser = seen["chooser"]
+        seen["bar"] = chooser.path.get()
+        chooser.typed()  # Return in the bar, unchanged: the same (real) folder, not one named as shown
+        chooser.tree.selection_set(next(iter(chooser.names)))
+        chooser.activate()
+
+    real_init = files.Chooser.__init__
+
+    def init(self, *a, **k):
+        seen["chooser"] = self
+        real_init(self, *a, **k)
+    monkeypatch.setattr(files.Chooser, "__init__", init)
+    monkeypatch.setattr(dialogs, "_wait", act)
+    got = files.Chooser(window.root, "Pick", start=folder).result
+    assert "\x1b" not in seen["bar"] and seen["bar"].startswith(str(tmp_path))
+    assert got == str(folder / "inside.AppImage")
 
 
 def test_a_flow_row_wraps_instead_of_cutting_off(window):

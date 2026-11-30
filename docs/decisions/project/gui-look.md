@@ -30,8 +30,11 @@ lines and runs the same CLI.
 - **App icons** are the copies `add` and `update` keep beside each app, already rewritten by `pngclean`
   ([icons](../desktop/icons.md)), so an app without a menu entry has its icon too (before, only `desktop` made one). The
   window decodes that file in Python, scales it and encodes a new PNG; Tk only ever decodes images appjail wrote. The
-  decoding runs on a thread, since a large icon takes a moment in Python; an app without an icon gets a stand-in, a
-  rounded square in a colour chosen by its name.
+  decoding runs on a thread, since a large icon takes a moment in Python, and starts once the window is shown: the
+  decoder holds the interpreter while it runs, so every Tk call of the window waits for it, and started earlier it
+  held the window back (with 30 apps and 20 icons in the Debian guest, shown after 1.5 s instead of 0.76 s; 2.4 s
+  instead of 1.1 s at 200 %). An app without an icon gets a stand-in, a rounded square in a colour chosen by its name;
+  the apps with the same colour share one image.
 - **An update seen is marked in the list.** An app with a pending release (`pending.json`, written by `update`) has an
   amber dot with a darker rim on the top-left corner of its list icon, the same in both themes so it shows on any
   icon, and the page's subtitle counts these apps in words, so the colour is not the only sign. The window reads what
@@ -59,7 +62,9 @@ lines and runs the same CLI.
 - **The theme is drawn in a fraction of a second.** The images are painted pixel by pixel in Python, which took about
   1.1 s of a 1.3 s start at 100 %, four times that at 200 %. A rounded frame is the same all along its straight edges,
   so only a frame just large enough for its corners is painted, and its middle row and column are repeated to the
-  size asked for: the same pixels, and the window shows in about 0.45 s (0.6 s at 200 %).
+  size asked for: the same pixels, and the window shows in about 0.45 s (0.6 s at 200 %) with a few apps. Measured
+  from the command to the window on screen with 30 apps, a quarter of a second of it is the wait for the desktop's
+  dark-mode answer when the portal does not give one.
 - **Every page fits from a 1366x768 screen up.** There the window starts at 1200x688; the pages' heights, measured in
   the Debian guest (DejaVu Sans, Tk 8.6) with the Catalogs card open and the tallest app's detail pane:
 

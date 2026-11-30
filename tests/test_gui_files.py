@@ -36,6 +36,10 @@ def test_a_broken_link_is_skipped_and_an_unreadable_folder_raises(tmp_path):
         files.listing(tmp_path / "missing")
 
 
+def test_a_date_the_platform_cannot_convert_is_left_empty():
+    assert files.modified(0) != "" and files.modified(1e18) == "" and files.modified(float(2 ** 63)) == ""
+
+
 def test_places_and_sizes(tmp_path):
     (tmp_path / "Downloads").mkdir()
     assert [label for label, _ in files.places(tmp_path)] == ["Home", "Downloads", "Computer"]

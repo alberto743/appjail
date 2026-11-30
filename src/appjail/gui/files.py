@@ -32,6 +32,15 @@ def human_size(n):
     return ""
 
 
+def modified(mtime):
+    """The time shown for an entry; empty for one the platform cannot convert (a file dated far beyond 9999 would
+    otherwise stop the whole folder from being listed)."""
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime))
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
 def listing(folder, hidden=False, pattern="*", directories_only=False, limit=MAX_ENTRIES):
     """([(name, is_dir, size, mtime)], truncated) of a folder: folders first, each group by name, case-insensitive.
     Raises OSError when the folder cannot be read."""
@@ -139,7 +148,8 @@ class Chooser:
     def refresh(self):
         self.tree.delete(*self.tree.get_children())
         self.names = {}
-        self.path.set(str(self.folder))
+        self.shown = textsafe.clean(str(self.folder), 1000)  # shown cleaned, like the names; typed() knows it means this folder
+        self.path.set(self.shown)
         pattern = dict(self.patterns)[self.pattern.get()]
         try:
             entries, truncated = listing(self.folder, self.hidden.get(), pattern, self.directory)
@@ -151,7 +161,7 @@ class Chooser:
             iid = str(i)
             self.names[iid] = (name, is_dir)
             self.tree.insert("", "end", iid=iid, text=textsafe.clean(name, 200), image=self.images["dir" if is_dir else "file"],
-                             values=("" if is_dir else human_size(size), time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime))))
+                             values=("" if is_dir else human_size(size), modified(mtime)))
         children = self.tree.get_children()
         if children:
             self.tree.selection_set(children[0])
@@ -185,7 +195,11 @@ class Chooser:
             self.finish(self.folder / name)
 
     def typed(self):
-        path = Path(os.path.expanduser(self.path.get().strip()))
+        text = self.path.get().strip()
+        if text == self.shown.strip():  # the folder shown, whose real name may differ from the cleaned one in the bar
+            self.refresh()
+            return
+        path = Path(os.path.expanduser(text))
         if not path.is_absolute():
             path = self.folder / path
         if path.is_dir():

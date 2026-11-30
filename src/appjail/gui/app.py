@@ -100,6 +100,7 @@ class App:
         root.minsize(min_w, min_h)
         self.start_width = width
         self.calls = queue.Queue()  # (function, result, error) of work done off the Tk thread, run by _poll
+        self.idle_calls = {}  # after_idle id: call, cancelled when the window closes
         asked = {}
         if dark is None:  # the portal usually answers at once; a slow one must not hold the window back
             probe = threading.Thread(target=lambda: asked.setdefault("dark", theme.prefers_dark()), daemon=True)
@@ -126,6 +127,7 @@ class App:
         self.images = {}  # PhotoImages by key; Tk forgets an image nobody holds
         self.outdated = set()  # the apps whose list icon has the update dot (refresh() fills it)
         self.icon_keys = {}  # app name: the icon_key its images were made from
+        self.icons_todo = []  # (name, icon_key) waiting for the window to be shown before they are decoded
         self.status = tk.StringVar(value="ready")
         self.logo = self._photo("logo", icons.logo(self.px(30)))
         root.iconphoto(True, self._photo("logo:window", icons.logo(64)))
@@ -324,6 +326,7 @@ class App:
             for q in list(self.background):
                 if self._drain(q, foreground=False):
                     self.background.remove(q)
+            self._decode_icons()
             self._take_icons()
             while True:
                 try:
@@ -351,10 +354,26 @@ class App:
         self.root.destroy()
 
     def _closed(self, event):
-        """The window is going: stop polling (Tk would report the pending call on a destroyed window)."""
-        if event.widget is self.root and getattr(self, "polling", None):
+        """The window is going: stop polling and drop the calls waiting for an idle moment (Tk's idle queue belongs to
+        the thread, not the window: another window would run them, and report the commands that went with this one)."""
+        if event.widget is not self.root:
+            return
+        if getattr(self, "polling", None):
             self.root.after_cancel(self.polling)
             self.polling = None
+        for pending in self.idle_calls:
+            self.root.after_cancel(pending)
+        self.idle_calls.clear()
+
+    def _when_idle(self, call):
+        """call() once the window is idle, unless it closes first; a call already waiting is not queued twice."""
+        if call in self.idle_calls.values():
+            return
+        def run():
+            self.idle_calls.pop(pending, None)
+            call()
+        pending = self.root.after_idle(run)
+        self.idle_calls[pending] = call
 
     def report(self, what, error):
         """A failure of work done in the background, shown where a command's would be."""
@@ -411,13 +430,13 @@ class App:
         own = self.images.get(f"app:{name}:{side}")
         if own is not None:
             return own
-        key = f"stand-in:{name}:{side}"
+        hue = icons.stand_in_hue(name)  # one image per colour, shared by the apps that have it
+        key = f"stand-in:{hue}:{side}"
         margin = self.px(10) if side == LIST_ICON else 0  # space between the icon and the name in the list
         return self.images.get(key) or self._photo(key, icons.stand_in(name, self.px(side), margin))
 
     def _load_icons(self, names):
         """Decode the icons that changed on a thread (a large icon takes a moment in Python); _take_icons shows them."""
-        todo = []
         for name in names:
             key = apps.icon_key(name)
             if key != self.icon_keys.get(name):
@@ -425,14 +444,22 @@ class App:
                 for side in (LIST_ICON, CARD_ICON):
                     self.images.pop(f"app:{name}:{side}", None)
                 if key is not None:
-                    todo.append((name, key))
-        if todo:
-            sides, margins = (self.px(LIST_ICON), self.px(CARD_ICON)), {self.px(LIST_ICON): self.px(10)}
-            threading.Thread(target=lambda: [self.icon_events.put((name, key, apps.icon_pngs(key, sides, margins))) for name, key in todo],
-                             daemon=True).start()
+                    self.icons_todo.append((name, key))
+        self._decode_icons()
+
+    def _decode_icons(self):
+        """Start the decoding once the window is on screen (_poll calls this again until it is). The decoder is Python
+        and holds the interpreter while it runs, so every Tk call of the drawing thread waits for it: started before the
+        window is first shown, twenty icons held the window back by more than half a second."""
+        if not self.icons_todo or not self.root.winfo_ismapped():
+            return
+        todo, self.icons_todo = self.icons_todo, []
+        sides, margins = (self.px(LIST_ICON), self.px(CARD_ICON)), {self.px(LIST_ICON): self.px(10)}
+        threading.Thread(target=lambda: [self.icon_events.put((name, key, apps.icon_pngs(key, sides, margins))) for name, key in todo],
+                         daemon=True).start()
 
     def _take_icons(self):
-        changed = False
+        changed = set()
         while True:
             try:
                 name, key, pngs = self.icon_events.get_nowait()
@@ -442,11 +469,12 @@ class App:
                 continue
             for side in (LIST_ICON, CARD_ICON):
                 self._photo(f"app:{name}:{side}", pngs[self.px(side)])
-            changed = True
+            changed.add(name)
             if self.tree.exists(name):
                 self.tree.item(name, image=self.icon(name, LIST_ICON))
-        if changed:
-            self._show_detail()
+        sel = self.tree.selection()
+        if sel and sel[0] in changed:  # only the detail pane's icon changes; its chips stay as they are
+            self.card_icon.configure(image=self.icon(sel[0], CARD_ICON))
 
     # --- Apps -------------------------------------------------------------------------------------------------------
 
@@ -554,7 +582,7 @@ class App:
             # the flags are also plain text (hidden), so the pane reads and searches as the `list --long` line does
             t.insert("end", "\n" + " ".join(grants), "hidden")
         t.configure(state="disabled")
-        self.root.after_idle(self._fit_detail)
+        self._when_idle(self._fit_detail)
 
     def selected(self):
         sel = self.tree.selection()
@@ -571,7 +599,7 @@ class App:
         self.split = ttk.PanedWindow(page, orient="horizontal")
         self.split.pack(fill="both", expand=True)
         self.split.bind("<ButtonRelease-1>", lambda _e: self._clamp_divider(), add="+")
-        self.split.bind("<Configure>", lambda _e: self.root.after_idle(self._clamp_divider), add="+")
+        self.split.bind("<Configure>", lambda _e: self._when_idle(self._clamp_divider), add="+")
         # the list: icon and name; the rest is in the detail pane. The pane sets its width, not the list's request
         self.list_pane = ttk.Frame(self.split, width=self.px(geometry.LIST[0]))
         self.list_pane.pack_propagate(False)
@@ -878,7 +906,7 @@ class App:
             ("dbus_own", "D-Bus names (own)", lister("D-Bus names (own)")),
             ("portals", "Privileged portals",
              lambda parent, changed: dialogs.PortalChecks(parent, "Privileged portals", (), "needs the portals permission",
-                                                          wrap=int(160 * self.scale), height=int(96 * self.scale), bare=True,
+                                                          wrap=self.px(160), height=self.px(96), bare=True,
                                                           on_change=changed)),
             ("schemes", "URL schemes", lister("URL schemes", "gemini, for gemini:// links"))))
         self.access_lists.pack(fill="both", expand=True)
@@ -976,7 +1004,7 @@ class App:
                                      selectmode="browse", height=6)
         for c, w in (("name", 150), ("description", 320), ("source", 200), ("catalog", 80)):
             self.hit_tree.heading(c, text=c.title(), anchor="w")
-            self.hit_tree.column(c, width=int(w * self.scale), minwidth=40)
+            self.hit_tree.column(c, width=self.px(w), minwidth=self.px(40))
         bar = ttk.Scrollbar(results, command=self.hit_tree.yview)
         self.hit_tree.configure(yscrollcommand=autohide(bar, self.hit_tree, side="right", fill="y"))
         self.hit_tree.pack(fill="both", expand=True)
@@ -996,7 +1024,7 @@ class App:
                                         ("appjail-db commit", self.index_commit, 42, "40 hex digits, for Update; empty: the latest")):
             pair = ttk.Frame(fields)
             ttk.Label(pair, text=label, style="Muted.TLabel").grid(row=0, column=0, sticky="w")
-            ttk.Entry(pair, textvariable=var, width=width).grid(row=1, column=0, sticky="w", pady=(2, 0))
+            ttk.Entry(pair, textvariable=var, width=width).grid(row=1, column=0, sticky="w", pady=(self.px(2), 0))
             ttk.Label(pair, text=hint, style="Small.TLabel").grid(row=2, column=0, sticky="w")
             fields.add(pair)
         self.index_private = tk.BooleanVar()
