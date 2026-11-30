@@ -9,7 +9,7 @@ import zlib
 
 import pytest
 
-from appjail import pngclean
+from appjail import pngclean, textsafe
 from appjail.errors import RunError
 from appjail.gui import apps, icons
 
@@ -219,6 +219,37 @@ def test_card_has_the_grants_as_chips_and_the_rest_as_lines(h):
     assert card["grants"] == ["network"]
     assert ("plain", "no menu entry") in card["badges"]
     assert "dbus: org.example.A" in card["lines"] and not any(line.startswith("grants:") for line in card["lines"])
+    assert not any("channel" in text or "update seen" in text for _kind, text in card["badges"])
+    assert not any(line.startswith("file types:") for line in card["lines"])
+
+
+def test_search_hits_ask_for_the_limit_or_everything_and_clean_the_texts(monkeypatch):
+    from appjail import index
+    asked = []
+
+    def search(words, limit):
+        asked.append((words, limit))
+        return [index.Hit("x\x1b[31m", "d\x07", "github:o/x", "", "db")], 1, ["db"]
+    monkeypatch.setattr(index, "search", search)
+    hits, total, searched = apps.search_hits("gemini  browser", 20, False)
+    assert asked[-1] == (["gemini", "browser"], 20) and (total, searched) == (1, ["db"])
+    assert hits[0].name == textsafe.clean("x\x1b[31m") and "\x07" not in hits[0].description
+    for limit, show_all in ((20, True), (None, False)):
+        apps.search_hits("x", limit, show_all)
+        assert asked[-1][1] == 10 ** 9  # "All", or no limit given: every match
+
+
+def test_card_badges_name_the_channel_an_update_seen_and_the_menu_entry(h, monkeypatch, tmp_path):
+    from datetime import UTC, datetime
+
+    from appjail import updater
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    h.add(extra=["--prerelease", "--desktop"])
+    updater.note_seen("app", "k", "v2.0", datetime.now(UTC))
+    card = apps.card("app")
+    assert ("plain", "channel prerelease") in card["badges"] and ("plain", "menu entry") in card["badges"]
+    assert any(kind == "warn" and text.startswith("update seen: v2.0") for kind, text in card["badges"])
+    assert any(line.startswith("file types: ") for line in card["lines"])
 
 
 def test_card_of_an_unreadable_manifest_says_so(h):

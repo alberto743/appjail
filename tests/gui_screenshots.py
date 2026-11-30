@@ -12,6 +12,7 @@ nothing is downloaded, and their names, sources and icons are inventions), and w
 
 import atexit
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -99,7 +100,9 @@ def main(out, size="1280x800", wanted=None):
     xvfb = subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", f"{size}x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     atexit.register(xvfb.terminate)
     time.sleep(1)
-    setup(Path(tempfile.mkdtemp(prefix="home-", dir=Path.home())))  # not under /tmp: appjail refuses to grant a directory there
+    home = Path(tempfile.mkdtemp(prefix="home-", dir=Path.home()))  # not under /tmp: appjail refuses to grant a directory there
+    atexit.register(shutil.rmtree, home, ignore_errors=True)
+    setup(home)
     import tkinter as tk
 
     from appjail.gui import app, dialogs, files

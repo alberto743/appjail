@@ -194,6 +194,21 @@ def test_missing_owner_pin_is_noted_and_filled_in(h):
     assert "before owner pinning" in c.text and manifest.load(path).owner_id == 42
 
 
+def test_an_asset_replaced_in_the_installed_release_is_a_candidate_not_an_older_release(h):
+    """Same release, same publish time, other content: it waits out the quarantine like any new candidate."""
+    installed(h)
+    code, c = update(h, FakeClient(release_=release2(tag="v1.0", published="2026-09-30T02:40:02Z")))
+    assert code == 0 and "older than the installed one" not in c.text and "quarantine" in c.text
+
+
+def test_an_archived_repository_is_noted_and_does_not_block(h):
+    installed(h)
+    code, c = update(h, FakeClient(info_=info(archived=True), release_=release2()), days=0)
+    assert "the repository is archived" in c.text and code == 0
+    _code, c = update(h, FakeClient(release_=release2()), days=0)
+    assert "archived" not in c.text
+
+
 def test_update_all_reports_each_app_and_fails_if_one_does(h):
     installed(h)
     h.add(source="o/Other", extra=("--name", "other"))

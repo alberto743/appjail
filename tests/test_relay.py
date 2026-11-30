@@ -102,7 +102,8 @@ def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tm
     push(fifo, link, "gopher://x/", "gemini://x/\x01bad", b"\xff\xfe\n", "gemini://" + "a" * 4000, "gemini://x/second")
     log = tmp_path / "log"
     assert wait_for(lambda: log.exists() and len(log.read_text().splitlines()) == 2, 10)
-    assert log.read_text().splitlines() == [link, "gemini://x/second"]
+    # one helper per link, each started without waiting for the last: under load the second may write first
+    assert sorted(log.read_text().splitlines()) == sorted([link, "gemini://x/second"])
     proc.terminate()
     proc.wait(timeout=10)
     assert proc.stderr.read().count(b"refused") == 4

@@ -155,7 +155,7 @@ def save_icon(name, console):
     """appjail's rewritten copy of the app's icon (for the GUI and the menu entry); a failure is told, never fatal."""
     try:
         desktop.save_private_icon(name, store.root_path(name))
-    except desktop.DesktopError as e:
+    except (desktop.DesktopError, OSError) as e:  # OSError: the copy could not be written (a full disk)
         console.note(f"no icon: {e}")
 
 
