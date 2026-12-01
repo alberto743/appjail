@@ -79,7 +79,9 @@ def test_sdist_is_small_and_installs_on_its_own(tmp_path):
     top = {n.split("/")[0] for n in names}
     assert {"src", "LICENSES", "README.md", "pyproject.toml"} <= top
     assert not top & {"tests", "DESIGN.md", "DECISIONS.md", "CLAUDE.md", "vm", "bin", ".github"}, top
-    assert sdist.stat().st_size < 200_000  # source and docs only (about 150 kB): a stray vm/ image or a test fixture would blow far past this
+    # source, docs and the window's images drawn ahead of time (about 520 kB, gui/drawn.zip about 330 kB of it): a stray
+    # vm/ image or a test fixture would blow far past this
+    assert sdist.stat().st_size < 700_000
     # the tarball alone is enough to build and install the command
     fresh = tmp_path / "fresh"
     run(sys.executable, "-m", "venv", str(fresh))
