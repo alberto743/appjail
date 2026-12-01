@@ -29,6 +29,10 @@ from appjail.manifest import Manifest, Permissions
 from . import pwsources
 from .helpers import COMPOSITOR, build, integration, wait_for
 
+# seconds for the private graph to come up, link or unlink: usually under one, several on a loaded guest (a run of the
+# whole file with the guest's CPUs busy took more than 8); only a failure waits this long
+SETTLE = 20
+
 SPEAKER_CONF = """context.objects = [
   { factory = adapter args = { factory.name = support.null-audio-sink node.name = host-speaker media.class = Audio/Sink object.linked = true } }
 ]
@@ -90,6 +94,11 @@ class Host:
                 raise AssertionError(f"set-default-{kind} {name}: {done.stderr.strip()}")
             time.sleep(0.2)
 
+    def default(self, kind):
+        """The current default sink or source, by name."""
+        done = subprocess.run(["pactl", "-s", self.pulse, f"get-default-{kind}"], env=self.env, capture_output=True, text=True)
+        return done.stdout.strip()
+
     def links(self):
         """The host nodes the app's tunnels are linked to: (sources feeding the tunnel, sinks the tunnel feeds)."""
         sources, sinks, current = set(), set(), ""
@@ -137,14 +146,16 @@ def host():
         h.start("pipewire")
         assert wait_for(lambda: (h.rt / "pipewire-0").is_socket(), 10)
         h.start("wireplumber")
-        assert wait_for(lambda: "host-mic" in h.nodes(), 10)
+        assert wait_for(lambda: {"host-mic", "host-mic2", "host-speaker"} <= set(h.nodes()), SETTLE), h.nodes()
         h.start("pipewire-pulse")
         assert wait_for(lambda: (h.rt / "pulse" / "native").is_socket(), 10)
         # Two sources are equally good, so WirePlumber's choice of the default may change as the nodes come in (it does with
         # 1.6, and a tunnel that connected before the change keeps the first link and gets a second). A host with a settled
-        # default is the one the tests are about.
+        # default is the one the tests are about. All the devices are in first (on a loaded guest host-mic2 came in after
+        # the default was set, and became it), and the defaults are read back before a test starts.
         h.set_default("source", "host-mic")
         h.set_default("sink", "host-speaker")
+        assert wait_for(lambda: h.default("source") == "host-mic" and h.default("sink") == "host-speaker", SETTLE)
         yield h
     finally:
         for p in reversed(h.procs):
@@ -347,7 +358,7 @@ def test_killing_the_jail_takes_every_daemon_with_it(host):
 @integration
 def test_the_host_sees_a_stream_named_after_the_app(host):
     with private(host):
-        assert wait_for(lambda: host.streams("source-output"), 8)
+        assert wait_for(lambda: host.streams("source-output"), SETTLE)
         stream = host.streams("source-output")[0]["stream"]
         assert stream.startswith("Tunnel for ") and stream.endswith("@notes-app"), stream
 
@@ -359,7 +370,7 @@ def test_the_host_sees_a_stream_named_after_the_app(host):
 def test_the_tunnel_uses_the_default_source_at_connection_time(host):
     host.set_default("source", "host-mic2")
     with private(host):
-        assert wait_for(lambda: any(s.get("device") == "host-mic2" for s in host.streams("source-output")), 8), host.streams("source-output")
+        assert wait_for(lambda: any(s.get("device") == "host-mic2" for s in host.streams("source-output")), SETTLE), host.streams("source-output")
 
 
 @integration
@@ -369,10 +380,10 @@ def test_a_default_change_adds_links_and_unplug_removes_only_the_unplugged_ones(
     removes only its own links; nothing re-attaches by itself. WirePlumber 0.5.19 with PipeWire 1.6.11 (Fedora 45) moves the
     microphone link instead of adding to it: the tunnel then follows the new default only (see camera-audio-evidence.md)."""
     def stable(*expected):
-        return wait_for(lambda: host.links() in expected, 6)
+        return wait_for(lambda: host.links() in expected, SETTLE)
 
     with private(host):
-        assert wait_for(lambda: all(host.links()), 8)
+        assert wait_for(lambda: all(host.links()), SETTLE)
         assert host.links() == (["host-mic"], ["host-speaker"])
         host.pactl("load-module", "module-null-sink", "sink_name=headset")
         time.sleep(2)
@@ -394,15 +405,21 @@ def test_a_tunnel_on_a_headset_that_is_unplugged_goes_silent_for_good(sandbox, h
     host.set_default("sink", "headset")
     host.set_default("source", "headset.monitor")
     with private(host) as audio:
-        assert wait_for(lambda: host.links() == (["headset"], ["headset"]), 8), host.links()
+        assert wait_for(lambda: host.links() == (["headset"], ["headset"]), SETTLE), host.links()
         index = next(line.split("\t")[0] for line in host.pactl("list", "short", "modules").splitlines() if "sink_name=headset" in line)
         host.pactl("unload-module", index)
-        assert wait_for(lambda: host.links() == ([], []), 10), host.links()  # attached to nothing
+        assert wait_for(lambda: host.links() == ([], []), SETTLE), host.links()  # attached to nothing
         # PipeWire up to 1.6.2: the app is not told, its graph is unchanged. PipeWire 1.6.11: the tunnel nodes go away and the
-        # app has no audio device at all. Either way nothing of the host is reachable.
-        seen = set(node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"])))
-        assert {"app-speaker", "app-mic"} <= seen or not seen & {"app-speaker", "app-mic"}
-        assert not [n for n in seen if n.startswith(("host-", "headset"))]
+        # app has no audio device at all. Either way nothing of the host is reachable. The two nodes go one after the other:
+        # a look in between (seen under load) finds one of them, so look again until it is one way or the other.
+        mine, seen = {"app-speaker", "app-mic"}, set()
+
+        def settled():
+            seen.clear()
+            seen.update(node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"])))
+            assert not [n for n in seen if n.startswith(("host-", "headset"))], seen  # at no point, not only at the end
+            return mine <= seen or not seen & mine
+        assert wait_for(settled, SETTLE, interval=0.5), seen
         host.pactl("load-module", "module-null-sink", "sink_name=headset")
         time.sleep(3)
         assert host.links() == ([], [])
@@ -411,7 +428,7 @@ def test_a_tunnel_on_a_headset_that_is_unplugged_goes_silent_for_good(sandbox, h
 @integration
 def test_the_tunnel_does_not_reconnect_after_the_hosts_pulse_server_restarts(host):
     with private(host):
-        assert wait_for(lambda: any(s.get("device") == "host-mic" for s in host.streams("source-output")), 8)
+        assert wait_for(lambda: any(s.get("device") == "host-mic" for s in host.streams("source-output")), SETTLE)
         old = next(p for p in host.procs if Path(f"/proc/{p.pid}/comm").read_text().strip() == "pipewire-pulse")
         old.terminate()
         old.wait(10)
