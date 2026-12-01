@@ -33,7 +33,11 @@ shots)
 	[ $# -eq 3 ] || { echo "usage: $0 shots GUESTDIR HOSTDIR" >&2; exit 2; }
 	case $2 in *[!A-Za-z0-9/._~-]*) echo "GUESTDIR: letters, digits and / . _ ~ - only" >&2; exit 2 ;; esac
 	[ -d "$3" ] && [ ! -L "$3" ] || { echo "$3 is not a directory" >&2; exit 2; }
-	for name in $("$here/ssh.sh" "cd $2 && ls -1"); do
+	names=$("$here/ssh.sh" "find $2 -maxdepth 1 -type f -name '*.png' -printf '%f\n'")  # regular files: no links
+	set -f
+	IFS='
+'
+	for name in $names; do
 		case $name in
 		*[!A-Za-z0-9._-]*|.*) ;;  # not a plain name: left in the guest
 		*.png) fetch "$2/$name" "$3/$name" 89504e47 ;;
