@@ -49,6 +49,7 @@ GH_READ = {
     "run": {"list", "view", "watch"}, "pr": {"list", "view", "checks", "diff", "status"}, "issue": {"list", "view"},
     "release": {"list", "view"}, "repo": {"view"}, "workflow": {"list", "view"},
 }
+GH_PR_RESTART = {"close", "reopen"}
 GH_API_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 FIND_DENY = {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
 SED_WRITE = re.compile(r"(^|[;{}\s!])\s*[0-9$,/]*\s*[ewWrR](\s|$)")
@@ -257,6 +258,8 @@ def _git(args):
 
 def _gh(args):
     if len(args) >= 2 and args[1] in GH_READ.get(args[0], ()):
+        return
+    if len(args) >= 3 and args[0] == "pr" and args[1] in GH_PR_RESTART and args[2].isdigit() and len(args) == 3:
         return
     if args and args[0] == "api":
         if any(a in GH_API_WRITE or a.startswith(tuple(w + "=" for w in GH_API_WRITE if w.startswith("--"))) for a in args):

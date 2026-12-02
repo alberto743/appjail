@@ -81,7 +81,8 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
 - A `PreToolUse` hook on `Bash`, `.claude/hooks/host_exec_guard.py`, lets only an allowlist run on the host:
   `git` without the options and subcommands that run other programs (`-c`, `rebase --exec`, `config` writes and
   similar), the tracked and unmodified `tests/vm/*.sh` and `tests/container/run.sh` (with `GUEST=` before them),
-  read-only `gh` commands and read-only text tools. Interpreters, shells, absolute paths, wrappers, environment
+  read-only `gh` commands (plus `gh pr close N` and `gh pr reopen N`, which restart a pull request's CI) and read-only
+  text tools. Interpreters, shells, absolute paths, wrappers, environment
   assignments and writes through redirection (except to `/dev/null` and the agent's temporary directory) are denied
   with the reason. Substitutions such as `$(...)` are checked as commands of their own; the body of a heredoc is data.
 - `permissions.disableBypassPermissionsMode` removes the mode where hooks are not documented to hold, and deny rules
