@@ -169,6 +169,8 @@ nav = [
     "develop/url-handler-evidence.md",
     "develop/a11y-evidence.md",
     "develop/host-view-evidence.md",
+    "develop/performance-evidence.md",
+    "develop/wayland-proxy-design.md",
     "develop/writing-docs.md",
   ] },
 ]

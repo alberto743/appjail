@@ -180,7 +180,9 @@ in `docs/assets/screenshots/`.
   does check them. `tests/pulseserver/` measures whether the program behind the host's Pulse socket can be told
   ([the PulseAudio decision](../decisions/desktop/pulseaudio.md)). `tests/hostview/` is the same for the
   [host-view evidence](host-view-evidence.md): real apps traced
-  in appjail's jail with four variants of the system view.
+  in appjail's jail with four variants of the system view. `tests/bench/bench.py` (`APPJAIL_BENCH=1`) times the checks
+  before every run, a launch, the terminal filter, the catalog and a pass-through Wayland proxy, for the
+  [performance evidence](performance-evidence.md).
 - What is not verified yet is listed in [Deferred and planned work](../decisions/deferred.md#not-yet-verified).
 
 ## Test conventions
