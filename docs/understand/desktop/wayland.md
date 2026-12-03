@@ -79,8 +79,12 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 
 ## Limits
 
-- KWin is refused until it hides the layer shell, the Plasma shell, output management, the appmenu manager and the
-  desktop controls (and, before 6.8, data-control) on restricted sockets; Plasma users need `full_wayland` per app.
+- KWin is refused: its restricted socket lists the layer shell, the Plasma shell, output management, the appmenu
+  manager and the desktop controls (and, before 6.8, data-control). Asked in December 2026, KDE answered that it keeps
+  them by design, so Plasma users need `full_wayland` per app. The app still gets the restricted socket: KWin 6.8
+  treats a client of it as sandboxed ([KWin `97b5274a`][kwin-sandboxed]) and hides fake input, window management,
+  screen casting, activation feedback, the lock-screen overlay and data-control from it ([KWin
+  `ac646923`][kwin-data-control]); KWin 6.3 and 6.6 hide only the security-context manager.
 - The classification is by interface name, not version.
 - An app can learn when you are idle where the compositor offers idle notification, and keep the screen from blanking or
   locking while its window is visible.
@@ -111,5 +115,10 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
   [virtual-keyboard](https://wayland.app/protocols/virtual-keyboard-unstable-v1),
   [foreign-toplevel management](https://wayland.app/protocols/wlr-foreign-toplevel-management-unstable-v1),
   [layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1).
+- KWin, the 6.8 filter of restricted sockets: [which clients are sandboxed][kwin-sandboxed] and [data-control
+  restricted][kwin-data-control].
 - appjail's own measurements: [compositor
   assessment](https://github.com/alberto743/appjail/blob/main/docs/compositor-assessment/ASSESSMENT.md).
+
+[kwin-sandboxed]: https://invent.kde.org/plasma/kwin/-/commit/97b5274a4f45dc5801da15231a9dfd7c682298c2
+[kwin-data-control]: https://invent.kde.org/plasma/kwin/-/commit/ac646923159f04748e342a634639bc6eb2ebe72b
