@@ -28,10 +28,13 @@ about, and so a warning that scrolls past is never taken for consent.
 **Consequences.** Apps run on GNOME, sway, labwc and Hyprland 0.55 (and on Cinnamon 6.4; Cinnamon 6.8 offers the layer
 shell and is refused) without the permission. **KWin is refused**, like any compositor whose app socket lists a
 privileged interface: accepting what it lists there would grant what `full_wayland` grants without asking, and would go
-stale with KWin. Plasma users need `full_wayland` per app until KWin hides the layer shell, the Plasma shell, output
-management, the appmenu manager and the desktop controls. Ordinary copy and paste is not affected anywhere: it uses the
-core clipboard, which needs keyboard focus (measured on every compositor, in both directions). The measurements are of
-headless compositors, not of full desktop sessions.
+stale with KWin. Plasma users need `full_wayland` per app: asked in December 2026, KDE answered that KWin keeps the
+layer shell, the Plasma shell, output management, the appmenu manager and the desktop controls on restricted sockets by
+design. With `full_wayland` the app still gets the restricted socket, which KWin 6.8 treats as sandboxed. Should KWin
+stop offering `wp_security_context_v1`, the app would get KWin's own socket and `full_wayland` would then give fake
+input, screen casting and clipboard reading ([watched](../deferred.md#open-work)). Ordinary copy and paste is not
+affected anywhere: it uses the core clipboard, which needs keyboard focus (measured on every compositor, in both
+directions). The measurements are of headless compositors, not of full desktop sessions.
 
-**Revisit when** KWin hides its privileged globals on restricted sockets, or a narrower grant for the clipboard alone is
-wanted.
+**Revisit when** KWin stops offering restricted sockets, the filtering Wayland proxy is built, or a narrower grant for
+the clipboard alone is wanted.
