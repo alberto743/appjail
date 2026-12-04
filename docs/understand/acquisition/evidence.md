@@ -43,8 +43,10 @@ the pin was made:
 
 How the pin is used afterwards:
 
-- **Before every start**, the stored AppImage must hash to the pin, and the extracted tree must match the digest
-  recorded after extraction. Otherwise the app is refused, or the tree is extracted again from the verified image.
+- **Before every start**, the stored AppImage and the extracted tree must have the metadata recorded at their last full
+  check, which is at most 30 days old; otherwise the full check runs: the AppImage must hash to the pin, and the tree
+  must match the digest recorded after extraction. Failing that, the app is refused, or the tree is extracted again
+  from the verified image ([decision](../../decisions/isolation/tree-check.md)).
 - **On every update**, the candidate's evidence is compared with the installed tier. A lower tier blocks the update,
   with no option to override it: a release that suddenly lacks the digest or the attestation its predecessors had is a
   classic sign of a compromised publisher.

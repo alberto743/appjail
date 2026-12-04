@@ -15,7 +15,7 @@ pieces depend on each other. To follow the code itself, command by command, read
 | Policy, no I/O | `grants.py` (what may be granted), `valid.py` (value checks), `manifest.py` (schema, parser, writer) |
 | Permission options | `permargs.py` (the options of `add` and `perms`, their summaries and warnings; it also checks that `pasta` and Landlock exist) |
 | Jails | `jail.py` (helper jails, `pasta`), `runtimejail.py` (the app jail), `seccomp.py`, `landlock.py`, `reopen.py`, `linger.py`, `relay.py` |
-| Running | `runner.py` (verify, prepare, launch), `limits.py` (the systemd user scope that holds the memory, CPU and task limits), `termfilter.py` (cleans an app's terminal output), `wayland.py`, `dbusproxy.py`, `portal.py`, `audiomode.py`, `audiojail.py` |
+| Running | `runner.py` (verify, prepare, launch), `treecheck.py` (the check by metadata before a start), `limits.py` (the systemd user scope that holds the memory, CPU and task limits), `termfilter.py` (cleans an app's terminal output), `wayland.py`, `dbusproxy.py`, `portal.py`, `audiomode.py`, `audiojail.py` |
 | Acquiring | `github.py`, `fetcher.py` (runs inside the download jail), `appimage.py`, `attest.py`, `snappy.py`, `tools.py` |
 | Updates and state | `updater.py`, `history.py`, `store.py` (paths, atomic writes, staging, per-app lock) |
 | Desktop | `desktop.py`, `pngclean.py` |
@@ -42,7 +42,7 @@ Explained in [Acquisition](../understand/acquisition/index.md); decisions in
 | **Pinned helper tools** | `gh`, `dwarfs`: URL, size, sha256 in source; downloaded in the network jail; re-hashed before each use; bumped by PR | `tools.py`, `bump-tools.yml` | `test_tools.py`, `test_bump_tools.py` | `tools status|install` | never fetched on its own (P2) |
 | **Jailed download** | `fetcher.py` run by `/usr/bin/python3 -I` in the network-only jail; redirect policy from the caller; size cap; https only (url: http hop warned) | `fetcher.py`, `jail.download*` | `test_fetcher_url.py`, `test_jail.py` | download prompts | without pasta: refused, unless `APPJAIL_ALLOW_HOST_NETWORK=1` (host network, warned) |
 | **Jailed extraction** | `unsquashfs` at the offset in a no-network jail; fallback `--appimage-extract` in the same jail with consent; limits on size, entries, time, output | `appimage.extract`, `jail.supervise` | `test_appimage.py` | extraction prompt | DwarFS via pinned tool |
-| **Tree validation** | no special files, set-id bits cleared, `AppRun` resolved through relative links inside the tree, tree digest recorded and checked at launch | `appimage.check_tree`, `tree_digest` | `test_appimage.py`, tamper tests | "re-extracting" warning | |
+| **Tree validation** | no special files, set-id bits cleared, `AppRun` resolved through relative links inside the tree, tree digest recorded, metadata checked at launch | `appimage.check_tree`, `tree_digest`, `tree_metadata_digest` | `test_appimage.py`, tamper tests | "re-extracting" warning | |
 | **Untrusted text** (terminal escape sequences, control characters) | every line through `textsafe.clean`; strict parsers with caps | `textsafe.py`, `console.py`, `catalog.py` | `test_textsafe.py`, `test_console_format.py` | all output | P1 |
 | **Manifest** (TOML, schema 1, strict) | deterministic, atomic writer; refuses invalid | `manifest.py`, `valid.py` | `test_manifest.py` | `~/.config/appjail/apps/*.toml`, `perms` | |
 
@@ -61,7 +61,7 @@ Explained in [Isolation](../understand/isolation/index.md); decisions in [Isolat
 | **Nested user namespaces** | denied by default; `userns` for Chromium/Electron sandboxes | `seccomp`, `runtimejail` | `test_seccomp.py` | `--allow userns` | weakens isolation |
 | **Landlock** | only `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET` (ABI 6), wrapper before bwrap, not behind pasta | `landlock.py` | `test_landlock.py` | `network_host` needs it | FS/net rules not used |
 | **Abstract unix sockets** | belong to the network namespace, not the filesystem; the X server's `@/tmp/.X11-unix/X0` | `landlock.py`, `jail.net_wrap` | `test_landlock.py` | | why `network_host` needs Landlock |
-| **Integrity at launch** | image hash, tree marker and tree digest checked; manifest compared to its last history commit | `runner.prepare`, `history.modified` | tamper tests | warnings | |
+| **Integrity at launch** | metadata of the image and the tree compared with the last full check; image hash, tree marker and tree digest checked when it differs or is 30 days old; manifest compared to its last history commit | `runner.prepare`, `runner.full_check`, `treecheck`, `history.modified` | tamper tests, `test_treecheck.py` | warnings | |
 | **Process lifetime** | own session; signals forwarded to the group; lifeline FIFO behind pasta; `linger` supervisor (subreaper) | `runner._wait_group`, `jail.Lifeline`, `linger.py` | `test_runner.py` | `--allow linger` | waiting always rejected |
 | **An app's terminal output** | on a terminal: no input, output read through a pipe and cleaned of control sequences | `termfilter.py`, `textsafe.clean_output` | `test_terminal_filter.py`, `test_raw_terminal.py` | `--allow raw_terminal`, `run --raw` | pty proxy deferred |
 | **Debuggers** (`ptrace`, `personality`) | `devel` lifts `ptrace` and allows `ADDR_NO_RANDOMIZE`; `perf_event_open` stays refused | `seccomp.DEVEL`, `seccomp.DEVEL_PERSONALITIES` | `test_devel.py`, `test_seccomp.py` | `--allow devel` | no `perf` |

@@ -70,6 +70,43 @@ def tree_digest(root):
     return h.hexdigest()
 
 
+def stat_key(st):
+    """The metadata a check by metadata compares: inode, size, modification and change times (ns), mode, link count."""
+    return [st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_mode, st.st_nlink]
+
+
+def tree_metadata_digest(root):
+    """(sha256 over the stat_key of every entry of a tree, the root included, with its relative path; the newest ctime
+    in ns).
+
+    Reads no content and follows no link: a few milliseconds where tree_digest takes seconds. A change to an entry's
+    content or metadata sets its ctime, which an unprivileged process cannot set back (docs/decisions/isolation/
+    tree-check.md). One flat digest: any difference sends the caller to the full check, which needs no detail.
+    """
+    h = hashlib.sha256()
+    root = str(root)
+    newest = 0
+
+    def add(path, st):
+        nonlocal newest
+        newest = max(newest, st.st_ctime_ns)
+        h.update(f"{path}\0".encode("utf-8", "surrogateescape") + "".join(f"{v}\0" for v in stat_key(st)).encode())
+
+    add("", os.lstat(root))
+    stack = [""]
+    while stack:
+        rel = stack.pop()
+        with os.scandir(os.path.join(root, rel)) as it:
+            entries = sorted(it, key=lambda e: e.name)
+        for e in entries:
+            path = os.path.join(rel, e.name)
+            st = e.stat(follow_symlinks=False)
+            add(path, st)
+            if stat.S_ISDIR(st.st_mode):
+                stack.append(path)
+    return h.hexdigest(), newest
+
+
 def appimage_type(path):
     """Return 2 for a type-2 AppImage; raise NotAnAppImage otherwise (type 1 is unsupported)."""
     with open(path, "rb") as f:

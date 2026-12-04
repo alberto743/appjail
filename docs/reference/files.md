@@ -12,7 +12,7 @@ converted).
 | `~/.config/appjail/apps/NAME.toml` | the manifests |
 | `~/.config/appjail/.git` | the manifest history |
 | `~/.local/share/appjail/apps/NAME/app.AppImage` | the pinned AppImage |
-| `~/.local/share/appjail/apps/NAME/root/` | the extracted tree, with `root.sha256` and `root.tree.sha256` beside it |
+| `~/.local/share/appjail/apps/NAME/root/` | the extracted tree, with `root.sha256`, `root.tree.sha256` and `root.check.json` (the metadata at the last full check) beside it |
 | `~/.local/share/appjail/apps/NAME/home/` | the app's private home, `/home/app` in the jail |
 | `~/.local/share/appjail/apps/NAME/etc/` | the generated `passwd` and `group` of the jail |
 | `~/.local/share/appjail/apps/NAME/icon.png` | the app's icon rewritten by appjail, made at `add` and `update`; the menu entry's icon and the window's are made from it |

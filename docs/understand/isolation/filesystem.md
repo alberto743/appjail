@@ -39,9 +39,16 @@ sandbox. The filesystem view decides both.
 AppImages are normally mounted with FUSE, which does not work well inside user namespaces. appjail instead extracts the
 AppImage once, in a [helper jail](index.md#helper-jails) with no network, validates the result (no device files, no
 set-id bits, no symbolic link that leaves the tree, an `AppRun` that resolves inside it) and records a hash of the whole
-tree: every path, type, permission, content and link target. Before every start, the stored AppImage must still match
-its pinned hash, or appjail refuses to run it; and the tree must still match its recorded digest, or appjail extracts it
-again from the verified image, with a warning. A tree changed on disk is never run.
+tree: every path, type, permission, content and link target. The stored AppImage must still match its pinned hash, or
+appjail refuses to run it; and the tree must still match its recorded digest, or appjail extracts it again from the
+verified image, with a warning. A tree changed on disk is never run.
+
+Hashing everything takes seconds for a large app, so it is not done before every start
+([decision](../../decisions/isolation/tree-check.md)). After each full check appjail records the metadata of the
+AppImage and of every entry of the tree (inode, size, times, mode, link count); before a start it compares them, which
+takes milliseconds. Any change to a file sets its change time, which a program cannot put back, so a difference sends
+the start to the full check. The full check also runs after extraction, after `update`, and when the last one is 30
+days old.
 
 ### Granting folders and files
 
@@ -142,6 +149,9 @@ reused by another file.
   to the app.
 - The private home is persistent and is deleted only by `appjail remove`, or by `appjail reset`, which keeps the app;
   an app can keep state there between runs, as any app does.
+- Silent disk corruption of the stored AppImage or the extracted tree is seen at the next full check (at most 30 days
+  later), not at the next start, since a start compares only metadata. On a filesystem without a real change time (FAT,
+  some network filesystems) the comparison is weaker.
 
 ## References
 

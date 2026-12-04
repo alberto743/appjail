@@ -144,13 +144,23 @@ def test_extraction_failure_keeps_the_old_install(h):
 
 def test_failure_while_swapping_restores_the_old_install(h, monkeypatch):
     path = installed(h)
+    record = store.check_record("app").read_text()
     monkeypatch.setattr(manifest, "dump", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
     code, _c = update(h, FakeClient(release_=release2()), days=0)
     assert code == 1
     assert store.appimage_path("app").read_bytes() == FAKE_APPIMAGE
     assert store.root_marker("app").read_text().strip() == SHA
+    assert store.check_record("app").read_text() == record
     assert (store.root_path("app") / "AppRun").exists()
     assert manifest.load(path).sha256 == SHA
+
+
+def test_a_failed_swap_removes_a_record_that_was_not_there(h, monkeypatch):
+    installed(h)
+    store.check_record("app").unlink()  # installed by an appjail without the check by metadata
+    monkeypatch.setattr(manifest, "dump", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    code, _c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 1 and not store.check_record("app").exists()
 
 
 def test_an_update_is_not_swapped_in_while_the_app_runs(h):

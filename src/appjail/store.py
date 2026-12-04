@@ -214,6 +214,11 @@ def tree_marker(name):
     return app_dir(name) / "root.tree.sha256"
 
 
+def check_record(name):
+    """The metadata of the AppImage and of the tree at their last full check (appjail.treecheck)."""
+    return app_dir(name) / "root.check.json"
+
+
 def home_path(name):
     """The app's private home (persistent, bound at /home/app)."""
     return app_dir(name) / "home"
