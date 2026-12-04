@@ -27,7 +27,6 @@ import selectors
 import shlex
 import signal
 import socket
-import stat
 import statistics
 import struct
 import subprocess
@@ -197,7 +196,7 @@ class Phases:
         return Timed
 
 
-PATCHED = {"prepare": "prepare (hashes)", "_private_audio": "private audio", "_seccomp_filter": "seccomp filter",
+PATCHED = {"prepare": "prepare (checks)", "_private_audio": "private audio", "_seccomp_filter": "seccomp filter",
            "_portal_and_bus": "portal and bus proxy"}
 
 
@@ -508,13 +507,10 @@ def bench_wlproxy(seconds, n_sync):
 
 LAUNCHER = """
 import sys
-from appjail import appimage, manifest, runner, store
+from appjail import runner, store
 name, mode = sys.argv[1], sys.argv[2]
-if mode == "skip":  # what a check by metadata would leave: about a millisecond, so nothing (performance-evidence.md)
-    pin = manifest.load(store.manifest_path(name)).sha256
-    tree = store.tree_marker(name).read_text().strip()
-    store.sha256_file = lambda path: pin
-    appimage.tree_digest = lambda root: tree
+if mode == "full":  # no record of the last full check: the start hashes the image and the tree, as before treecheck
+    store.check_record(name).unlink(missing_ok=True)
 sys.exit(runner.launch(name, say=lambda *a: None, warn=lambda *a: None))
 """
 
@@ -553,11 +549,11 @@ def first_frame(rt, upstream, name, mode, timeout):
 
 def bench_window(apps, reps, cold, timeout=90):
     print(f"\n== window: `run` until the first frame, {'cold' if cold else 'warm'} page cache, {reps} repetitions"
-          " (headless weston; 'skip' = the hashes replaced by their recorded values)")
+          " (headless weston; 'full' = the record removed, so the start hashes; 'metadata' = the check by metadata)")
     with weston("bench-win") as rt:
         for name in apps:
-            first_frame(rt, "bench-win", name, "hash", timeout)  # a first run: the app's own first-start work
-            for mode in ("hash", "skip"):
+            first_frame(rt, "bench-win", name, "full", timeout)  # a first run: the app's own first-start work
+            for mode in ("full", "metadata"):
                 samples = []
                 for _ in range(reps):
                     if cold:
@@ -573,25 +569,10 @@ def bench_window(apps, reps, cold, timeout=90):
 
 # -- metadata ----------------------------------------------------------------------------------------------------------
 
-def metadata_walk(root):
-    """A candidate check by metadata: path, inode, size, mtime, ctime, mode and link count of every entry."""
-    out, stack = [], [""]
-    while stack:
-        rel = stack.pop()
-        with os.scandir(os.path.join(root, rel)) as it:
-            for e in sorted(it, key=lambda e: e.name):
-                s = e.stat(follow_symlinks=False)
-                path = os.path.join(rel, e.name)
-                out.append((path, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_mode, s.st_nlink))
-                if stat.S_ISDIR(s.st_mode):
-                    stack.append(path)
-    return out
-
-
 def bench_metadata(apps, reps, cold, small_files):
     from appjail import appimage, store
     before = drop_caches if cold else None
-    print(f"\n== metadata walk against tree_digest ({'cold' if cold else 'warm'} page cache, {reps} repetitions)")
+    print(f"\n== tree_metadata_digest against tree_digest ({'cold' if cold else 'warm'} page cache, {reps} repetitions)")
     roots = [(name, store.root_path(name)) for name in apps if store.root_path(name).is_dir()]
     with tempfile.TemporaryDirectory(prefix="bench-tree-", dir=Path.home()) as tmp:
         synthetic = Path(tmp)
@@ -604,7 +585,8 @@ def bench_metadata(apps, reps, cold, small_files):
         for label, root in roots:
             files, size = tree_size(root)
             print(f"- {label}: {files} files, {size / MB:.0f} MB")
-            row("metadata walk", timed(lambda root=root: metadata_walk(root), reps, before), "ms")
+            row("appimage.tree_metadata_digest", timed(lambda root=root: appimage.tree_metadata_digest(root), reps,
+                                                         before), "ms")
             row("appimage.tree_digest", timed(lambda root=root: appimage.tree_digest(root), reps, before), "ms")
 
 

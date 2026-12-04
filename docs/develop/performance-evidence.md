@@ -23,8 +23,8 @@ Obsidian 1.15.1 (132 MB, 340 MB) and Joplin 3.7.24 (198 MB, 622 MB).
 | `launch` | `runner.launch` up to the point where it would start the jail (its `runner` hook), each phase timed, under a headless weston |
 | `termfilter` | the pump that cleans an app's terminal output (`termfilter.Terminal._pump`) on 50 MB through a pipe, against a plain Python copy |
 | `catalog` | `catalog.parse` and `index.search` on a synthetic catalog of 8000 apps, 1.57 MB, the size of appjail-db's |
-| `metadata` | a walk that reads only the metadata of each entry, against `tree_digest`, on the apps and on a synthetic tree of many small files |
-| `window` | `run` until the app's first frame, with today's checks and with their result taken as given (`skip`) |
+| `metadata` | the walk that reads only the metadata of each entry (`appimage.tree_metadata_digest`; a prototype walk before it was built), against `tree_digest`, on the apps and on a synthetic tree of many small files |
+| `window` | `run` until the app's first frame: `full`, with the record of the last full check removed so that the start hashes, and `metadata`, the check by metadata (before it was built: today's checks, and `skip`, their result taken as given) |
 | `wlproxy` | a pass-through Wayland proxy in pure Python, in its own process: it frames every message (reads its header) and forwards it with its file descriptors, without filtering. Clients: a `wl_display.sync` loop, `weston-simple-egl` with and without `-b` (no vsync), `weston-simple-shm`, under headless weston with the GL renderer (llvmpipe) |
 
 ```sh
@@ -83,6 +83,28 @@ the two hashes are replaced by their recorded values, which stands for a check b
 For Obsidian, the checks are two thirds of the time until its window is drawn. Joplin drew a first frame in only two of
 sixteen runs within 90 s, killed and restarted in a loop, and is left out. Lagrange drew no frame under headless weston.
 
+### After the check by metadata was built
+
+Measured on 4 December 2026, after [the check by metadata](../decisions/isolation/tree-check.md) was built, on another
+machine: the Debian 13 guest (4 vCPUs, Linux 6.12, Python 3.13.5) on a CPU with SHA extensions,
+so the full hashes are about four times faster than on the machine above. Same apps and versions, installed again, with
+`full_wayland` granted so that they run under headless weston's own socket; warm page cache, 5 repetitions.
+
+| Tree | `tree_metadata_digest` | `tree_digest` |
+|---|---|---|
+| Lagrange (26 files, 22 MB) | 0.20 ms | 18 ms |
+| Obsidian (99 files, 340 MB) | 0.41 ms | 192 ms |
+| Joplin (189 files, 622 MB) | 0.82 ms | 359 ms |
+| synthetic (20,000 files, 154 MB) | 53 ms | 230 ms |
+
+| Until the first frame | `full` | `metadata` | Saved |
+|---|---|---|---|
+| Obsidian | 0.678 s | 0.374 s | 0.30 s (45 %) |
+
+Joplin and Lagrange drew a first frame in one run of ten each, as before, and are left out. Until the jail would start
+(`launch`), `prepare` now takes 1.1 to 1.7 ms for the three apps, and appjail's own time before an app starts is 10 to
+17 ms. Even with SHA extensions, the full check was almost half of the time until Obsidian's window was drawn.
+
 ### A launch until the jail starts
 
 | App | Until the jail would start | of which the checks | Wayland restricted socket | Registry read | seccomp filter |
@@ -134,13 +156,14 @@ Three runs agree within a few percent.
 
 ## Conclusions
 
-- **The one critical path is the checks before every run.** They take most of the time before an app starts: about
+- **The one critical path was the checks before every run.** They took most of the time before an app starts: about
   1.2 s for Obsidian and 2.2 s for Joplin on this CPU, growing with the app's size, and two thirds of the time until
-  Obsidian's window is drawn. A check by metadata costs 1 to 8 ms on the same apps. They are already C. The gains are
-  in hashing less, not in hashing faster in another language, and each option is a change to a security check that
-  needs its own decision:
+  Obsidian's window is drawn. They are already C. The gains were in hashing less, not in hashing faster in another
+  language, and each option is a change to a security check that needs its own decision:
     - record each file's inode, size and change time (ctime, which a user cannot set) when the tree is extracted, and
-      compare those, hashing in full only when one differs or from time to time;
+      compare those, hashing in full only when one differs or from time to time: **built**
+      ([decision](../decisions/isolation/tree-check.md)), a start now takes 1 to 2 ms for the checks
+      ([measured](#after-the-check-by-metadata-was-built));
     - fs-verity, where the filesystem has it enabled;
     - hash on several threads (`hashlib` releases the GIL): measured 1.5 to 1.9 times faster on 4 cores, with a new
       digest format.
@@ -153,7 +176,8 @@ Three runs agree within a few percent.
 
 ## Not measured
 
-- Ubuntu 26.04 and Fedora 45, a CPU with SHA extensions, and a real disk instead of the guest's virtio disk.
+- Ubuntu 26.04 and Fedora 45, and a real disk instead of the guest's virtio disk. A CPU with SHA extensions was
+  measured only after the check by metadata was built.
 - The start of the external programs (bwrap, `pasta`, `xdg-dbus-proxy`, the private audio graph) on their own; the
   time until the first frame includes them, for Obsidian only.
 - A real app through the proxy (only weston's demo clients), and input at a high rate.
