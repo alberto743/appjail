@@ -48,7 +48,8 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
 3. `provision.sh` brings it to the expected state: packages, a regular kernel for `/dev/dri`, group memberships. It is
    idempotent; rerun it after editing `packages.txt`.
 4. `sync.sh` copies the project to `~/appjail` in the guest; `ssh.sh CMD` runs a command there; `test.sh` syncs and runs
-   the suite; `docs.sh` builds this site; `down.sh` stops the guest.
+   the suite; `test-all.sh` runs it on several guests with a progress line each; `docs.sh` builds this site; `down.sh`
+   stops the guest.
 
 To resume work: `start.sh`, wait for ssh, `provision.sh` if `packages.txt` changed, then `test.sh`.
 
@@ -100,7 +101,16 @@ tests/vm/test.sh                    # the full suite on Debian 13
 GUEST=ubuntu tests/vm/test.sh       # and on Ubuntu 26.04
 GUEST=fedora tests/vm/test.sh       # and on Fedora 45
 tests/vm/test.sh -k appimage -x     # any pytest arguments
+tests/vm/test-all.sh                # the full suite on all three, with a progress line each
 ```
+
+`test-all.sh` runs the suite on the guests named in `GUESTS` (default `debian ubuntu fedora`). It shows one line per
+guest with a bar and the tests done over the tests collected, redrawn every second in a terminal and printed once a
+minute otherwise, and at the end the summary of each guest and the failures of any that failed (exit status 1). The
+guests run in parallel when the host's available memory covers every guest's (`mem_mib` in `guest.sh`, less what a
+running guest already holds) plus 2 GiB, and one after the other otherwise; `PARALLEL=1` or `PARALLEL=0` forces the
+choice. A guest that is not running is started and left running. Extra arguments go to pytest after `-q`, whose output
+the progress is read from. The full output of each guest is in `vm/GUEST/run/test.log`.
 
 The full suite must pass on Debian 13 before a commit, and on every supported system before a push: a pass on one is not
 a pass for the push. A documentation-only commit is the exception: one that changes only `docs/`, Markdown files outside

@@ -37,6 +37,7 @@ fedora|fedora-compositors)  # the images are numbered by build, so the release i
 	if [ "$GUEST" = fedora-compositors ]; then port=2228; fi ;;
 *) echo "GUEST must be debian, ubuntu, fedora, debian-pulse, debian-compositors, ubuntu-compositors or fedora-compositors" >&2; exit 2 ;;
 esac
+mem_mib=4096  # the guest's memory (start.sh); test-all.sh counts it before running guests in parallel
 vm=$vm_root/$GUEST
 run=$vm/run
 dl=$vm/dl
