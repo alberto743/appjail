@@ -143,16 +143,20 @@ page.
 - **The real apps** of the approved list (Lagrange, Obsidian, Joplin, the X11 app through the private Xwayland) work
   through the proxy, with the benchmark rerun for each.
 
-## Open questions for the maintainer
+## Answered by the maintainer (December 2026)
 
-1. Python as recommended, or native code from the start (and then Rust or C)?
-2. Should a hidden global the app tries to bind be reported to the user once (a line at the end of the run), or only
-   logged?
-3. Is a reviewed maximum version per interface wanted (it closes "judged by name, not version"), knowing that each
-   compositor update with a new version then needs a review before apps can use it?
-4. Should `full_wayland` keep meaning "the compositor's socket, unfiltered", or become "filtered, but privileged
-   globals shown"?
-5. Should KWin-specific features that KDE apps use (the global menu through `org_kde_kwin_appmenu_manager`) stay hidden,
-   as the classification says?
+1. **Language:** Python, as recommended. If native code turns out to be needed, C++ rather than Rust: the code that
+   parses hostile bytes should be in a language the maintainer masters.
+2. **Reporting:** the globals hidden at start are not reported on each run (a verbose log, and the list per compositor
+   in the documentation, instead). A bind to a name the proxy never showed closes the connection with a clear warning.
+3. **KDE's global menu** (`org_kde_kwin_appmenu_manager`) stays hidden. An app without a session bus cannot publish a
+   menu anyway, and the global would let it make the shell call another app's menu.
+
+## Open questions
+
+1. A reviewed maximum version for the sensitive interfaces only (the recommended middle way), once the review it needs
+   is clear.
+2. What `full_wayland` means with the proxy: the compositor's socket unfiltered, filtered with the privileged globals
+   shown, or one permission per kind of privileged interface.
 
 [wire]: https://wayland.freedesktop.org/docs/book/Protocol.html

@@ -22,9 +22,11 @@ import json
 import os
 import pstats
 import random
+import select
 import selectors
 import shlex
 import signal
+import stat
 import socket
 import statistics
 import struct
@@ -321,15 +323,43 @@ def bench_catalog(n_apps, reps):
 MAX_FDS = 28  # libwayland's limit per message batch
 
 
-def serve_proxy(listen, upstream):
-    """A pass-through Wayland proxy: every message is framed (header parsed) and forwarded with its fds; no filtering."""
+class FirstFrame:
+    """Watches one client's requests and prints the wall time of its first wl_surface.attach of a buffer: the first frame.
+
+    It tracks what a filter would: the registry, the wl_compositor bound from it and the surfaces it creates.
+    """
+
+    def __init__(self, seen):
+        self.registries, self.compositors, self.surfaces, self.seen = set(), set(), set(), seen
+
+    def request(self, buf, pos, obj, opcode, size):
+        body = pos + 8
+        if obj == 1 and opcode == 1:  # wl_display.get_registry(new_id)
+            self.registries.add(struct.unpack_from("<I", buf, body)[0])
+        elif obj in self.registries and opcode == 0:  # wl_registry.bind(name, interface, version, new_id)
+            length = struct.unpack_from("<I", buf, body + 4)[0]
+            interface = bytes(buf[body + 8: body + 8 + length - 1])
+            new_id = struct.unpack_from("<I", buf, body + 8 + (length + 3) // 4 * 4 + 4)[0]
+            if interface == b"wl_compositor":
+                self.compositors.add(new_id)
+        elif obj in self.compositors and opcode == 0:  # wl_compositor.create_surface(new_id)
+            self.surfaces.add(struct.unpack_from("<I", buf, body)[0])
+        elif obj in self.surfaces and opcode == 1 and not self.seen:  # wl_surface.attach(buffer, x, y)
+            if struct.unpack_from("<I", buf, body)[0]:
+                self.seen.append(1)
+                print(f"frame {time.time():.6f}", flush=True)
+
+
+def serve_proxy(listen, upstream, track=False):
+    """A pass-through Wayland proxy: every message is framed (header parsed) and forwarded with its fds; no filtering.
+    track: print the time of the first frame any client draws (FirstFrame)."""
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(listen)
     srv.listen(8)
     sel = selectors.DefaultSelector()
     sel.register(srv, selectors.EVENT_READ, None)
     counts = {"messages": 0, "bytes": 0, "fds": 0}
-    stop = []
+    stop, seen = [], []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     anc_size = socket.CMSG_SPACE(MAX_FDS * 4)
     while not stop:
@@ -342,10 +372,10 @@ def serve_proxy(listen, upstream):
                 client, _ = srv.accept()
                 up = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 up.connect(upstream)
-                sel.register(client, selectors.EVENT_READ, [up, bytearray()])
-                sel.register(up, selectors.EVENT_READ, [client, bytearray()])
+                sel.register(client, selectors.EVENT_READ, [up, bytearray(), FirstFrame(seen) if track else None])
+                sel.register(up, selectors.EVENT_READ, [client, bytearray(), None])
                 continue
-            sock, (peer, buf) = key.fileobj, key.data
+            sock, (peer, buf, tracker) = key.fileobj, key.data
             try:
                 data, anc, _, _ = sock.recvmsg(65536, anc_size)
             except OSError:
@@ -363,16 +393,24 @@ def serve_proxy(listen, upstream):
             buf += data
             pos = 0
             while len(buf) - pos >= 8:  # what a filter must do: find each message (object id, size, opcode)
-                _obj, word = struct.unpack_from("<II", buf, pos)
+                obj, word = struct.unpack_from("<II", buf, pos)
                 size = word >> 16
                 if size < 8 or len(buf) - pos < size:
                     break
+                if tracker:
+                    tracker.request(buf, pos, obj, word & 0xFFFF, size)
                 pos += size
                 counts["messages"] += 1
             del buf[:pos]
             counts["bytes"] += len(data)
             counts["fds"] += len(fds)
-            peer.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)] if fds else [])
+            try:
+                peer.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)] if fds else [])
+            except OSError:  # the other side went away: drop the pair
+                for s in (sock, peer):
+                    with contextlib.suppress(KeyError, ValueError):
+                        sel.unregister(s)
+                    s.close()
             for fd in fds:
                 os.close(fd)
     ru = os.times()
@@ -396,7 +434,7 @@ def proxy(rt, upstream_name, name):
     finally:
         proc.send_signal(signal.SIGTERM)
         out, _ = proc.communicate(timeout=10)
-        msgs, nbytes, fds, cpu = out.split()
+        msgs, nbytes, fds, cpu = out.splitlines()[-1].split()
         result.update(messages=int(msgs), bytes=int(nbytes), fds=int(fds), cpu=float(cpu))
         with contextlib.suppress(FileNotFoundError):
             path.unlink()
@@ -466,14 +504,120 @@ def bench_wlproxy(seconds, n_sync):
                   f"CPU {res['cpu'] / seconds:.1%} of one core")
 
 
+# -- window ------------------------------------------------------------------------------------------------------------
+
+LAUNCHER = """
+import sys
+from appjail import appimage, manifest, runner, store
+name, mode = sys.argv[1], sys.argv[2]
+if mode == "skip":  # what a check by metadata would leave: about a millisecond, so nothing (performance-evidence.md)
+    pin = manifest.load(store.manifest_path(name)).sha256
+    tree = store.tree_marker(name).read_text().strip()
+    store.sha256_file = lambda path: pin
+    appimage.tree_digest = lambda root: tree
+sys.exit(runner.launch(name, say=lambda *a: None, warn=lambda *a: None))
+"""
+
+
+def first_frame(rt, upstream, name, mode, timeout):
+    """Seconds from starting `run` to the app's first frame (None if none came within timeout)."""
+    path = rt / "bench-win-proxy"
+    with contextlib.suppress(FileNotFoundError):
+        path.unlink()
+    prox = subprocess.Popen([sys.executable, "-I", __file__, "_track", str(path), str(rt / upstream)],
+                            stdout=subprocess.PIPE, text=True, env={**os.environ, "APPJAIL_BENCH": "1"})
+    try:
+        for _ in range(100):
+            if path.exists():
+                break
+            time.sleep(0.02)
+        env = {**os.environ, "XDG_RUNTIME_DIR": str(rt), "WAYLAND_DISPLAY": path.name,
+               "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
+        start = time.time()
+        app = subprocess.Popen([sys.executable, "-c", LAUNCHER, name, mode], env=env, start_new_session=True,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            ready, _, _ = select.select([prox.stdout], [], [], timeout)
+            line = prox.stdout.readline() if ready else ""
+            return float(line.split()[1]) - start if line.startswith("frame") else None
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(app.pid, signal.SIGKILL)
+            app.wait()
+    finally:
+        prox.send_signal(signal.SIGTERM)
+        prox.communicate(timeout=10)
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+
+
+def bench_window(apps, reps, cold, timeout=90):
+    print(f"\n== window: `run` until the first frame, {'cold' if cold else 'warm'} page cache, {reps} repetitions"
+          " (headless weston; 'skip' = the hashes replaced by their recorded values)")
+    with weston("bench-win") as rt:
+        for name in apps:
+            first_frame(rt, "bench-win", name, "hash", timeout)  # a first run: the app's own first-start work
+            for mode in ("hash", "skip"):
+                samples = []
+                for _ in range(reps):
+                    if cold:
+                        drop_caches()
+                    t = first_frame(rt, "bench-win", name, mode, timeout)
+                    if t is None:
+                        print(f"  {name} {mode}: no frame within {timeout} s")
+                        break
+                    samples.append(t)
+                if samples:
+                    row(f"{name}: {mode}", samples)
+
+
+# -- metadata ----------------------------------------------------------------------------------------------------------
+
+def metadata_walk(root):
+    """A candidate check by metadata: path, inode, size, mtime, ctime, mode and link count of every entry."""
+    out, stack = [], [""]
+    while stack:
+        rel = stack.pop()
+        with os.scandir(os.path.join(root, rel)) as it:
+            for e in sorted(it, key=lambda e: e.name):
+                s = e.stat(follow_symlinks=False)
+                path = os.path.join(rel, e.name)
+                out.append((path, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_mode, s.st_nlink))
+                if stat.S_ISDIR(s.st_mode):
+                    stack.append(path)
+    return out
+
+
+def bench_metadata(apps, reps, cold, small_files):
+    from appjail import appimage, store
+    before = drop_caches if cold else None
+    print(f"\n== metadata walk against tree_digest ({'cold' if cold else 'warm'} page cache, {reps} repetitions)")
+    roots = [(name, store.root_path(name)) for name in apps if store.root_path(name).is_dir()]
+    with tempfile.TemporaryDirectory(prefix="bench-tree-", dir=Path.home()) as tmp:
+        synthetic = Path(tmp)
+        rnd = random.Random(3)
+        for i in range(small_files):  # many small files, like an app with a large Python or Qt tree
+            d = synthetic / f"d{i // 200:03d}"
+            d.mkdir(exist_ok=True)
+            (d / f"f{i:05d}.py").write_bytes(rnd.randbytes(rnd.randint(200, 16000)))
+        roots.append((f"synthetic: {small_files} small files", synthetic))
+        for label, root in roots:
+            files, size = tree_size(root)
+            print(f"- {label}: {files} files, {size / MB:.0f} MB")
+            row("metadata walk", timed(lambda root=root: metadata_walk(root), reps, before), "ms")
+            row("appimage.tree_digest", timed(lambda root=root: appimage.tree_digest(root), reps, before), "ms")
+
+
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "_proxy":
-        serve_proxy(sys.argv[2], sys.argv[3])
+    if len(sys.argv) == 4 and sys.argv[1] in ("_proxy", "_track"):
+        serve_proxy(sys.argv[2], sys.argv[3], track=sys.argv[1] == "_track")
         return
     if os.environ.get("APPJAIL_BENCH") != "1":
         raise SystemExit("set APPJAIL_BENCH=1 and run this in a test guest (docs/develop/testing.md)")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("sections", nargs="+", choices=["all", "prepare", "launch", "termfilter", "catalog", "wlproxy"])
+    ap.add_argument("sections", nargs="+", choices=["all", "prepare", "launch", "termfilter", "catalog", "wlproxy",
+                                                    "window", "metadata"])
+    ap.add_argument("--small-files", type=int, default=20000, help="size of the synthetic tree of `metadata`")
     ap.add_argument("--apps", default="lagrange,obsidian,joplin")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--cold", action="store_true")
@@ -495,6 +639,10 @@ def main():
         bench_termfilter(a.mb)
     if every or "catalog" in s:
         bench_catalog(a.catalog_apps, a.reps)
+    if every or "metadata" in s:
+        bench_metadata(apps, a.reps, a.cold, a.small_files)
+    if every or "window" in s:
+        bench_window(apps, a.reps, a.cold)
     if every or "wlproxy" in s:
         bench_wlproxy(a.seconds, a.sync)
 

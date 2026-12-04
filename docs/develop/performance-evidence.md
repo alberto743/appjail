@@ -23,6 +23,8 @@ Obsidian 1.15.1 (132 MB, 340 MB) and Joplin 3.7.24 (198 MB, 622 MB).
 | `launch` | `runner.launch` up to the point where it would start the jail (its `runner` hook), each phase timed, under a headless weston |
 | `termfilter` | the pump that cleans an app's terminal output (`termfilter.Terminal._pump`) on 50 MB through a pipe, against a plain Python copy |
 | `catalog` | `catalog.parse` and `index.search` on a synthetic catalog of 8000 apps, 1.57 MB, the size of appjail-db's |
+| `metadata` | a walk that reads only the metadata of each entry, against `tree_digest`, on the apps and on a synthetic tree of many small files |
+| `window` | `run` until the app's first frame, with today's checks and with their result taken as given (`skip`) |
 | `wlproxy` | a pass-through Wayland proxy in pure Python, in its own process: it frames every message (reads its header) and forwards it with its file descriptors, without filtering. Clients: a `wl_display.sync` loop, `weston-simple-egl` with and without `-b` (no vsync), `weston-simple-shm`, under headless weston with the GL renderer (llvmpipe) |
 
 ```sh
@@ -50,6 +52,36 @@ Cold page cache: Obsidian 0.36 s + 0.91 s and Joplin 0.52 s + 1.72 s. Reading Jo
 - Python adds nothing measurable: `hashlib` is OpenSSL's C code, and `sha256sum` takes the same time. **Native code
   would not make this faster.**
 - The time grows with the size installed: about 2.6 ms per MB of image plus tree.
+
+### A check by metadata instead
+
+`metadata` times a candidate check that reads no file contents. It records the path, inode, size, mtime, ctime, mode
+and link count of every entry and compares them with `tree_digest`. `synthetic` is a tree of 20,000 small files
+(154 MB), like an app with a large Python or Qt tree.
+
+| Tree | Metadata walk, warm | `tree_digest`, warm | Metadata walk, cold | `tree_digest`, cold |
+|---|---|---|---|---|
+| Obsidian (99 files, 340 MB) | 1.1 ms | 832 ms | 4.7 ms | 955 ms |
+| Joplin (189 files, 622 MB) | 1.3 ms | 1547 ms | 7.5 ms | 1657 ms |
+| synthetic (20,000 files, 154 MB) | 69 ms | 867 ms | 186 ms | 1806 ms |
+
+The walk costs per entry, not per byte. It is 10 to 1000 times cheaper than hashing, and the most for large apps with few
+files.
+
+### Until the first frame
+
+`window` starts `run` as a user would and stops the clock at the app's first frame. That is the first
+`wl_surface.attach` of a buffer, seen by a tracking proxy between the app and a headless weston. The proxy follows the
+registry, the `wl_compositor` bound from it and the surfaces it creates, the same tracking a filter needs. In `skip`
+the two hashes are replaced by their recorded values, which stands for a check by metadata (about 1 ms).
+
+| Obsidian | Today | `skip` | Saved |
+|---|---|---|---|
+| warm page cache | 1.60 s | 0.52 s | 1.08 s (67 %) |
+| cold page cache | 2.09 s | 0.85 s | 1.24 s (59 %) |
+
+For Obsidian, the checks are two thirds of the time until its window is drawn. Joplin drew a first frame in only two of
+sixteen runs within 90 s, killed and restarted in a loop, and is left out. Lagrange drew no frame under headless weston.
 
 ### A launch until the jail starts
 
@@ -103,7 +135,8 @@ Three runs agree within a few percent.
 ## Conclusions
 
 - **The one critical path is the checks before every run.** They take most of the time before an app starts: about
-  1.2 s for Obsidian and 2.2 s for Joplin on this CPU, growing with the app's size. They are already C. The gains are
+  1.2 s for Obsidian and 2.2 s for Joplin on this CPU, growing with the app's size, and two thirds of the time until
+  Obsidian's window is drawn. A check by metadata costs 1 to 8 ms on the same apps. They are already C. The gains are
   in hashing less, not in hashing faster in another language, and each option is a change to a security check that
   needs its own decision:
     - record each file's inode, size and change time (ctime, which a user cannot set) when the tree is extracted, and
@@ -121,7 +154,7 @@ Three runs agree within a few percent.
 ## Not measured
 
 - Ubuntu 26.04 and Fedora 45, a CPU with SHA extensions, and a real disk instead of the guest's virtio disk.
-- The start of the external programs (bwrap, `pasta`, `xdg-dbus-proxy`, the private audio graph) and the time until a
-  window shows.
+- The start of the external programs (bwrap, `pasta`, `xdg-dbus-proxy`, the private audio graph) on their own; the
+  time until the first frame includes them, for Obsidian only.
 - A real app through the proxy (only weston's demo clients), and input at a high rate.
 - `appjail-gui`, whose start was measured when its images were made ahead of time.
