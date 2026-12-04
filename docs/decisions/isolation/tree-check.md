@@ -28,6 +28,7 @@ path, inode, size, modification and change times in nanoseconds, mode and link c
 of that snapshot is recorded in `root.check.json` with the pin and the time. Before every start, appjail takes the
 metadata again and compares; when it is the same, nothing is hashed. On any difference the full check runs as before:
 a match refreshes the record, a mismatch refuses the AppImage or extracts the tree again from the verified image.
+`appjail verify [APP]` runs the full check on demand, after a disk error or a restore from a backup.
 
 The change time carries the weight: writing to a file or changing its inode information sets it to the current time
 ([inode(7)](https://man7.org/linux/man-pages/man7/inode.7.html)), including writes through a shared mapping

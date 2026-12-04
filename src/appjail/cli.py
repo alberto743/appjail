@@ -29,6 +29,7 @@ from .cmd_index import (
 from .cmd_open import cmd_open
 from .cmd_portals import cmd_portals
 from .cmd_update import cmd_update
+from .cmd_verify import cmd_verify
 from .console import Abort, Console
 from .desktop import DesktopError
 from .errors import JailError, RunError
@@ -165,6 +166,9 @@ def build_parser():
     opn.add_argument("app")
     opn.add_argument("files", nargs="*", help="files; put them after -- when a name could look like an option")
     opn.add_argument("--rw", action="store_true", help="the app may write to the files (default: read-only)")
+    ver = sub.add_parser("verify", help="hash the stored AppImage and the extracted tree now (a start compares only "
+                                        "their metadata); extract the tree again if it was modified")
+    ver.add_argument("app", nargs="?", help="one app (default: every installed app)")
     sub.add_parser("version", help="show the appjail version")
     tl = sub.add_parser("tools", help="pinned helper binaries (e.g. for DwarFS AppImages)")
     tsub = tl.add_subparsers(dest="tools_command", required=True)
@@ -261,6 +265,7 @@ COMMANDS = {
     "search": lambda args, client, console, app_args: cmd_search(args, console),
     "update": lambda args, client, console, app_args: cmd_update(args, client or github.Client(), console),
     "list": lambda args, client, console, app_args: cmd_list(console, args.long, args.json, args.table),
+    "verify": lambda args, client, console, app_args: cmd_verify(args, console),
     "version": lambda args, client, console, app_args: console.out(f"appjail {version_string()}"),
     "desktop": lambda args, client, console, app_args: cmd_desktop(args, console),
     "open": lambda args, client, console, app_args: cmd_open(args, [*args.files, *app_args], console),

@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from appjail import appimage, runner, store, treecheck
+from appjail import appimage, cli, cmd_verify, runner, store, treecheck
 
-from .helpers import Extractor, install
+from .helpers import Extractor, Script, install
 
 
 class Hashes:
@@ -211,6 +211,57 @@ def test_snapshot_gives_up_on_a_tree_that_keeps_changing(sandbox):
     assert treecheck.snapshot("app", clock=lambda: 0, sleep=lambda _: None) is None
     treecheck.write("app", "a" * 64, None)
     assert not store.check_record("app").exists()
+
+
+# -- appjail verify ------------------------------------------------------------------------------------------------------
+
+
+def verify(*argv, ex=None):
+    console = Script()
+    args = cli.build_parser().parse_args(["verify", *argv])
+    return cmd_verify.cmd_verify(args, console, extract=ex), console
+
+
+def test_verify_hashes_even_when_the_metadata_is_unchanged(ready):
+    ex, hashes = ready
+    code, console = verify("app", ex=ex)
+    assert code == 0 and (hashes.image, hashes.tree) == (1, 1) and "app: intact" in console.text
+    assert treecheck.unchanged("app", store.root_marker("app").read_text().strip())
+
+
+def test_verify_extracts_a_modified_tree_again(ready):
+    ex, _ = ready
+    (root() / "usr" / "evil").write_text("x")
+    code, console = verify(ex=ex)
+    assert code == 0 and ex.calls == 2 and not (root() / "usr" / "evil").exists()
+    assert "app: extracted again from the verified AppImage" in console.text and "! warning:" in console.text
+
+
+def test_verify_reports_an_image_that_does_not_match_its_pin_and_goes_on(ready, sandbox):
+    ex, _ = ready
+    install(sandbox, name="other")
+    store.appimage_path("app").write_bytes(b"image-bytez")
+    code, console = verify(ex=ex)
+    assert code == 1 and "does not match the pinned sha256" in console.text
+    assert "other: extracted again" in console.text
+
+
+def test_verify_does_not_extract_under_a_running_app(ready):
+    ex, _ = ready
+    (root() / "usr" / "evil").write_text("x")
+    with store.running("app"):
+        code, console = verify("app", ex=ex)
+    assert code == 1 and "is running" in console.text and ex.calls == 1
+
+
+def test_verify_an_unknown_app(sandbox):
+    with pytest.raises(cli.Abort, match="unknown app"):
+        verify("ghost")
+
+
+def test_verify_with_nothing_installed(sandbox):
+    code, console = verify()
+    assert code == 0 and "No apps installed." in console.text
 
 
 def test_tree_metadata_digest_sees_the_root_and_follows_no_link(tmp_path):
