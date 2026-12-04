@@ -171,6 +171,7 @@ nav = [
     "develop/host-view-evidence.md",
     "develop/performance-evidence.md",
     "develop/wayland-proxy-design.md",
+    "develop/tree-check-design.md",
     "develop/writing-docs.md",
   ] },
 ]

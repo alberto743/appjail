@@ -65,8 +65,8 @@ and link count of every entry and compares them with `tree_digest`. `synthetic` 
 | Joplin (189 files, 622 MB) | 1.3 ms | 1547 ms | 7.5 ms | 1657 ms |
 | synthetic (20,000 files, 154 MB) | 69 ms | 867 ms | 186 ms | 1806 ms |
 
-The walk costs per entry, not per byte. It is 10 to 1000 times cheaper than hashing, and the most for large apps with few
-files.
+The walk costs per entry, not per byte. It is 10 to 1000 times cheaper than hashing, and the most for large apps with
+few files.
 
 ### Until the first frame
 
