@@ -23,7 +23,7 @@ guest_var() {  # guest_var GUEST NAME: a variable set by guest.sh for that guest
 }
 
 kib() {  # kib FIELD FILE: a "Field: N kB" value of /proc/meminfo or /proc/PID/status
-	sed -n "s/^$1: *\([0-9]*\) kB$/\1/p" "$2"
+	sed -n "s/^$1:[[:space:]]*\([0-9][0-9]*\) kB$/\1/p" "$2"  # /proc/PID/status puts a tab after the colon
 }
 
 qemu_pid() {  # the pid of the guest's qemu, when it is running
