@@ -7,6 +7,7 @@ Decisions about the jail an app runs in. How it works is explained in
 |---|---|
 | [bubblewrap, not Firejail or sas](bubblewrap.md) | the sandbox engine, and the tools rejected for it |
 | [Extract, never mount](extraction.md) | AppImages are extracted, never mounted or run outside a jail |
+| [The tree is checked by metadata](tree-check.md) | what a start checks, and when the AppImage and the tree are hashed in full |
 | [Nothing granted by default](default-grants.md) | a new app gets only a window |
 | [Paths that are never granted](refused-paths.md) | the paths no grant can reach, with no override |
 | [Grants bound by descriptor](grants-by-descriptor.md) | the race between checking a path and binding it |

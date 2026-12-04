@@ -7,7 +7,17 @@ the evidence tier, extracting and swapping a version in, and the report afterwar
 import os
 import re
 
-from . import appimage, attest, desktop, github, history, manifest, store, updater
+from . import (
+    appimage,
+    attest,
+    desktop,
+    github,
+    history,
+    manifest,
+    store,
+    treecheck,
+    updater,
+)
 from .cmd_desktop import install_entry, refresh_after_update
 from .console import ARROW, ARROW_NB, INDENTED_LABEL, Abort, human_size
 from .permargs import granted_summary
@@ -114,7 +124,7 @@ def _swap_in(name, staged, stage, record, extract, fallback):
     except appimage.EXTRACT_ERRORS as e:
         raise Abort(f"cannot extract the AppImage: {e}") from e
     app, dest, root = store.app_dir(name), store.appimage_path(name), store.root_path(name)
-    marks = (store.root_marker(name), store.tree_marker(name))
+    marks = (store.root_marker(name), store.tree_marker(name), store.check_record(name))
     fresh = not app.exists()
     old_image, old_root = stage / "old.AppImage", stage / "old-root"
     old_marks = [m.read_text() if m.is_file() else None for m in marks]
@@ -134,7 +144,9 @@ def _swap_in(name, staged, stage, record, extract, fallback):
         os.replace(staged, dest)
         placed.append(dest)
         store.atomic_write(marks[0], record.sha256 + "\n")
+        snap = treecheck.snapshot(name)  # before the tree's digest; the caller hashed the image against record.sha256
         store.atomic_write(marks[1], appimage.tree_digest(root) + "\n")
+        treecheck.write(name, record.sha256, snap)
         manifest.dump(store.manifest_path(name), record)
     except BaseException:
         if fresh:
@@ -147,6 +159,8 @@ def _swap_in(name, staged, stage, record, extract, fallback):
             for mark, text in zip(marks, old_marks, strict=True):
                 if text is not None:
                     store.atomic_write(mark, text)
+                else:  # none before (a record from an older appjail): none of the new one either
+                    mark.unlink(missing_ok=True)
         raise
     return entries, size
 

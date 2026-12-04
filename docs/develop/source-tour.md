@@ -17,7 +17,7 @@ almost certainly wrong.
 | **Policy is pure** | `grants.py`, `valid.py`, `manifest.py`, `updater.blocks` | decisions about what is allowed take values and return reasons; they do no I/O, so they are easy to test exhaustively |
 | **Every line printed goes through the console** | `console.Console`, `textsafe.clean` | commands never call `print`; untrusted text cannot reach the terminal unfiltered |
 | **One command changes an app's files at a time** | `store.app_lock` (a `flock` on `locks/NAME.lock`, released by the kernel if the process dies) | taken by `install.swap_in`, `runner.prepare` (extraction included, which can take minutes), `remove` and `reset`; never while a download runs or an app is running. A second command waits up to `store.LOCK_TIMEOUT`, then fails with `StoreBusy` |
-| **Nothing is deleted under a running app** | `store.running` (a shared `flock` on `locks/NAME.run`) and `store.refuse_if_running` | `runner.launch` takes it before `prepare` releases the app lock and holds it until the jail ends; `remove`, `reset` and `install.swap_in` (for an installed app) check it under the app lock ([decision](../decisions/isolation/app-lock.md)) |
+| **Nothing is deleted under a running app** | `store.running` (a shared `flock` on `locks/NAME.run`) and `store.refuse_if_running` | `runner.launch` takes it before `prepare` releases the app lock and holds it until the jail ends; `remove`, `reset`, `install.swap_in` (for an installed app) and `verify` before it extracts a tree check it under the app lock ([decision](../decisions/isolation/app-lock.md)) |
 | **Every write is atomic, every temporary directory is cleaned up** | `store.atomic_write`, `store.staging`, `store.remove_tree` | no `open(path, "w")` on a file appjail keeps; staging goes in a `with store.staging()` block |
 
 ## From the command line to a command
@@ -63,7 +63,8 @@ it.
     - `install.gather_evidence` → `Services.verify` (`attest.verify`): tier 1 if an attestation verifies;
     - a `manifest.Manifest` is built and checked (`install.check_record`);
     - `install.swap_in` → `Services.extract` (`appimage.extract`): extraction in its jail, then the tree, the markers
-      (`root.sha256`, `root.tree.sha256`) and the manifest, last. On any failure everything placed is removed again.
+      (`root.sha256`, `root.tree.sha256`, `root.check.json`) and the manifest, last. On any failure everything placed
+      is removed again.
 9. `install.finish_add`: the report, the history commit (`history.record`) and the optional menu entry.
 
 `add --file` and `add --url` (`cmd_addimage.py`) follow the same steps with `imagesrc.py` instead of the resolver.
@@ -74,8 +75,10 @@ it.
 started, and everything started is registered on one `contextlib.ExitStack`, so it is stopped in reverse order when the
 app ends or a step fails.
 
-1. `runner.prepare`: the manifest; the AppImage must hash to the pin (otherwise `RunError`); the tree is reused only
-   if its markers match, else extracted again.
+1. `runner.prepare`: the manifest; `treecheck.unchanged` compares the metadata of the AppImage and the tree with
+   `root.check.json`. When it differs, or the last full check is 30 days old, `runner.full_check`: the AppImage must
+   hash to the pin (otherwise `RunError`); the tree is reused only if its markers match, else extracted again; then
+   `treecheck.write` records the snapshot `treecheck.snapshot` took before the hashes.
 2. `history.modified`: a warning if the manifest was changed outside appjail.
 3. `runner._open_grants` → `runtimejail.Grants`: each granted folder and file opened once and checked through its
    descriptor (`grants.sensitive_reason`, `grants.directory_reason`).
@@ -125,7 +128,7 @@ new helper jail follows the same pattern: a `*_args` builder that binds only wha
 | Path (`store.py`) | Holds |
 |---|---|
 | `config_dir()/apps/NAME.toml` (`~/.config/appjail`) | the manifests; the directory is the manifest-history git repository |
-| `app_dir(NAME)` (`~/.local/share/appjail/apps/NAME`) | `app.AppImage`, the extracted `root/`, the markers `root.sha256` and `root.tree.sha256`, the private `home/`, the generated `etc/`, `pending.json` during a quarantine |
+| `app_dir(NAME)` (`~/.local/share/appjail/apps/NAME`) | `app.AppImage`, the extracted `root/`, the markers `root.sha256`, `root.tree.sha256` and `root.check.json`, the private `home/`, the generated `etc/`, `pending.json` during a quarantine |
 | `tools_dir()` | the pinned helper tools |
 | `staging_root()` | temporary directories of `store.staging`, removed when the block ends |
 | `data_dir()/index/` | the catalogs (`indexstore.py`) |

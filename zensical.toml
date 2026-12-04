@@ -91,6 +91,7 @@ nav = [
       "decisions/isolation/index.md",
       "decisions/isolation/bubblewrap.md",
       "decisions/isolation/extraction.md",
+      "decisions/isolation/tree-check.md",
       "decisions/isolation/default-grants.md",
       "decisions/isolation/refused-paths.md",
       "decisions/isolation/grants-by-descriptor.md",

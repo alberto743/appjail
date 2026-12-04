@@ -15,6 +15,7 @@ from appjail import (
     manifest,
     runtimejail,
     store,
+    treecheck,
 )
 from appjail.cli import Abort
 
@@ -51,6 +52,7 @@ def test_extraction_runs_on_the_staged_file_and_marks_source_hash(h):
     assert store.root_path("app").is_dir()
     assert store.root_marker("app").read_text().strip() == SHA
     assert store.tree_marker("app").read_text().strip() == appimage.tree_digest(store.root_path("app"))
+    assert treecheck.unchanged("app", SHA)  # the first start hashes nothing
 
 
 def test_default_permissions_are_minimal(h):

@@ -1,9 +1,11 @@
 # A check of the extracted tree by metadata: design
 
-A design for scheduled work ([Deferred and planned work](../decisions/deferred.md)), approved by the maintainer in
-December 2026; nothing here is built yet. When it is built, its decision page goes under `docs/decisions/isolation/` and
-the behaviour on [the filesystem view](../understand/isolation/filesystem.md#the-extracted-tree) and
-[hashes and evidence](../understand/acquisition/evidence.md).
+The design of work approved by the maintainer in December 2026, kept as the record of how it was planned. It is built:
+the decision is [The tree is checked by metadata](../decisions/isolation/tree-check.md), and the behaviour is described
+on [the filesystem view](../understand/isolation/filesystem.md#the-extracted-tree) and
+[hashes and evidence](../understand/acquisition/evidence.md). Two things changed while building it: the snapshot is
+taken before the hashes and after the clock has passed the newest change time (a change in the same clock tick would
+otherwise go unseen), and the record holds one digest of the metadata rather than the entries.
 
 ## The problem
 
@@ -79,10 +81,12 @@ included; 69 to 186 ms for a tree of 20,000 small files.
 - the existing tamper tests (`test_runner.py`, the tamper test of `test_e2e.py`) still pass;
 - `tests/bench/bench.py window` rerun: the time until Obsidian's first frame drops to the `skip` figure.
 
-## Open decisions for the maintainer
+## Decisions of the maintainer
 
-1. **How often the periodic full check runs:** every N days (for example 30), every N starts, or only on demand.
+The three questions left open were decided in December 2026:
+
+1. **How often the periodic full check runs:** every 30 days, besides extraction and `update`.
 2. **An `appjail verify [NAME]` command** that runs the full check now (useful after a disk error or before trusting a
-   restored backup).
-3. **The stored AppImage:** the same check by metadata (it is 20 to 40 % of the time: 0.46 s for Joplin), or a full hash
-   kept for the image, the root of the pin.
+   restored backup): yes.
+3. **The stored AppImage:** the same check by metadata (it is 20 to 40 % of the time: 0.46 s for Joplin); its full hash
+   runs in the periodic check and in `verify`.

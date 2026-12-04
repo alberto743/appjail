@@ -32,6 +32,7 @@ from . import (
     seccomp,
     store,
     termfilter,
+    treecheck,
     wayland,
 )
 from .errors import RunError
@@ -57,8 +58,9 @@ def prepare(name, extract=appimage.extract, say=print, warn=None, hold=None):
     hold: an ExitStack that receives store.running(name), taken before the app's lock is released, so remove and reset
     refuse until the stack closes.
 
-    Refuses to run when the stored AppImage no longer matches the pinned sha256. Re-extracts
-    when the tree is missing or was made from a different file.
+    When the metadata of the AppImage and the tree are those of the last full check, and that check is recent, nothing
+    is hashed (treecheck). Otherwise full_check refuses to run when the stored AppImage no longer matches the pinned
+    sha256, and re-extracts when the tree is missing, modified or was made from a different file.
     """
     with store.app_lock(manifest.check_name(name)):
         prepared = _prepare(name, extract, say, warn)
@@ -67,7 +69,8 @@ def prepare(name, extract=appimage.extract, say=print, warn=None, hold=None):
         return prepared
 
 
-def _prepare(name, extract, say, warn):
+def load_installed(name):
+    """The manifest of an installed app whose AppImage is in place; RunError otherwise."""
     mpath = store.manifest_path(manifest.check_name(name))
     if not mpath.exists():
         raise RunError(f"unknown app '{name}'")
@@ -75,6 +78,16 @@ def _prepare(name, extract, say, warn):
     image = store.appimage_path(name)
     if not image.is_file():
         raise RunError(f"{image} is missing")
+    return m
+
+
+def full_check(name, m, extract, say, warn=None, before_extract=None):
+    """Hash the stored AppImage against its pin and the tree against its recorded digest; extract the tree again from
+    the verified image when it is missing or modified, then record the state for the check by metadata. Call it under
+    the app's lock. Returns True when the tree was extracted again. before_extract runs first when it is (it may raise).
+    """
+    image = store.appimage_path(name)
+    snap = treecheck.snapshot(name)  # before the hashes: a change made while they run is not recorded as verified
     digest = store.sha256_file(image)
     if digest != m.sha256:
         raise RunError(f"{name}: the stored AppImage does not match the pinned sha256 "
@@ -90,6 +103,8 @@ def _prepare(name, extract, say, warn):
         if not valid:
             _warner(say, warn)(f"the extracted tree of {name} is missing its record or was modified; extracting it again from the verified image")
     if not valid:
+        if before_extract is not None:
+            before_extract()
         say(f"Extracting {name} (no valid extracted tree)…")
         store.remove_tree(root)
         try:
@@ -97,14 +112,23 @@ def _prepare(name, extract, say, warn):
         except appimage.EXTRACT_ERRORS as e:
             raise RunError(f"cannot extract {name}: {e}") from e
         store.atomic_write(marker, digest + "\n")
+        snap = treecheck.snapshot(name)
         store.atomic_write(tree_mark, appimage.tree_digest(root) + "\n")
+    treecheck.write(name, digest, snap)
+    return not valid
+
+
+def _prepare(name, extract, say, warn):
+    m = load_installed(name)
+    if not treecheck.unchanged(name, m.sha256):
+        full_check(name, m, extract, say, warn)
     home, etc = store.home_path(name), store.etc_path(name)
     for d in (home, etc):
         store.make_private(d)
     passwd, group = _passwd(os.getuid(), os.getgid())
     store.atomic_write(etc / "passwd", passwd, 0o644)
     store.atomic_write(etc / "group", group, 0o644)
-    return m, root, home, etc
+    return m, store.root_path(name), home, etc
 
 
 STATUS_TIMEOUT = 10.0

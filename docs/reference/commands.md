@@ -114,6 +114,14 @@ portal, or revoke one or all of them.
 
 `appjail history [APP] [--limit N]`: the recorded changes to the manifests, of all apps or of one.
 
+### `verify`
+
+`appjail verify [APP]`: the full check, now, of one app or of every installed app: the stored AppImage must hash to its
+pin, and the extracted tree must match its recorded digest. A start compares only their metadata, and hashes both when
+it differs or every 30 days ([decision](../decisions/isolation/tree-check.md)); run `verify` after a disk error or a
+restore from a backup. A modified tree is extracted again from the verified AppImage, unless the app is running; an
+AppImage that no longer matches its pin is reported, and `verify` goes on with the other apps and exits with 1.
+
 ## Updating
 
 ### `update`
