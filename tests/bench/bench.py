@@ -26,8 +26,8 @@ import select
 import selectors
 import shlex
 import signal
-import stat
 import socket
+import stat
 import statistics
 import struct
 import subprocess
@@ -344,10 +344,10 @@ class FirstFrame:
                 self.compositors.add(new_id)
         elif obj in self.compositors and opcode == 0:  # wl_compositor.create_surface(new_id)
             self.surfaces.add(struct.unpack_from("<I", buf, body)[0])
-        elif obj in self.surfaces and opcode == 1 and not self.seen:  # wl_surface.attach(buffer, x, y)
-            if struct.unpack_from("<I", buf, body)[0]:
-                self.seen.append(1)
-                print(f"frame {time.time():.6f}", flush=True)
+        elif (obj in self.surfaces and opcode == 1 and not self.seen  # wl_surface.attach(buffer, x, y)
+              and struct.unpack_from("<I", buf, body)[0]):
+            self.seen.append(1)
+            print(f"frame {time.time():.6f}", flush=True)
 
 
 def serve_proxy(listen, upstream, track=False):

@@ -152,11 +152,20 @@ page.
 3. **KDE's global menu** (`org_kde_kwin_appmenu_manager`) stays hidden. An app without a session bus cannot publish a
    menu anyway, and the global would let it make the shell call another app's menu.
 
-## Open questions
-
-1. A reviewed maximum version for the sensitive interfaces only (the recommended middle way), once the review it needs
-   is clear.
-2. What `full_wayland` means with the proxy: the compositor's socket unfiltered, filtered with the privileged globals
-   shown, or one permission per kind of privileged interface.
+4. **Version cap** on the sensitive interfaces only: `gtk_shell1`, `xdg_activation_v1`, the data device, primary
+   selection, text input, shortcuts inhibit and pointer constraints. A review of a new version reads the diff of the
+   protocol XML and puts the three questions to each new request and event. It reads the compositor's source where the
+   XML is vague, raises the cap in `wayland.py` and records where the XML was read. A test fails when a saved registry
+   lists a version above the reviewed one, so a review is triggered by the assessment or CI, not by users. Other
+   interfaces stay judged by name.
+5. **`full_wayland`** keeps the proxy: the privileged and unknown globals are shown, and the filters of single requests
+   stay (option B). Permissions per kind (capture, input, clipboard, windows, desktop, the kinds of `PRIVILEGED`) are
+   added only when a tool that needs one is wanted (option C), with `full_wayland` kept as the shorthand for all of
+   them. The compositor's socket unfiltered (option A) remains only as an escape for debugging a single run, not as a
+   permission.
+6. **Prototypes in two languages:** the filter is written in Python and in C++ against the same recorded streams, and
+   both are measured. The Python one is shipped. The C++ one is kept, not shipped, in a directory of its own
+   (`native/wlfilter/`, outside the wheel and the sdist), to resume if a real app is shown to lose frames because of the
+   Python proxy.
 
 [wire]: https://wayland.freedesktop.org/docs/book/Protocol.html
