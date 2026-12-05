@@ -37,7 +37,13 @@ fedora|fedora-compositors)  # the images are numbered by build, so the release i
 	if [ "$GUEST" = fedora-compositors ]; then port=2228; fi ;;
 *) echo "GUEST must be debian, ubuntu, fedora, debian-pulse, debian-compositors, ubuntu-compositors or fedora-compositors" >&2; exit 2 ;;
 esac
-mem_mib=4096  # the guest's memory (start.sh); test-all.sh counts it before running guests in parallel
+mem_mib=4096  # the guest's memory (start.sh); test-guests.sh counts it before running guests in parallel
+provision_stamp() {  # what provision.sh installed from: written in the guest when it ends, compared by test-guests.sh
+	printf '%s\n' "$GUEST" | cat - "$here/packages.txt" "$here/packages-fedora.map" "$here/packages-compositors.txt" \
+		"$here/packages.sh" "$here/provision.sh" "$here/install-ruff.sh" "$here/../../.github/requirements-ruff.txt" |
+		sha256sum | cut -c1-64
+}
+stamp_file='~/.appjail-provisioned'  # in the guest; quoted so that the guest's shell expands it
 vm=$vm_root/$GUEST
 run=$vm/run
 dl=$vm/dl

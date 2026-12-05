@@ -2,24 +2,43 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-# Run the suite on several guests (GUESTS, default "debian ubuntu fedora") and show one progress line per guest: the
-# tests done over the tests collected. Extra arguments go to pytest, after -q (the progress is read from its output).
+# Run the suite on the guests named (default: debian ubuntu fedora) with one progress line per guest: the tests done
+# over the tests collected. Usage: test-guests.sh [GUEST...] [-- PYTEST ARGS]; pytest gets -q first (the progress is
+# read from its output).
+#
+# Each guest is made ready first: created when it has no disk (asking first, in a terminal, when the cloud image has to
+# be downloaded; without a terminal the guest is reported and skipped), started when it is not running, and
+# provisioned when its stamp from provision.sh is missing or the files provisioning uses have changed. Run one after
+# the other, a guest started here is stopped after its run; otherwise guests are left running.
 # The guests run in parallel when the host has the memory for all of them (MemAvailable, counting what the guests
-# already running hold), else one after the other; PARALLEL=1 or PARALLEL=0 forces the choice. A guest that is not
-# running is started when its turn comes, and is left running. Logs: vm/GUEST/run/test.log. Exit status 1 when any
-# guest failed.
+# already running hold), else one after the other; PARALLEL=1 or PARALLEL=0 forces the choice.
+# Logs: vm/GUEST/run/test.log. Exit status 1 when any guest failed or was skipped.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 vm_root=${VM_DIR:-$here/../../vm}
-guests=${GUESTS:-debian ubuntu fedora}
 headroom_mib=2048  # left to the host
 interval=1
+
+guests=
+while [ $# -gt 0 ]; do
+	case $1 in
+	--) shift; break ;;
+	-h|--help) sed -n '5,/^set /{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
+	-*) echo "unknown option $1: pytest arguments go after --" >&2; exit 2 ;;
+	*) guests="$guests $1"; shift ;;
+	esac
+done
+guests=${guests:-debian ubuntu fedora}
 
 args=" '-q'"  # quoted as test.sh quotes, for the collection run
 for a in "$@"; do args="$args '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
 
 guest_var() {  # guest_var GUEST NAME: a variable set by guest.sh for that guest
 	(GUEST=$1 VM_DIR=$vm_root; . "$here/guest.sh"; eval "printf '%s' \"\${$2}\"")
+}
+
+guest_stamp() {  # the provisioning stamp the guest should carry
+	(GUEST=$1 VM_DIR=$vm_root; . "$here/guest.sh"; provision_stamp)
 }
 
 kib() {  # kib FIELD FILE: a "Field: N kB" value of /proc/meminfo or /proc/PID/status
@@ -31,6 +50,14 @@ qemu_pid() {  # the pid of the guest's qemu, when it is running
 	[ -f "$f" ] || return 1
 	p=$(cat "$f")
 	[ -r "/proc/$p/status" ] && printf '%s' "$p"
+}
+
+created() {
+	[ -f "$vm_root/$1/run/disk.qcow2" ] && [ -f "$vm_root/$1/run/seed.iso" ]
+}
+
+image_present() {
+	[ -f "$(guest_var "$1" dl)/$(guest_var "$1" img)" ]
 }
 
 parallel_fits() {  # whether every guest's memory fits in MemAvailable, less what running guests already hold
@@ -48,13 +75,7 @@ state() {  # state GUEST TEXT: what the guest is doing, for the progress line
 	printf '%s' "$2" >"$vm_root/$1/run/test.state"
 }
 
-ensure_up() {
-	GUEST=$1 "$here/ssh.sh" true 2>/dev/null && return 0
-	if ! qemu_pid "$1" >/dev/null; then
-		state "$1" "starting"
-		GUEST=$1 "$here/start.sh"
-	fi
-	state "$1" "waiting for ssh"
+wait_ssh() {
 	i=0
 	while [ $i -lt 60 ]; do
 		GUEST=$1 "$here/ssh.sh" true 2>/dev/null && return 0
@@ -65,11 +86,40 @@ ensure_up() {
 	return 1
 }
 
+prepare() {  # prepare GUEST: created, running and provisioned, or a failure written to the log
+	g=$1 log=$vm_root/$1/run/test.log fresh=0
+	if ! created "$g"; then
+		state "$g" "creating"
+		GUEST=$g "$here/create.sh" >>"$log" 2>&1 || return 1
+		fresh=1
+	fi
+	if ! GUEST=$g "$here/ssh.sh" true 2>/dev/null; then
+		if ! qemu_pid "$g" >/dev/null; then
+			state "$g" "starting"
+			GUEST=$g "$here/start.sh" >>"$log" 2>&1 || return 1
+			: >"$vm_root/$g/run/test.started"  # one after the other, a guest started here is stopped after its run
+		fi
+		state "$g" "waiting for ssh"
+		wait_ssh "$g" || return 1
+	fi
+	if [ $fresh = 1 ]; then
+		state "$g" "waiting for cloud-init"
+		GUEST=$g "$here/ssh.sh" 'sudo cloud-init status --wait' >>"$log" 2>&1 || true
+	fi
+	want=$(guest_stamp "$g")
+	have=$(GUEST=$g "$here/ssh.sh" "cat $(guest_var "$g" stamp_file) 2>/dev/null" 2>/dev/null || true)
+	if [ "$have" != "$want" ]; then
+		state "$g" "provisioning"
+		GUEST=$g "$here/provision.sh" >>"$log" 2>&1 || return 1
+		wait_ssh "$g" || return 1
+	fi
+}
+
 run_guest() {  # run_guest GUEST [PYTEST ARGS]: always ends by writing test.status, which the progress loop waits for
 	g=$1 d=$vm_root/$1/run
 	shift
-	: >"$d/test.log"
-	if ! ensure_up "$g" || ! GUEST=$g "$here/sync.sh" >>"$d/test.log" 2>&1; then
+	if ! prepare "$g" || ! GUEST=$g "$here/sync.sh" >>"$d/test.log" 2>&1; then
+		echo "the $g guest could not be made ready; see above" >>"$d/test.log"
 		echo 1 >"$d/test.status"
 		return 0
 	fi
@@ -98,10 +148,10 @@ bar() {  # bar DONE TOTAL WIDTH
 
 line() {  # the progress line of one guest
 	g=$1 d=$vm_root/$1/run
+	total=$(cat "$d/test.total" 2>/dev/null || true)
+	[ -n "$total" ] || total=0
 	if [ -f "$d/test.status" ]; then
 		summary=$(tail -n 1 "$d/test.log" | sed 's/^=* *//; s/ *=*$//')
-		total=$(cat "$d/test.total" 2>/dev/null || true)
-		[ -n "$total" ] || total=0
 		if [ "$(cat "$d/test.status")" = 0 ]; then mark="ok"; else mark="FAILED"; fi
 		if [ "$total" -gt 0 ]; then
 			printf '%-7s [%s] %5s/%-5s %-6s %s' "$g" "$(bar "$total" "$total" 24)" "$total" "$total" "$mark" "$summary"
@@ -110,8 +160,7 @@ line() {  # the progress line of one guest
 		fi
 		return
 	fi
-	total=$(cat "$d/test.total" 2>/dev/null || true)
-	if [ -z "$total" ] || [ "$total" = 0 ]; then
+	if [ "$total" = 0 ]; then
 		printf '%-7s %s' "$g" "$(cat "$d/test.state" 2>/dev/null || echo waiting)"
 		return
 	fi
@@ -124,11 +173,29 @@ all_done() {
 	for g in $guests; do [ -f "$vm_root/$g/run/test.status" ] || return 1; done
 }
 
+ready=
 for g in $guests; do
 	guest_var "$g" port >/dev/null  # an unknown guest fails here, with guest.sh's message
-	mkdir -p "$vm_root/$g/run"
-	rm -f "$vm_root/$g/run/test.status" "$vm_root/$g/run/test.total" "$vm_root/$g/run/test.state"
-	: >"$vm_root/$g/run/test.log"
+	d=$vm_root/$g/run
+	mkdir -p "$d"
+	rm -f "$d/test.status" "$d/test.total" "$d/test.state" "$d/test.started"
+	: >"$d/test.log"
+	if ! created "$g" && ! image_present "$g"; then  # creating it downloads a cloud image: only with consent
+		url="$(guest_var "$g" base_url)/$(guest_var "$g" img)"
+		answer=n
+		if [ -t 0 ] && [ -t 1 ]; then
+			printf 'The %s guest does not exist. Create it? This downloads %s [y/N] ' "$g" "$url"
+			read -r answer || answer=n
+		fi
+		case $answer in
+		y|Y|yes) ;;
+		*)
+			echo "the $g guest does not exist and was not created: run GUEST=$g tests/vm/create.sh (it downloads $url)" >>"$d/test.log"
+			echo 1 >"$d/test.status"
+			continue ;;
+		esac
+	fi
+	ready="$ready $g"
 done
 
 case ${PARALLEL:-} in
@@ -137,12 +204,19 @@ case ${PARALLEL:-} in
 *) if parallel_fits; then parallel=1; else parallel=0; fi ;;
 esac
 trap 'kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
-if [ $parallel = 1 ]; then
-	echo "Running on $(echo $guests | sed 's/ /, /g') in parallel."
-	for g in $guests; do run_guest "$g" "$@" & done
-else
-	echo "Not enough free memory for every guest at once: running on $(echo $guests | sed 's/ /, /g') one after the other."
-	(for g in $guests; do run_guest "$g" "$@"; done) &
+if [ -n "$ready" ]; then
+	if [ $parallel = 1 ]; then
+		echo "Running on$ready in parallel."
+		for g in $ready; do run_guest "$g" "$@" & done
+	else
+		echo "Not enough free memory for every guest at once: running on$ready one after the other."
+		(for g in $ready; do
+			run_guest "$g" "$@"
+			if [ -f "$vm_root/$g/run/test.started" ]; then  # started for this run: give its memory back
+				GUEST=$g "$here/down.sh" >/dev/null 2>&1 || true
+			fi
+		done) &
+	fi
 fi
 
 count=$(echo $guests | wc -w)
@@ -168,10 +242,11 @@ wait
 
 failed=0
 for g in $guests; do
+	log=$vm_root/$g/run/test.log
 	if [ "$(cat "$vm_root/$g/run/test.status")" != 0 ]; then
 		failed=1
-		echo "--- $g: $vm_root/$g/run/test.log"
-		grep -E '^(FAILED|ERROR) ' "$vm_root/$g/run/test.log" | head -20 || tail -n 20 "$vm_root/$g/run/test.log"
+		echo "--- $g: $log"
+		if grep -qE '^(FAILED|ERROR) ' "$log"; then grep -E '^(FAILED|ERROR) ' "$log" | head -20; else tail -n 20 "$log"; fi
 	fi
 done
 exit $failed

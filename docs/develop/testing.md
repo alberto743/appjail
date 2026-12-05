@@ -46,12 +46,15 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
 2. `start.sh` boots the guest (ssh on 127.0.0.1 at its port, user `tester`); wait with
    `tests/vm/ssh.sh 'sudo cloud-init status --wait'`.
 3. `provision.sh` brings it to the expected state: packages, a regular kernel for `/dev/dri`, group memberships. It is
-   idempotent; rerun it after editing `packages.txt`.
+   idempotent; rerun it after editing `packages.txt`. It ends by writing `~/.appjail-provisioned` in the guest: a hash
+   of the guest's name and of the files provisioning reads (the package lists, `packages.sh`, `provision.sh`,
+   `install-ruff.sh` and the pinned ruff).
 4. `sync.sh` copies the project to `~/appjail` in the guest; `ssh.sh CMD` runs a command there; `test.sh` syncs and runs
-   the suite; `test-all.sh` runs it on several guests with a progress line each; `docs.sh` builds this site; `down.sh`
-   stops the guest.
+   the suite; `test-guests.sh` makes guests ready and runs it on them with a progress line each; `docs.sh` builds this
+   site; `down.sh` stops the guest.
 
-To resume work: `start.sh`, wait for ssh, `provision.sh` if `packages.txt` changed, then `test.sh`.
+To resume work: `test-guests.sh` does it all. By hand: `start.sh`, wait for ssh, `provision.sh` if `packages.txt`
+changed, then `test.sh`.
 
 ## The tooling container
 
@@ -101,16 +104,25 @@ tests/vm/test.sh                    # the full suite on Debian 13
 GUEST=ubuntu tests/vm/test.sh       # and on Ubuntu 26.04
 GUEST=fedora tests/vm/test.sh       # and on Fedora 45
 tests/vm/test.sh -k appimage -x     # any pytest arguments
-tests/vm/test-all.sh                # the full suite on all three, with a progress line each
+tests/vm/test-guests.sh             # the full suite on all three, with a progress line each
+tests/vm/test-guests.sh ubuntu fedora -- -k appimage -x   # some guests, with pytest arguments after --
 ```
 
-`test-all.sh` runs the suite on the guests named in `GUESTS` (default `debian ubuntu fedora`). It shows one line per
-guest with a bar and the tests done over the tests collected, redrawn every second in a terminal and printed once a
-minute otherwise, and at the end the summary of each guest and the failures of any that failed (exit status 1). The
-guests run in parallel when the host's available memory covers every guest's (`mem_mib` in `guest.sh`, less what a
-running guest already holds) plus 2 GiB, and one after the other otherwise; `PARALLEL=1` or `PARALLEL=0` forces the
-choice. A guest that is not running is started and left running. Extra arguments go to pytest after `-q`, whose output
-the progress is read from. The full output of each guest is in `vm/GUEST/run/test.log`.
+`test-guests.sh [GUEST...] [-- PYTEST ARGS]` runs the suite on the guests named (default `debian ubuntu fedora`; any
+name `guest.sh` knows). Each guest is made ready first:
+
+- no disk yet: `create.sh`, then `start.sh` and cloud-init. When the cloud image still has to be downloaded, it asks
+  first in a terminal; without one, the guest is reported with the command to create it and skipped;
+- not running: `start.sh`, then it waits for ssh;
+- no `~/.appjail-provisioned`, or one that differs from the files provisioning reads now: `provision.sh`.
+
+It shows one line per guest: what the guest is doing while it is made ready, then a bar with the tests done over the
+tests collected, redrawn every second in a terminal and printed once a minute otherwise. At the end come the summary of
+each guest and the failures of any that failed or was skipped (exit status 1). The guests run in parallel when the
+host's available memory covers every guest's (`mem_mib` in `guest.sh`, less what a running guest already holds) plus
+2 GiB, and one after the other otherwise, where a guest started for the run is stopped after it, so that only one
+uses its memory at a time; `PARALLEL=1` or `PARALLEL=0` forces the choice. pytest gets `-q` first, whose output the
+progress is read from. The full output of each guest, preparation included, is in `vm/GUEST/run/test.log`.
 
 The full suite must pass on Debian 13 before a commit, and on every supported system before a push: a pass on one is not
 a pass for the push. A documentation-only commit is the exception: one that changes only `docs/`, Markdown files outside
