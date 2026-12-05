@@ -56,7 +56,8 @@ snapshot).
 Two defences, each built on the assumption that the other can fail.
 
 **Provenance**: knowing what you run and noticing when it changes. You name the source and nothing else may choose it;
-the bytes are pinned by their SHA-256 hash and checked before every start; the evidence about who built them is
+the bytes are pinned by their SHA-256 hash and checked before every start (by their metadata, hashed again when it
+changed and every 30 days); the evidence about who built them is
 recorded and never lowered silently; the account that owns the repository is pinned, so a re-registered name is
 noticed; a new version waits for a quarantine period and is shown to you as a difference before it is installed.
 Provenance cannot tell you that software is safe. It tells you that it is the software you decided to trust, from the

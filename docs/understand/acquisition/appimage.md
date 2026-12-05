@@ -43,7 +43,8 @@ appjail treats the file as data:
 ## Connections
 
 - The download is checked as an AppImage before extraction: [hashes and evidence](evidence.md).
-- The extracted tree is validated and hashed, and checked again before every start:
+- The extracted tree is validated and hashed, and checked again before every start (by its metadata, hashed again
+  when it changed and every 30 days):
   [the filesystem view](../isolation/filesystem.md#the-extracted-tree).
 - Decision: [Extract, never mount](../../decisions/isolation/extraction.md).
 - Decision: [Helper tools pinned in the source](../../decisions/acquisition/pinned-tools.md) (the DwarFS extractor).

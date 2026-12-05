@@ -78,7 +78,8 @@ and a hostile one can fill only its work directory.
 - Decision: [Redirects to private addresses are refused](../../decisions/acquisition/private-redirects.md).
 - `pasta` is also what the `network` permission uses for apps: Decision
   [Network through pasta](../../decisions/desktop/network.md).
-- The tree digest is checked before every start: [the filesystem view](../isolation/filesystem.md#the-extracted-tree).
+- The tree is checked before every start by its metadata, and its digest when that changed or every 30 days:
+  [the filesystem view](../isolation/filesystem.md#the-extracted-tree).
 - Decision: [Extract, never mount](../../decisions/isolation/extraction.md).
 
 ## Limits

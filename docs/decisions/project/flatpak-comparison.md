@@ -28,7 +28,7 @@ Flatpak remains the mature route.
 | Namespaces and session | pid, ipc and net (unless granted), user with nested namespaces disabled; no UTS or cgroup namespace, no `--new-session`; `--die-with-parent` only with `flatpak run -p` | `--unshare-all` (UTS and cgroup too), `--new-session`, `--die-with-parent` always, the whole process group killed at the end ([lifetime](../../understand/isolation/lifetime.md)) |
 | Host files shown by default | `/etc/machine-id`, the journal sockets, and with `network` the resolver and `gssproxy` sockets | none of these ([bubblewrap](../../understand/isolation/bubblewrap.md)) |
 | Handling the downloaded bytes | pulled and deployed by Flatpak itself (by a root helper for system installations), protected by OSTree and GPG checks | download, extraction, attestation check and icon conversion each run in a jail of their own ([jailed steps](../../understand/acquisition/jailed-steps.md)) |
-| A compromised publisher | an update goes to the tip of the branch, at once; software centres update automatically | the hash is checked at every start, the owner of the repository is pinned, a lower evidence tier is blocked and a new version waits in [quarantine](../../understand/updates/quarantine.md) |
+| A compromised publisher | an update goes to the tip of the branch, at once; software centres update automatically | the image and the extracted tree are checked at every start (by metadata, hashed when it changed and every 30 days), the owner of the repository is pinned, a lower evidence tier is blocked and a new version waits in [quarantine](../../understand/updates/quarantine.md) |
 
 ## Where Flatpak is stronger
 

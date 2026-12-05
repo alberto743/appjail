@@ -20,8 +20,8 @@ hosts, console log), which is ignored by git and can be deleted and rebuilt. The
 `tests/vm/packages.txt`, one commented line each; change requirements there, never by hand in a guest. The Fedora guests
 install the same packages under their Fedora names, listed in `tests/vm/packages-fedora.map`.
 
-Host requirements (Debian 13): qemu with KVM, `qemu-img`, `cloud-localds`, `genisoimage`, OVMF, `curl`, and access to
-`/dev/kvm`. The tooling container below also needs rootless podman.
+Host requirements (Debian 13): `qemu-system-x86`, `qemu-utils`, `cloud-image-utils` (`cloud-localds`), `curl`, and
+access to `/dev/kvm`. The tooling container below also needs rootless podman.
 
 The images are the distributions' cloud images: Debian 13 genericcloud (about 340 MB, verified against `SHA512SUMS`),
 Ubuntu 26.04 `resolute-server-cloudimg-amd64.img` (about 860 MB, verified against `SHA256SUMS`) and Fedora 45 Cloud Base
@@ -45,16 +45,17 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
    ssh key and the cloud-init seed. `--force` rebuilds the overlay and the seed.
 2. `start.sh` boots the guest (ssh on 127.0.0.1 at its port, user `tester`); wait with
    `tests/vm/ssh.sh 'sudo cloud-init status --wait'`.
-3. `provision.sh` brings it to the expected state: packages, a regular kernel for `/dev/dri`, group memberships. It is
-   idempotent; rerun it after editing `packages.txt`. It ends by writing `~/.appjail-provisioned` in the guest: a hash
-   of the guest's name and of the files provisioning reads (the package lists, `packages.sh`, `provision.sh`,
-   `install-ruff.sh` and the pinned ruff).
+3. `provision.sh` brings it to the expected state: packages, the pinned ruff, a regular kernel for `/dev/dri`, group
+   memberships and, on Ubuntu, unprivileged user namespaces allowed (as on the CI runner); it reboots the guest when the
+   kernel or the groups changed. It is idempotent; rerun it after editing `packages.txt`. It ends by writing
+   `~/.appjail-provisioned` in the guest: a hash of the guest's name and of the files provisioning reads (the package
+   lists, `packages.sh`, `provision.sh`, `install-ruff.sh` and the pinned ruff).
 4. `sync.sh` copies the project to `~/appjail` in the guest; `ssh.sh CMD` runs a command there; `test.sh` syncs and runs
    the suite; `test-guests.sh` makes guests ready and runs it on them with a progress line each; `docs.sh` builds this
    site; `down.sh` stops the guest.
 
-To resume work: `test-guests.sh` does it all. By hand: `start.sh`, wait for ssh, `provision.sh` if `packages.txt`
-changed, then `test.sh`.
+To resume work: `test-guests.sh` does it all. By hand: `start.sh`, wait for ssh, `provision.sh` if one of the files
+it reads changed, then `test.sh`.
 
 ## The tooling container
 
@@ -130,8 +131,8 @@ a pass for the push. A documentation-only commit is the exception: one that chan
 checked with `tests/container/run.sh build` and `tests/container/run.sh check` in [the tooling
 container](#the-tooling-container), or without it with `tests/vm/docs.sh` and `tests/vm/test.sh tests/test_docs.py
 tests/test_reuse.py` on one guest. A push whose batch includes any other commit still needs every guest, and CI runs the
-full suite on every push. Tests that start real jails run only with `APPJAIL_INTEGRATION=1`, which `test.sh` sets.
-Opt-in suites download from the network and are run by hand, one group at a time:
+full suite on every push to `main`. Tests that start real jails run only with `APPJAIL_INTEGRATION=1`, which `test.sh`
+sets. Opt-in suites download from the network and are run by hand, one group at a time:
 
 | Suite | Environment | File |
 |---|---|---|
@@ -177,11 +178,11 @@ tests/vm/sync.sh && tests/vm/ssh.sh 'cd ~/appjail && python3 tests/drawn_images.
 tests/vm/fetch.sh drawn
 ```
 
-800x600 is the smallest screen the window is laid out for (`test_gui_smoke.py` checks it, 1024x768 and 1366x768,
-where no page may scroll, and that the window is shown once at its starting size, also on a 3840x1080 screen that
-stands for two monitors); a larger size shows the layout with room to spare. `--readme OUTDIR` instead of the size
-takes the four images of the README and the guide; when the window's look changes, take them again and replace those
-in `docs/assets/screenshots/`.
+800x600 is the smallest screen the window is laid out for (`test_gui_smoke.py` checks it and 1024x768, where the Add
+form and the detail pane may scroll, 1366x768 and 1920x1080, where no page may scroll, and that the window is shown once
+at its starting size, also on a 3840x1080 screen that stands for two monitors); a larger size shows the layout with
+room to spare. `--readme OUTDIR` instead of the size takes the four images of the README and the guide; when the
+window's look changes, take them again and replace those in `docs/assets/screenshots/`.
 
 ## What the tests cover
 

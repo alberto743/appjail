@@ -24,7 +24,8 @@ to every service of your session. appjail answers with two defences, each built 
 fail:
 
 **Provenance.** The source is the one you name, never one the software suggests. The downloaded bytes are pinned by
-their SHA-256 hash and checked again before every start. The evidence about who published them (a build attestation,
+their SHA-256 hash and checked again before every start (by their metadata, hashed again when it changed and every 30
+days). The evidence about who published them (a build attestation,
 the publisher's digest, or only "first seen") is recorded as an *evidence tier* that is never lowered silently. A new
 version waits in quarantine and is shown to you as a difference before it replaces the old one.
 
