@@ -52,3 +52,4 @@ elif ! ssh_ 'id -Gn | grep -qw render'; then  # the running sessions do not have
 	reboot_guest "group membership not active"
 fi
 ssh_ 'uname -r; ls /dev/dri 2>&1 | tr "\n" " "; echo'
+ssh_ "echo $(provision_stamp) > $stamp_file"  # test-guests.sh provisions again when the inputs change
