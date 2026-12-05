@@ -246,7 +246,7 @@ for g in $guests; do
 	if [ "$(cat "$vm_root/$g/run/test.status")" != 0 ]; then
 		failed=1
 		echo "--- $g: $log"
-		grep -E '^(FAILED|ERROR) ' "$log" | head -20 || tail -n 20 "$log"
+		if grep -qE '^(FAILED|ERROR) ' "$log"; then grep -E '^(FAILED|ERROR) ' "$log" | head -20; else tail -n 20 "$log"; fi
 	fi
 done
 exit $failed
