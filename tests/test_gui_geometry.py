@@ -34,30 +34,30 @@ def test_monitors_side_by_side_count_as_one():
 
 
 STACKED = """Monitors: 2
- 0: +*DP-2 3840/530x2160/300+0+0  DP-2
- 1: +eDP-1 3072/310x1728/170+398+2160  eDP-1
+ 0: +*DP-1 2560/597x1440/336+0+0  DP-1
+ 1: +HDMI-1 1920/531x1080/299+320+1440  HDMI-1
 """
 
 
 def test_the_monitors_are_read_from_xrandr():
-    assert geometry.parse_monitors(STACKED) == [(0, 0, 3840, 2160, True), (398, 2160, 3072, 1728, False)]
+    assert geometry.parse_monitors(STACKED) == [(0, 0, 2560, 1440, True), (320, 1440, 1920, 1080, False)]
     assert geometry.parse_monitors("Monitors: 1\n 0: +screen 1920/508x1080/286+0+0  screen\n") == [(0, 0, 1920, 1080, False)]
     assert geometry.parse_monitors("") == geometry.parse_monitors("garbage\n 0: nothing\n") == []
 
 
 def test_the_window_fits_the_monitor_under_the_pointer():
-    """Two monitors stacked (X reports one 3840x3888 screen): the window opens on one of them and must fit it."""
+    """Two monitors stacked (X reports one 2560x2520 screen): the window opens on one of them and must fit it."""
     monitors = geometry.parse_monitors(STACKED)
-    assert geometry.pick_monitor(monitors, (500, 3000), 3840, 3888) == (3072, 1728)
-    assert geometry.pick_monitor(monitors, (500, 100), 3840, 3888) == (3840, 2160)
-    assert geometry.pick_monitor(monitors, (-1, -1), 3840, 3888) == (3840, 2160)  # no pointer: the primary
+    assert geometry.pick_monitor(monitors, (500, 2000), 2560, 2520) == (1920, 1080)
+    assert geometry.pick_monitor(monitors, (500, 100), 2560, 2520) == (2560, 1440)
+    assert geometry.pick_monitor(monitors, (-1, -1), 2560, 2520) == (2560, 1440)  # no pointer: the primary
     assert geometry.pick_monitor([], (0, 0), 3840, 1080) == (1920, 1080)  # no xrandr: the guess
     # the edges: a monitor's first row is its own, its last row plus one is the next one's
-    assert geometry.pick_monitor(monitors, (398, 2160), 3840, 3888) == (3072, 1728)
-    assert geometry.pick_monitor(monitors, (500, 2159), 3840, 3888) == (3840, 2160)
+    assert geometry.pick_monitor(monitors, (320, 1440), 2560, 2520) == (1920, 1080)
+    assert geometry.pick_monitor(monitors, (500, 1439), 2560, 2520) == (2560, 1440)
     assert geometry.monitor(2160, 1080) == (2160, 1080)  # exactly twice as wide as tall: still one monitor
-    w, h = geometry.start_size(2.0, 3840, 3888, on=(3072, 1728))[:2]
-    assert (w, h) == (2400, 1728 - geometry.MARGIN[1])
+    w, h = geometry.start_size(2.0, 2560, 2520, on=(1920, 1080))[:2]
+    assert (w, h) == (1920 - geometry.MARGIN[0], 1080 - geometry.MARGIN[1])
 
 
 @pytest.mark.parametrize(("dpi", "line", "want"), [

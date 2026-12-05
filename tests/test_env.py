@@ -99,7 +99,7 @@ def test_user_env_reaches_the_jail(sandbox, runtime):
 def test_every_name_appjail_sets_is_refused_in_env(sandbox, runtime, display):
     """ENV_REFUSED must name every variable the jail sets, whatever the permissions, or [env] could override one."""
     kw = build(sandbox, runtime, display=display, portals=True, dbus_filter=("org.example.App",))
-    kw["host_env"]["TZ"] = "Europe/Rome"
+    kw["host_env"]["TZ"] = "UTC"
     args = runtimejail.runtime_args(**kw, dbus_socket=sandbox / "bus", portal_docs=sandbox / "doc",
                                     audio_sockets=(sandbox / "pw", sandbox / "pulse"))
     assert set(setenv(args)) - set(grants.ENV_REFUSED) == set()

@@ -53,10 +53,10 @@ same command lines and runs the same CLI.
   two widths. Every step resized a window already on screen, and under a window manager it was placed, moved and
   resized up to eight times in its first second, sometimes from one monitor to the other (measured with mutter and two
   virtual monitors). Measuring a hidden window does not work: Tk lays out nothing in a window that was never shown. X
-  reports every monitor as one screen (a 4K monitor above a laptop's panel is a 3840x3888 screen), so the window reads
-  the monitors from `xrandr --listmonitors` and fits the one under the pointer (else the primary). Without `xrandr`,
-  a screen more than twice as wide as tall is taken as monitors side by side, each 16:9 at its height; monitors
-  stacked one above the other are then not told apart.
+  reports every monitor as one screen (two monitors stacked, 2560x1440 above 1920x1080, are one 2560x2520 screen), so
+  the window reads the monitors from `xrandr --listmonitors` and fits the one under the pointer (else the primary).
+  Without `xrandr`, a screen more than twice as wide as tall is taken as monitors side by side, each 16:9 at its
+  height; monitors stacked one above the other are then not told apart.
 - **The scale follows the text.** Sizes are pixels at 96 dpi, multiplied by a scale. Tk's own scale comes from the
   dpi X reports, but GNOME at 200 % tells X clients 96 dpi while fontconfig draws their text at 192: the text was
   twice as tall in a layout that was not, and the Apps and Add pages needed 1041 and 1204 pixels in a window of 840.

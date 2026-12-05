@@ -28,7 +28,10 @@
   [`CONTRIBUTORS.md`](https://github.com/alberto743/appjail/blob/main/CONTRIBUTORS.md) lists those who want to be named.
 - **No personal data** in tracked files or commit messages: no home paths, user names, host names, e-mail addresses
   other than GitHub's no-reply ones, session links or IDs. A copyright name that its owner chose is allowed. Use `~` and
-  placeholders. Enable the check once per clone: `git config core.hooksPath .githooks`.
+  placeholders. Nothing about your own machines or surroundings either: no hardware models, no output copied from your
+  host (`xrandr`, `lsusb`, EDID, serial numbers), no host OS or kernel, no location, timezone or locale. Name the
+  property a measurement depends on ("a CPU with SHA extensions"), and use generic values in test fixtures; the test
+  guests of `tests/vm/` may be described. Enable the check once per clone: `git config core.hooksPath .githooks`.
 
 ## Git
 
