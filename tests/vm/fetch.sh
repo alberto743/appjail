@@ -5,6 +5,8 @@
 # Copy files made in the guest back to the host (GUEST=debian|ubuntu|fedora):
 #   tests/vm/fetch.sh drawn                 src/appjail/gui/drawn.zip, from the guest's ~/appjail
 #   tests/vm/fetch.sh shots GUESTDIR HOSTDIR  the PNG files directly in GUESTDIR (screenshots) into HOSTDIR
+#   tests/vm/fetch.sh results NAME.json     a results file of tests/compositors/ into docs/compositor-assessment
+#                                           (GUEST may be a *-compositors guest)
 # The guest runs untrusted AppImages, so nothing from it is unpacked here: each file is read with `cat` over ssh into a
 # name this script checked (letters, digits, '.', '_', '-'; no path), in a directory that already exists, and only
 # replaces the old file once it was read whole and looks like what it should be.
@@ -29,6 +31,11 @@ fetch() {  # fetch GUESTPATH HOSTFILE MAGIC
 case ${1:-} in
 drawn)
 	fetch '~/appjail/src/appjail/gui/drawn.zip' "$root/src/appjail/gui/drawn.zip" 504b0304 ;;
+results)  # a results file of tests/compositors/, written with --out into the guest's docs/compositor-assessment
+	[ $# -eq 2 ] || { echo "usage: $0 results NAME.json" >&2; exit 2; }
+	case $2 in *[!a-z0-9.-]*|.*|*[!n]) echo "NAME: lower-case letters, digits, '.' and '-', ending in .json" >&2; exit 2 ;; esac
+	case $2 in *.json) ;; *) echo "NAME must end in .json" >&2; exit 2 ;; esac
+	fetch "~/appjail/docs/compositor-assessment/$2" "$root/docs/compositor-assessment/$2" 7b0a2022 ;;
 shots)
 	[ $# -eq 3 ] || { echo "usage: $0 shots GUESTDIR HOSTDIR" >&2; exit 2; }
 	case $2 in *[!A-Za-z0-9/._~-]*) echo "GUESTDIR: letters, digits and / . _ ~ - only" >&2; exit 2 ;; esac
@@ -44,6 +51,6 @@ shots)
 		esac
 	done ;;
 *)
-	echo "usage: $0 drawn | shots GUESTDIR HOSTDIR" >&2
+	echo "usage: $0 drawn | shots GUESTDIR HOSTDIR | results NAME.json" >&2
 	exit 2 ;;
 esac
