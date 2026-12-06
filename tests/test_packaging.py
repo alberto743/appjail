@@ -78,7 +78,9 @@ def test_sdist_is_small_and_installs_on_its_own(tmp_path):
         names = [n.split("/", 1)[1] for n in tar.getnames() if "/" in n]
     top = {n.split("/")[0] for n in names}
     assert {"src", "LICENSES", "README.md", "pyproject.toml"} <= top
-    assert not top & {"tests", "DESIGN.md", "DECISIONS.md", "CLAUDE.md", "vm", "bin", ".github"}, top
+    assert not top & {"tests", "DESIGN.md", "DECISIONS.md", "CLAUDE.md", "vm", "bin", ".github", "native"}, top
+    # the C++ prototypes (native/wlfilter/, native/termfilter/) are kept in the repository, never shipped
+    assert not [n for n in names if n.endswith((".cpp", "Makefile")) or "termfilter/" in n or "wlfilter/" in n], names
     # source, docs and the window's images drawn ahead of time (about 520 kB, gui/drawn.zip about 330 kB of it): a stray
     # vm/ image or a test fixture would blow far past this
     assert sdist.stat().st_size < 700_000
