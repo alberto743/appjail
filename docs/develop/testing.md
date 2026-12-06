@@ -194,6 +194,10 @@ window's look changes, take them again and replace those in `docs/assets/screens
 - **Tampering:** a changed pin, stored AppImage or extracted tree makes `run` refuse; a changed digest on `update` is a
   new candidate; a granted file, folder or parent folder swapped for a symbolic link just before the jail starts does
   not reach its target, with and without `pasta`.
+- **The terminal filter, both implementations** (the pump of `termfilter.py` and the C++ prototype in
+  `native/termfilter/`, built when `g++` is installed): `tests/test_termfilter_native.py` feeds both the same bytes,
+  read in the same pieces, and checks that they write the same bytes and report the same: built streams, every cut of a
+  multibyte character, a sequence or a line, and fuzzed ones.
 - **The Wayland proxy, both implementations** (`wlproxy.py` and the C++ prototype in `native/wlfilter/`, built when
   `g++` is installed):
     - `tests/test_wlproxy.py` runs the filter on byte streams, hostile and fuzzed ones included. It also runs both

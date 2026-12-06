@@ -35,6 +35,12 @@ display and spare windowed ones started from a terminal); a log file (above); no
 terminal apps with no way out); a pseudo-terminal with a filter that keeps colours and drawing (see
 [deferred work](../deferred.md)).
 
+**A C++ prototype.** The pump in Python takes about 18 MB/s, per line. A version in C++ (`native/termfilter/`, outside
+the wheel and the sdist) takes about 220 MB/s and writes the same bytes, as the tests check on built and fuzzed
+streams ([measured](../../develop/performance-evidence.md#terminal-output)). It is kept, not shipped: nobody reads
+18 MB/s on a terminal, and a program on untrusted bytes would have to run in a jail of its own, as the Wayland proxy
+does. It is there to resume if an app is shown to be held back by the pump.
+
 **Consequences.** A terminal app, or a command-line tool that asks questions, needs `raw_terminal` or `--raw`. Colours
 and progress bars that depend on a terminal are lost, and output can arrive late because a pipe is buffered. appjail
 says after the run that sequences were removed, and how to give the terminal. An app with a window behaves as before.

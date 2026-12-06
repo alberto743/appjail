@@ -23,7 +23,7 @@ libxkbcommon0
 libwayland-client0
 libwayland-dev        # wayland.xml: tests/test_wlproxy.py checks the proxy's core opcodes against it
 wayland-protocols     # the protocol XML read before raising a version cap of the Wayland proxy (wayland.REVIEWED)
-g++                   # builds the unshipped C++ prototype of the Wayland filter (native/wlfilter/), measured against the Python one
+g++                   # builds the unshipped C++ prototypes of the Wayland filter and the terminal filter (native/), measured against the Python ones
 make                  # its build
 linux-libc-dev        # unistd_64.h: the reference the seccomp syscall table is checked against
 xdg-dbus-proxy        # D-Bus filtering for permissions.dbus_filter (run by appjail outside the app's jail)

@@ -6,4 +6,5 @@ __pycache__/
 .claude/settings.local.json
 site/
 /native/wlfilter/wlfilter
+/native/termfilter/termfilter
 .cache/

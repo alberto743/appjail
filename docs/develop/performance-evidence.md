@@ -21,7 +21,7 @@ Obsidian 1.15.1 (132 MB, 340 MB) and Joplin 3.7.24 (198 MB, 622 MB).
 |---|---|
 | `prepare` | the two checks `run` makes before every launch (`runner._prepare`): the SHA-256 of the stored AppImage (`store.sha256_file`) and the digest of the extracted tree (`appimage.tree_digest`), compared with `sha256sum` and with reading the files only; warm page cache, and cold (`--cold`, the cache dropped before each repetition) |
 | `launch` | `runner.launch` up to the point where it would start the jail (its `runner` hook), each phase timed, under a headless weston |
-| `termfilter` | the pump that cleans an app's terminal output (`termfilter.Terminal._pump`) on 50 MB through a pipe, against a plain Python copy |
+| `termfilter` | the pump that cleans an app's terminal output (`termfilter.Terminal._pump`) on 100 MB through a pipe, against a plain Python copy and, with `--native-term`, the C++ prototype (`native/termfilter/`) |
 | `catalog` | `catalog.parse` and `index.search` on a synthetic catalog of 8000 apps, 1.57 MB, the size of appjail-db's |
 | `metadata` | the walk that reads only the metadata of each entry (`appimage.tree_metadata_digest`; a prototype walk before it was built), against `tree_digest`, on the apps and on a synthetic tree of many small files |
 | `window` | `run` until the app's first frame: `full`, with the record of the last full check removed so that the start hashes, and `metadata`, the check by metadata (before it was built: today's checks, and `skip`, their result taken as given) |
@@ -121,15 +121,25 @@ started. The programs started after this point (bwrap, `pasta`, `xdg-dbus-proxy`
 
 ### Terminal output
 
-| Output | Python copy | `termfilter` |
-|---|---|---|
-| plain lines | 2776 MB/s | 13.5 MB/s |
-| dense colour sequences | 2861 MB/s | 11.2 MB/s |
+| Output | Python copy | `termfilter` (Python) | C++ prototype |
+|---|---|---|---|
+| plain lines | 2722 MB/s | 18 MB/s | 223 MB/s |
+| dense colour sequences | 2883 MB/s | 17 to 18 MB/s | 214 MB/s |
+
+100 MB through a pipe to `/dev/null` on the idle guest; the Python and C++ figures are the middle of three runs and
+differ by under 3 % between runs. The Python figures are higher than the 13.5 and 11.2 MB/s of an earlier run of the
+same code on a busier machine.
 
 The cost is per line. A profile shows three regular-expression calls (`has_escape`, then the two of `clean_output`)
-and a `flush` for every line. An app writing faster than 11 MB/s to your terminal would wait on the pipe. That is far
+and a `flush` for every line. An app writing faster than 18 MB/s to your terminal would wait on the pipe. That is far
 more than anyone reads on a terminal, but a terminal app that dumps a large log would slow down. Cleaning a whole read
 at once could be faster, but it is not the same rule: an unterminated OSC would swallow the following lines.
+
+The C++ prototype (`native/termfilter/`, not shipped) applies the same rule, and is about twelve times faster. It
+writes once for each read instead of once for each line, and it keeps printable ASCII lines as they are without
+looking for sequences. It is equal to the Python pump byte for byte on built and fuzzed streams, read in pieces of one
+byte and upward (`tests/test_termfilter_native.py`). A pump a person cannot outrun does not call for it, so it stays
+unshipped.
 
 ### The catalog
 
@@ -259,8 +269,8 @@ reproduces a loss of that kind and size; read the sixth as the cost on a busy ma
     - fs-verity, where the filesystem has it enabled;
     - hash on several threads (`hashlib` releases the GIL): measured 1.5 to 1.9 times faster on 4 cores, with a new
       digest format.
-- **Not critical:** the terminal filter (11 MB/s; a filter per read is possible but not the same rule), the catalog
-  (95 ms a search) and every other step of a launch (under 1 ms each).
+- **Not critical:** the terminal filter (18 MB/s in Python, 220 MB/s in the C++ prototype that is kept unshipped), the
+  catalog (95 ms a search) and every other step of a launch (under 1 ms each).
 - **A filtering Wayland proxy in Python is affordable** for ordinary apps: a few percent of a core and a few
   hundredths of a millisecond a round trip. It costs about a sixth of the frame rate of a client that draws
   unthrottled (a benchmark, a game with vsync off) on a machine whose CPUs are all busy, and none on an idle one

@@ -251,7 +251,7 @@ def launch_one(name, env, reps, profile):
 
 # -- termfilter --------------------------------------------------------------------------------------------------------
 
-def bench_termfilter(size_mb):
+def bench_termfilter(size_mb, native=None):
     from appjail import termfilter
     print(f"\n== termfilter: {size_mb} MB through a pipe")
     rnd = random.Random(1)
@@ -259,7 +259,7 @@ def bench_termfilter(size_mb):
     colour = "".join(f"\x1b[3{i % 8}mword{i}\x1b[0m \x1b[1mbold\x1b[0m\n" for i in range(4000)).encode()
     for label, block in (("plain text", plain), ("dense colour escapes", colour)):
         total = size_mb * MB
-        for kind in ("python copy (os.read/os.write)", "termfilter._pump"):
+        for kind in ("python copy (os.read/os.write)", "termfilter._pump", *(["termfilter (C++)"] if native else [])):
             r, w = os.pipe()
 
             def feed(w=w, block=block, total=total):
@@ -273,7 +273,9 @@ def bench_termfilter(size_mb):
             t = time.perf_counter()
             th.start()
             with os.fdopen(r, "rb", buffering=0) as pipe, open(os.devnull, "w") as sink:
-                if kind.startswith("python copy"):
+                if kind.endswith("(C++)"):
+                    subprocess.run([native], stdin=pipe, stdout=subprocess.DEVNULL, check=True)
+                elif kind.startswith("python copy"):
                     out = os.open(os.devnull, os.O_WRONLY)
                     while data := os.read(pipe.fileno(), termfilter.CHUNK):
                         os.write(out, data)
@@ -892,6 +894,8 @@ def main():
     ap.add_argument("--out", help="synth: also write the numbers as JSON to this file")
     ap.add_argument("--native", metavar="PROGRAM",
                     help="wlfilter: also measure this program as the filter (the C++ prototype, native/wlfilter/)")
+    ap.add_argument("--native-term", metavar="PROGRAM",
+                    help="termfilter: also measure this program as the pump (the C++ prototype, native/termfilter/)")
     ap.add_argument("--small-files", type=int, default=20000, help="size of the synthetic tree of `metadata`")
     ap.add_argument("--apps", default="lagrange,obsidian,joplin")
     ap.add_argument("--reps", type=int, default=5)
@@ -911,7 +915,7 @@ def main():
     if every or "launch" in s:
         bench_launch(apps, a.reps, a.profile)
     if every or "termfilter" in s:
-        bench_termfilter(a.mb)
+        bench_termfilter(a.mb, a.native_term)
     if every or "catalog" in s:
         bench_catalog(a.catalog_apps, a.reps)
     if every or "metadata" in s:
