@@ -155,6 +155,8 @@ Three runs agree within a few percent.
   client at 60 Hz sends, or thirty times a 1000 Hz mouse.
 - This is a pass-through. A filter also has to look up each message's object to find its interface and decode the
   registry and a few requests. That adds work per message on top of these figures, so the figures are a lower bound.
+- Repeated later on an idle guest, the same benchmark gave 99–101 % of the direct frame rate at 52,000 messages a second
+  and 22 % of a core. The loss above was that of a busy machine ([measured below](#the-filtering-proxy-python-and-c)).
 
 ### The filtering proxy: Python and C++
 
@@ -172,15 +174,15 @@ the three where they differ by more than a few percent.
 | connect and registry round trip, median (ms) | 0.05 | 0.12–0.14 | 0.07 |
 | `sync` round trip, median (µs) | 30 | 46–47 | 36–38 |
 | `sync` round trip, p99 (µs) | 97–130 | 81–104 | 73–112 |
-| bulk requests, 4 KiB (MiB/s) | 3610–3760 | 1080–1160 | 3730–3840 |
-| bulk events, 4 KiB (MiB/s) | 1560–1660 | 747–758 | 1515–1537 |
+| bulk requests, 4 KiB (MiB/s) | 3330–3760 | 890–1160 | 3330–3840 |
+| bulk events, 4 KiB (MiB/s) | 1500–1660 | 590–760 | 1390–1540 |
 | messages with an fd (thousand/s) | 101–105 | 42 | 110–113 |
 | small requests, 16 B (thousand/s) | 2860–2960 | 2850–2970 | 2850–2930 |
 | 16 clients at once, 16 B (thousand/s) | 2870–2970 | 2850–2950 | 2870–2970 |
 | **Load of the proxy** | | | |
 | CPU per small request (µs) | – | 0.16 | 0.01 |
-| CPU per GiB of bulk requests (s) | – | 0.87–0.93 | 0.21–0.22 |
-| CPU per GiB of bulk events (s) | – | 0.91–0.92 | 0.24 |
+| CPU per GiB of bulk requests (s) | – | 0.87–1.14 | 0.21–0.26 |
+| CPU per GiB of bulk events (s) | – | 0.91–1.17 | 0.24–0.27 |
 | CPU per message with an fd (µs) | – | 23 | 5.3–5.5 |
 | CPU during small requests (% of one core) | – | 46–48 | 3 |
 | CPU during 16 clients (% of one core) | – | 47–49 | 3–4 |
@@ -197,9 +199,10 @@ What it says:
   the proxy's (direct gives the same figure). What they do show is the load: **0.16 µs of CPU a request in Python and
   0.01 µs in C++**, so Python would take a whole core at about 6 million small messages a second and C++ would not.
   An app sends a few hundred a second.
-- **Volume:** the CPU to copy a gibibyte through the proxy is 0.21–0.24 s in C++ and 0.87–0.93 s in Python, four
-  times as much. C++ moves bulk requests and events as fast as the socket does with no proxy; Python moves about
-  0.3 of the direct rate of bulk requests and 0.5 of bulk events.
+- **Volume:** the CPU to copy a gibibyte through the proxy is 0.21–0.27 s in C++ and 0.87–1.17 s in Python, four
+  times as much. C++ moves bulk requests and events about as fast as the socket does with no proxy; Python moves 0.25
+  to 0.35 of the direct rate of bulk requests and 0.4 to 0.5 of bulk events. The Python figures come in two modes
+  (about 0.9 and about 1.1 s a gibibyte) from one run to the next of the same code.
 - **Descriptors:** a message with a file descriptor costs 23 µs of CPU in Python and 5 µs in C++; C++ carries 110
   thousand of them a second (direct: 103 thousand) and Python 42 thousand. At the 60 or so buffers a second of a
   window, neither matters.

@@ -54,7 +54,9 @@ they have.
       constraints, shortcuts inhibit) at the one whose protocol was reviewed;
     - it **ends the connection** of a client that binds a name it was not shown, with a protocol error and a warning;
     - it **drops** the three `gtk_shell1` requests that take the keyboard focus;
-    - it **fails closed**: anything malformed ends that connection, never the app's others.
+    - it **fails closed**: anything malformed ends that connection, never the app's others;
+    - it **stays small**: what it holds for a slow peer, the objects it tracks and the descriptors it keeps open are
+      bounded, so an app that floods it can only slow itself down.
 
     The app starts on every compositor; it simply does not see what it may not have. `run --verbose` lists what was
     hidden. The decision: [Wayland goes through a filtering proxy](../../decisions/desktop/wayland-proxy.md).

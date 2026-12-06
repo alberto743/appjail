@@ -406,6 +406,79 @@ def test_a_compositor_that_does_not_read_holds_back_only_its_own_pair_with_bound
     c.close()
 
 
+def test_descriptors_waiting_for_a_compositor_that_does_not_read_are_bounded(proxy, server):
+    """Each is open in the proxy until it is sent: without a bound a client could use up the proxy's descriptors."""
+    c, _ = registered(proxy)
+    c.send(ws.pause(CMD, 3000))
+    base = proxy.open_fds()
+    count = 3000
+    r, w = os.pipe()
+    c.sock.settimeout(30)
+
+    def send_all():
+        with contextlib.suppress(OSError):
+            for _ in range(count):
+                c.send(wlproxy.message(SINK, 0), (r,))
+    sender = threading.Thread(target=send_all, daemon=True)
+    sender.start()
+    time.sleep(1.5)
+    held = proxy.open_fds() - base
+    assert held <= wlproxy.MAX_QUEUED_FDS + 3 * wlproxy.MAX_FDS, f"{held} descriptors waited in the proxy"
+    assert latency(proxy) < 0.5, "another client waited for the stalled one"
+    sender.join(60)
+    conn = server.conn(0)
+    assert server.wait(lambda: sum(len(inodes) for _pos, inodes in conn.fd_marks) >= count, timeout=30)
+    assert proxy.open_fds() - base <= 8
+    os.close(r)
+    os.close(w)
+    c.close()
+
+
+def test_a_client_that_writes_a_message_at_a_time_to_a_stalled_compositor_costs_little_memory(proxy, server):
+    c, _ = registered(proxy)
+    c.send(ws.pause(CMD, 6000))
+    base = proxy.status("VmRSS")
+    message = wlproxy.message(SINK, 0)  # 8 bytes: the least a message is
+    count = 300000
+    c.sock.settimeout(60)
+
+    def send_all():
+        with contextlib.suppress(OSError):
+            for _ in range(count):
+                c.sock.send(message)
+    sender = threading.Thread(target=send_all, daemon=True)
+    sender.start()
+    sender.join(60)
+    grown = proxy.status("VmRSS") - base
+    assert grown < 16 * 1024, f"the proxy grew by {grown} KiB to queue {count * 8 // 1024} KiB"
+    conn = server.conn(0)
+    assert server.wait(lambda: conn.count >= count * 8 + len(ws.pause(CMD, 0)) + 12, timeout=30)
+    c.close()
+
+
+@pytest.mark.skipif(not shutil.which("prlimit"), reason="prlimit (util-linux) is not installed")
+def test_a_proxy_out_of_descriptors_refuses_connections_and_serves_again_when_some_end(impl, server, short_dir):
+    with ws.ProxyProcess(["prlimit", "--nofile=24", *impl], server.path, short_dir) as proxy:
+        clients = []
+        for _ in range(30):  # a pair takes two descriptors: the proxy cannot hold them all
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(str(proxy.path))
+            clients.append(s)
+        time.sleep(1.0)
+        assert proxy.alive(), proxy.lines[-3:]
+        assert logged(proxy, "out of file descriptors")
+        before = proxy.cpu()
+        time.sleep(1.0)
+        assert proxy.cpu() - before < 0.3, "the proxy spins while it is out of descriptors"
+        for s in clients:
+            s.close()
+        time.sleep(0.3)
+        c, _ = registered(proxy)  # served again
+        c.close()
+        assert proxy.alive()
+    assert proxy.proc.returncode == 0, proxy.lines[-3:]
+
+
 @pytest.mark.parametrize("how", ["hang up", "post an error"])
 def test_a_compositor_ending_a_pair_whose_client_does_not_read_stalls_no_one(proxy, how):
     slow, _ = registered(proxy)
@@ -585,7 +658,9 @@ def test_thousands_of_connections_leave_no_descriptor_and_little_memory_behind(p
 # -- the two implementations end fuzzed sessions alike, over real sockets ----------------------------------------------
 
 def fuzzed_session(rng):
-    data = bytearray(ws.get_registry(2))
+    """What a client sends once it has its registry (outcome() sends that and waits for the globals first: a bind that
+    raced the compositor's announcements would end in one run and not in the other)."""
+    data = bytearray()
     for _ in range(rng.randrange(1, 12)):
         pick = rng.random()
         if pick < 0.3:
@@ -610,11 +685,15 @@ def fuzzed_session(rng):
 
 
 def outcome(command, short_dir, sessions):
-    """For each session, sent cut at random: (whether it ended, the events received, the binds the server got)."""
+    """For each session, sent cut at random: (whether it ended, the events received, the binds the server got). Of a
+    session that ended only that: which messages before the offending one had been read together with it, and so were
+    never forwarded, depends on where the kernel cut the reads."""
     out = []
     with ws.Server(short_dir / f"fz-{command[0][-3:]}", GLOBALS) as server, ws.ProxyProcess(command, server.path, short_dir) as proxy:
         for i, (data, chunks) in enumerate(sessions):
             with ws.Peer(proxy.path, timeout=5) as c:
+                c.send(ws.get_registry(2))
+                assert c.roundtrip(callback=0x00FFFD00) is not None  # the globals are announced before anything binds
                 with contextlib.suppress(OSError):
                     c.send(data, (), chunks)
                     c.send(ws.sync(0x00FFFF00))
@@ -625,7 +704,8 @@ def outcome(command, short_dir, sessions):
                 ended = c.eof
                 events = [(o, op, b) for o, op, b in got if o != 0x00FFFF00]
                 conn = server.conn(i)
-                out.append((ended, events, list(conn.binds)))
+                binds = list(conn.binds)
+                out.append((ended, None if ended else events, None if ended else binds, binds))  # the last: not compared
         assert proxy.alive()
         assert latency(proxy, 3) < 1.0
     return out
@@ -643,11 +723,11 @@ def test_both_implementations_end_fuzzed_sessions_over_sockets_alike(native, sho
     cpp = outcome(ws.command("cpp", native), short_dir, sessions)
     assert len(python) == len(cpp) == len(sessions)
     for i, (p, n) in enumerate(zip(python, cpp, strict=True)):
-        assert p == n, f"session {i} ended differently"
+        assert p[:3] == n[:3], f"session {i} ended differently"
     # nothing hidden was ever bound, in either
-    for _ended, _events, binds in python + cpp:
+    for *_, binds in python + cpp:
         assert all(POLICY.shown(interface, version) >= version >= 1 for _n, interface, version, _id in binds)
-    assert any(ended for ended, _e, _b in python) and not all(ended for ended, _e, _b in python)
+    assert any(ended for ended, *_ in python) and not all(ended for ended, *_ in python)
 
 
 # -- the same, in the jail run gives the proxy -------------------------------------------------------------------------------

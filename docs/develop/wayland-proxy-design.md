@@ -102,7 +102,8 @@ The benchmark answers the performance question
 
 - In pure Python, a pass-through costs 2 to 3 % of one core for a client at the display's rate and adds 0.02 ms to a
   round trip.
-- It reaches its limit at about 37,000 messages a second.
+- It reached its limit at about 37,000 messages a second in that measurement (52,000 at 22 % of a core when repeated
+  on an idle machine).
 - The lookups per message that a filter adds are small next to the framing measured there.
 
 | Language | For | Against |

@@ -206,11 +206,15 @@ window's look changes, take them again and replace those in `docs/assets/screens
           dropped only on their own objects; an id freed by `delete_id` is forgotten;
         - **robustness:**
             - the largest message and the most descriptors pass, and one more closes;
-            - a client or a compositor that does not read is held back alone, with bounded memory;
+            - a client or a compositor that does not read is held back alone, with bounded memory, bounded
+              descriptors (one with every small message) and small writes that do not cost many times their bytes;
+            - a proxy out of file descriptors (`prlimit`) refuses connections, says so, does not spin, and serves again
+              when some end;
             - peers that close, hang up or are refused stall no one, and a compositor's error still reaches its client;
             - the close pipe ends the proxy at once;
             - 1800 connections leave no descriptor behind;
-            - fuzzed sessions over real sockets end alike in both implementations;
+            - fuzzed sessions over real sockets end alike in both implementations (of one that ends, only that: which
+              messages before the offending one were forwarded depends on where the kernel cut the reads);
             - the same in the jail `run` gives the proxy.
     - In the `*-compositors` guests:
         - `tests/compositors/proxy.py` runs both implementations, jailed, in front of every compositor. It checks the

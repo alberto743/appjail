@@ -33,7 +33,11 @@ It:
 4. **drops** `gtk_surface1.present`, `gtk_surface1.request_focus` and `gtk_shell1.notify_launch`, the requests that let
    a client take the keyboard focus;
 5. **fails closed**: a malformed message, or file descriptors cut off or piling up without a message, ends that client's
-   connection, never the proxy or the app's other connections.
+   connection, never the proxy or the app's other connections;
+6. **stays small**, whatever the app sends: what waits for a slow peer is bounded per direction (4 MiB and 256 file
+   descriptors, after which the sender is not read until the peer takes some), a connection tracks at most 4096 of the
+   objects it decodes, and a name from the wire that a log line carries is cut to 64 printable characters. A proxy that
+   runs out of file descriptors refuses new connections, says so once and goes on serving the others.
 
 `full_wayland` keeps the proxy. With it the privileged and unknown globals are shown, but the caps and the dropped
 requests stay. The compositor's socket as it is remains available for one run, for debugging only, with
@@ -81,9 +85,11 @@ the Python proxy.
 - `gtk_shell1` keeps its window hints but loses its focus requests. `set_dbus_properties` and `set_a11y_properties`
   remain an accepted limit ([the allow list](wayland-allowlist.md)).
 - A compositor that adds a global later no longer surprises the rule: the proxy filters it as it is announced.
-- An app drawing without vsync loses about a quarter of its frame rate. A client at the display's rate is not slowed.
-  Both implementations were measured side by side, against synthetic peers and on the compositors of the three
-  supported systems ([evidence](../../develop/performance-evidence.md#the-filtering-proxy-python-and-c)).
+- An app drawing without vsync loses nothing measurable on an idle machine. With every CPU busy the proxied client
+  lost a sixth of its frame rate once, and a quarter in the first measurement, which was probably taken on a busy
+  machine. A client at the display's rate is not slowed. Both implementations were measured side by side, against
+  synthetic peers and on the compositors of the three supported systems
+  ([evidence](../../develop/performance-evidence.md#the-filtering-proxy-python-and-c)).
 - A new version of a sensitive interface is not shown until it is reviewed. The test suite fails when a saved registry
   lists a version above its cap, so the compositor assessment or CI triggers the review, not users.
 

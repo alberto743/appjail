@@ -51,8 +51,12 @@ constexpr uint32_t MAX_CLIENT_ID = 0xFEFFFFFF;
 constexpr int MAX_FDS = 28;
 constexpr size_t MAX_HELD_FDS = 4 * MAX_FDS;
 constexpr size_t MAX_QUEUED = 4 * 1024 * 1024;
+constexpr size_t MAX_QUEUED_FDS = 256;  // descriptors waiting for a slow peer: they are open in the proxy until sent
+constexpr size_t MAX_OBJECTS = 4096;    // registries, gtk_shell1 and gtk_surface1 objects of one connection
+constexpr size_t LOG_TEXT = 64;         // characters of a name from the wire that a log line carries
 constexpr auto CLOSE_GRACE = std::chrono::seconds(2);  // for the open side of an ended pair; nothing blocks meanwhile
 constexpr size_t READ_SIZE = 65536;
+constexpr size_t COALESCE = 4096;  // a write of at most this many bytes joins the chunk waiting before it (Side::put)
 constexpr uint32_t ERROR_INVALID_OBJECT = 0;
 
 constexpr uint16_t DISPLAY_SYNC = 0, DISPLAY_GET_REGISTRY = 1;
@@ -206,6 +210,14 @@ struct Policy {
 
 void put32(std::string& out, uint32_t value) { out.append(reinterpret_cast<const char*>(&value), 4); }
 
+// A name from the wire, fit for a log line: printable ASCII only (an app chooses it), at most LOG_TEXT characters.
+std::string shorten(const std::string& text) {
+    std::string out;
+    for (size_t i = 0; i < text.size() && i <= LOG_TEXT; ++i) out += (text[i] >= ' ' && text[i] <= '~') ? text[i] : '?';
+    if (out.size() > LOG_TEXT) out = out.substr(0, LOG_TEXT - 3) + "...";
+    return out;
+}
+
 std::string wire_string(const std::string& text) {
     std::string out;
     put32(out, static_cast<uint32_t>(text.size() + 1));
@@ -309,11 +321,11 @@ class Filter {
         Kind k = kind(obj);
         size_t pos = 0;
         if (obj == DISPLAY_ID) {
-            if (opcode == DISPLAY_GET_REGISTRY) kinds_[new_id(body, pos)] = Registry;
+            if (opcode == DISPLAY_GET_REGISTRY) track(new_id(body, pos), Registry);
         } else if (k == Registry && opcode == REGISTRY_BIND) {
             bind(obj, body);
         } else if (k == GtkShell && opcode == GTK_SHELL_GET_GTK_SURFACE) {
-            kinds_[new_id(body, pos)] = GtkSurface;
+            track(new_id(body, pos), GtkSurface);
         }
         const char* filtered = nullptr;
         if (k == GtkShell && opcode == GTK_SHELL_NOTIFY_LAUNCH) filtered = "gtk_shell1.notify_launch";
@@ -326,6 +338,12 @@ class Filter {
         return Keep;
     }
 
+    void track(uint32_t id, Kind kind) {
+        kinds_[id] = kind;
+        if (kinds_.size() > MAX_OBJECTS)  // the table must not grow with what an app sends
+            throw Closed{"more than " + std::to_string(MAX_OBJECTS) + " objects of one connection", ""};
+    }
+
     void bind(uint32_t registry, std::string_view body) {
         size_t pos = 0;
         uint32_t name = u32(body, pos);
@@ -335,7 +353,7 @@ class Filter {
         auto it = shown_.find(name);
         bool unknown = it == shown_.end() || it->second.first != interface;
         if (unknown || version < 1 || version > it->second.second) {
-            std::string what = interface + " version " + std::to_string(version);
+            std::string what = shorten(interface) + " version " + std::to_string(version);
             std::string reason = unknown ? "the app asked for " + what + ", which appjail did not show it"
                                          : "the app asked for " + what + ", above the version " +
                                                std::to_string(it->second.second) + " appjail showed it";
@@ -345,7 +363,7 @@ class Filter {
             payload += wire_string("appjail: invalid global " + std::to_string(name));
             throw Closed{reason, message(DISPLAY_ID, DISPLAY_ERROR, payload)};
         }
-        if (interface == "gtk_shell1") kinds_[id] = GtkShell;
+        if (interface == "gtk_shell1") track(id, GtkShell);
     }
 
     Verdict event(uint32_t obj, uint16_t opcode, std::string_view body) {
@@ -361,7 +379,7 @@ class Filter {
             uint32_t version = u32(body, pos);
             uint32_t shown = policy_.shown(interface, version);
             if (!shown) {
-                if (hidden_.insert(interface).second) log_("debug", "hidden " + interface);
+                if (hidden_.insert(interface).second) log_("debug", "hidden " + shorten(interface));
                 return Drop;
             }
             auto it = shown_.find(name);
@@ -369,7 +387,7 @@ class Filter {
                 throw Closed{"the compositor announced one global name twice", ""};
             shown_[name] = {interface, shown};
             if (shown == version) return Keep;
-            log_("debug", "capped " + interface + " at version " + std::to_string(shown) + " (the compositor offers " +
+            log_("debug", "capped " + shorten(interface) + " at version " + std::to_string(shown) + " (the compositor offers " +
                               std::to_string(version) + ")");
             std::string payload;
             put32(payload, name);
@@ -400,18 +418,29 @@ struct Chunk {
 struct Side {
     int fd = -1;
     std::deque<Chunk> queue;
-    size_t queued = 0;
+    size_t queued = 0;      // bytes waiting
+    size_t queued_fds = 0;  // descriptors waiting: they are open in the proxy until they are sent
     std::vector<int> held;
     uint32_t events = 0;  // what epoll watches now; 0: not registered
 
+    // Small writes join the chunk before them (when no descriptor starts a new one), so a peer that sends a message at a
+    // time cannot make the queue cost many times its bytes.
     void put(std::string data, std::vector<int>& fds) {
         held.insert(held.end(), fds.begin(), fds.end());
         fds.clear();
         if (data.empty()) return;
         queued += data.size();
+        if (held.empty() && data.size() <= COALESCE && !queue.empty() && queue.back().data.size() < READ_SIZE) {
+            queue.back().data += data;
+            return;
+        }
+        queued_fds += held.size();
         queue.push_back(Chunk{std::move(data), std::move(held), 0});
         held.clear();
     }
+
+    // Too much waits for this side's peer to be read from.
+    bool full() const { return queued > MAX_QUEUED || queued_fds > MAX_QUEUED_FDS; }
 
     // Write what the socket takes now; false when the peer is gone.
     bool flush() {
@@ -438,6 +467,7 @@ struct Side {
                 return false;
             }
             for (int f : c.fds) close(f);
+            queued_fds -= c.fds.size();
             c.fds.clear();
             queued -= static_cast<size_t>(n);
             c.sent += static_cast<size_t>(n);
@@ -453,6 +483,7 @@ struct Side {
             for (int f : c.fds) close(f);
         held.clear();
         queue.clear();
+        queued = queued_fds = 0;
         if (fd >= 0) close(fd);
         fd = -1;
     }
@@ -484,7 +515,11 @@ struct Pair {
 class Proxy {
   public:
     Proxy(int listener, std::string upstream, const Policy& policy)
-        : listener_(listener), upstream_(std::move(upstream)), policy_(policy), epoll_(epoll_create1(EPOLL_CLOEXEC)) {}
+        : listener_(listener),
+          upstream_(std::move(upstream)),
+          policy_(policy),
+          epoll_(epoll_create1(EPOLL_CLOEXEC)),
+          spare_(socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)) {}
 
     int serve(int close_fd) {
         fcntl(listener_, F_SETFL, fcntl(listener_, F_GETFL) | O_NONBLOCK);
@@ -494,11 +529,13 @@ class Proxy {
         for (;;) {
             int timeout = -1;
             auto now = std::chrono::steady_clock::now();
-            for (auto& p : pairs_) {
-                if (p->dead || !p->draining) continue;
-                long long left = std::chrono::duration_cast<std::chrono::milliseconds>(p->deadline - now).count() + 1;
-                int ms = static_cast<int>(std::max(0LL, left));
-                timeout = timeout < 0 ? ms : std::min(timeout, ms);
+            if (ending_ > 0) {  // only a proxy with ended pairs still waiting needs a deadline: never walk the others
+                for (auto& p : pairs_) {
+                    if (p->dead || !p->draining) continue;
+                    long long left = std::chrono::duration_cast<std::chrono::milliseconds>(p->deadline - now).count() + 1;
+                    int ms = static_cast<int>(std::max(0LL, left));
+                    timeout = timeout < 0 ? ms : std::min(timeout, ms);
+                }
             }
             int n = epoll_wait(epoll_, events, 64, timeout);
             if (n < 0) {
@@ -520,20 +557,17 @@ class Proxy {
                     drop(*end->pair, std::string("the proxy failed on it (") + e.what() + ")", "");
                 }
             }
-            now = std::chrono::steady_clock::now();
-            for (auto& p : pairs_)
-                if (!p->dead && p->draining && p->deadline <= now) drop(*p, "", "");  // it did not read in time
-            bool erased = false;
-            for (auto it = pairs_.begin(); it != pairs_.end();) {
-                if ((*it)->dead) {
-                    it = pairs_.erase(it);
-                    erased = true;
-                } else {
-                    ++it;
-                }
+            if (ending_ > 0) {
+                now = std::chrono::steady_clock::now();
+                for (auto& p : pairs_)
+                    if (!p->dead && p->draining && p->deadline <= now) drop(*p, "", "");  // it did not read in time
             }
-            // The queues of a busy connection can hold megabytes; once nothing is connected, give the pages back.
-            if (erased && pairs_.empty()) malloc_trim(0);
+            if (reap_) {
+                reap_ = false;
+                pairs_.erase(std::remove_if(pairs_.begin(), pairs_.end(), [](const auto& p) { return p->dead; }), pairs_.end());
+                // The queues of a busy connection can hold megabytes; once nothing is connected, give the pages back.
+                if (pairs_.empty()) malloc_trim(0);
+            }
         }
     }
 
@@ -542,6 +576,10 @@ class Proxy {
     std::string upstream_;
     const Policy& policy_;
     int epoll_;
+    int spare_;                // one descriptor kept free to refuse connections with when the process runs out
+    bool starved_ = false;
+    size_t ending_ = 0;        // pairs that ended and are still taking what waits for them
+    bool reap_ = false;        // a pair ended since the last sweep of pairs_
     std::vector<std::unique_ptr<Pair>> pairs_;
 
     void add(int fd, void* tag) {
@@ -551,10 +589,45 @@ class Proxy {
         epoll_ctl(epoll_, EPOLL_CTL_ADD, fd, &ev);
     }
 
+    // No descriptor to give. One connection is accepted and closed (`accepted`, or the next one in the queue, taking the
+    // spare descriptor for it), so the listener does not stay readable and the loop spin while it lasts.
+    void starve(int accepted = -1) {
+        if (accepted >= 0) {
+            close(accepted);
+        } else {
+            if (spare_ >= 0) close(spare_);
+            spare_ = -1;
+            int refused = accept4(listener_, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            if (refused >= 0) close(refused);
+            spare_ = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        }
+        if (!starved_) {  // once for as long as it lasts
+            starved_ = true;
+            log_line("warning", "out of file descriptors: connections of the app are refused until some end");
+        }
+    }
+
     void accept_one() {
         int client = accept4(listener_, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
-        if (client < 0) return;
+        if (client < 0) {
+            if (errno == EMFILE || errno == ENFILE) {
+                starve();
+            } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+                log_line("warning", std::string("a connection of the app was not taken: ") + std::strerror(errno));
+            }
+            return;
+        }
         int up = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (up < 0) {
+            if (errno == EMFILE || errno == ENFILE) {
+                starve(client);
+            } else {
+                log_line("warning", std::string("no socket for the compositor: ") + std::strerror(errno));
+                close(client);
+            }
+            return;
+        }
+        starved_ = false;
         sockaddr_un addr{};
         addr.sun_family = AF_UNIX;
         if (upstream_.size() >= sizeof(addr.sun_path)) {
@@ -590,7 +663,7 @@ class Proxy {
                 if (&s != p.draining) continue;
                 want = s.queue.empty() ? 0u : static_cast<uint32_t>(EPOLLOUT);
             } else {
-                want = (peer.queued > MAX_QUEUED ? 0u : static_cast<uint32_t>(EPOLLIN)) |
+                want = (peer.full() ? 0u : static_cast<uint32_t>(EPOLLIN)) |
                        (s.queue.empty() ? 0u : static_cast<uint32_t>(EPOLLOUT));
             }
             if (want == s.events) continue;
@@ -618,7 +691,9 @@ class Proxy {
             unwatch(s);
             s.close_all();
         }
+        if (p.draining) --ending_;
         p.dead = true;
+        reap_ = true;
     }
 
     // The other side has closed, or must: close it, and let the kept side take what waits for it, without blocking
@@ -632,6 +707,7 @@ class Proxy {
         gone.close_all();
         if (!keep.flush() || keep.queue.empty()) return drop(p, "", "");
         p.draining = &keep;
+        ++ending_;
         p.deadline = std::chrono::steady_clock::now() + CLOSE_GRACE;
         watch(p);
     }

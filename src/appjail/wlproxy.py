@@ -25,7 +25,9 @@ READY_FD gets one byte once the proxy serves. Lines on stderr start with `warnin
 """
 
 import array
+import collections
 import contextlib
+import errno
 import json
 import os
 import selectors
@@ -40,7 +42,11 @@ MAX_CLIENT_ID = 0xFEFFFFFF  # ids from 0xFF000000 are the compositor's
 MAX_FDS = 28  # libwayland sends at most this many with one message batch
 MAX_HELD_FDS = 4 * MAX_FDS  # descriptors waiting for bytes to go with: more means none of them belongs to a message
 MAX_QUEUED = 4 * 1024 * 1024  # bytes waiting for a slow peer before the other side is no longer read
+MAX_QUEUED_FDS = 256  # descriptors waiting for a slow peer, likewise: they are open in the proxy until they are sent
+MAX_OBJECTS = 4096  # registries, gtk_shell1 and gtk_surface1 objects of one connection (an app makes a few dozen)
+LOG_TEXT = 64  # characters of a name from the wire that a log line carries
 READ_SIZE = 65536
+COALESCE = 4096  # a write of at most this many bytes joins the chunk waiting before it (see Side.put)
 CLOSE_GRACE = 2.0  # seconds the open side of an ended pair has to take what waits for it; nothing blocks meanwhile
 ERROR_INVALID_OBJECT = 0
 
@@ -87,6 +93,12 @@ def message(obj, opcode, payload=b""):
 def string(text):
     raw = text.encode() + b"\0"
     return struct.pack("=I", len(raw)) + raw + b"\0" * (-len(raw) % 4)
+
+
+def shorten(text, limit=LOG_TEXT):
+    """A name from the wire, fit for a log line: printable ASCII only (an app chooses it), at most `limit` characters."""
+    text = "".join(c if " " <= c <= "~" else "?" for c in text[:limit + 1])
+    return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
 def _uint(body, pos):
@@ -171,16 +183,21 @@ class Filter:
         if obj == DISPLAY_ID:
             if opcode == DISPLAY_GET_REGISTRY:
                 new, _ = _new_id(body, 0)
-                self.kinds[new] = "wl_registry"
+                self._track(new, "wl_registry")
         elif kind == "wl_registry" and opcode == REGISTRY_BIND:
             self._bind(obj, body)
         elif kind == "gtk_shell1" and opcode == GTK_SHELL_GET_GTK_SURFACE:
             new, _ = _new_id(body, 0)
-            self.kinds[new] = "gtk_surface1"
+            self._track(new, "gtk_surface1")
         if (kind, opcode) in FILTERED:
             self.log("debug", f"dropped {FILTERED[kind, opcode]}")
             return None
         return True
+
+    def _track(self, new, kind):
+        self.kinds[new] = kind
+        if len(self.kinds) > MAX_OBJECTS:  # the table must not grow with what an app sends
+            raise Closed(f"more than {MAX_OBJECTS} objects of one connection")
 
     def _bind(self, registry, body):
         name, pos = _uint(body, 0)
@@ -189,14 +206,14 @@ class Filter:
         new, pos = _new_id(body, pos)
         shown = self.shown.get(name)
         if shown is None or shown[0] != interface or not 1 <= version <= shown[1]:
-            what = f"{interface} version {version}"
+            what = f"{shorten(interface)} version {version}"
             reason = (f"the app asked for {what}, which appjail did not show it" if shown is None or shown[0] != interface
                       else f"the app asked for {what}, above the version {shown[1]} appjail showed it")
             error = message(DISPLAY_ID, DISPLAY_ERROR,
                             struct.pack("=II", registry, ERROR_INVALID_OBJECT) + string(f"appjail: invalid global {name}"))
             raise Closed(reason, error)
         if interface == "gtk_shell1":
-            self.kinds[new] = "gtk_shell1"
+            self._track(new, "gtk_shell1")
 
     def _event(self, obj, opcode, body):
         """True to forward the event as it is, None to drop it, or the bytes of the event to forward instead."""
@@ -215,14 +232,14 @@ class Filter:
             if not shown:
                 if interface not in self.hidden:
                     self.hidden.add(interface)
-                    self.log("debug", f"hidden {interface}")
+                    self.log("debug", f"hidden {shorten(interface)}")
                 return None
             if name in self.shown and self.shown[name] != (interface, shown):
                 raise Closed("the compositor announced one global name twice")
             self.shown[name] = (interface, shown)
             if shown == version:
                 return True
-            self.log("debug", f"capped {interface} at version {shown} (the compositor offers {version})")
+            self.log("debug", f"capped {shorten(interface)} at version {shown} (the compositor offers {version})")
             return message(obj, REGISTRY_GLOBAL, struct.pack("=I", name) + string(interface) + struct.pack("=I", shown))
         if opcode == REGISTRY_GLOBAL_REMOVE:
             name, _ = _uint(body, 0)
@@ -234,17 +251,28 @@ class Filter:
 
 
 class Side:
-    """One socket of a pair, and what waits to be written to it: (bytes, fds) chunks, fds sent with the chunk's first byte."""
+    """One socket of a pair, and what waits to be written to it: [bytes, fds] chunks, fds sent with the chunk's first byte.
+
+    `queued` and `queued_fds` count what waits (descriptors are open in the proxy until they are sent); `held` are
+    descriptors that came without a complete message yet. Small writes join the chunk before them (when no descriptor
+    starts a new one), so a peer that sends a message at a time cannot make the queue cost many times its bytes."""
 
     def __init__(self, sock):
-        self.sock, self.queue, self.queued, self.held = sock, [], 0, []
+        self.sock, self.queue, self.queued, self.queued_fds, self.held = sock, collections.deque(), 0, 0, []
 
     def put(self, data, fds):
         self.held += fds
         if not data:
             return
-        self.queue.append([data, self.held])
         self.queued += len(data)
+        if not self.held and len(data) <= COALESCE and self.queue and len(self.queue[-1][0]) < READ_SIZE:
+            last = self.queue[-1]
+            if type(last[0]) is bytes:  # a buffer that grows in place: joining bytes would copy the chunk each time
+                last[0] = bytearray(last[0])
+            last[0] += data
+            return
+        self.queue.append([data, self.held])
+        self.queued_fds += len(self.held)
         self.held = []
 
     def flush(self):
@@ -258,18 +286,23 @@ class Side:
                 return
             for fd in fds:
                 os.close(fd)
+            self.queued_fds -= len(fds)
             self.queue[0][1] = []
             self.queued -= sent
             if sent < len(data):
                 self.queue[0][0] = data[sent:]
                 return
-            self.queue.pop(0)
+            self.queue.popleft()
+
+    def full(self):
+        """Too much waits for this side's peer to be read from."""
+        return self.queued > MAX_QUEUED or self.queued_fds > MAX_QUEUED_FDS
 
     def close(self):
         for fd in self.held + [fd for _data, fds in self.queue for fd in fds]:
             with contextlib.suppress(OSError):
                 os.close(fd)
-        self.held, self.queue = [], []
+        self.held, self.queue, self.queued, self.queued_fds = [], collections.deque(), 0, 0
         self.sock.close()
 
 
@@ -310,10 +343,13 @@ class Proxy:
         self.sel = selectors.DefaultSelector()
         self.pairs = set()
         self.draining = set()
+        self.spare = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)  # one descriptor kept free to refuse with
+        self.starved = False
 
     def log(self, level, text):
-        self.err.write(f"{level}: {text}\n")
-        self.err.flush()
+        with contextlib.suppress(OSError, ValueError):  # a closed stderr must not end a connection, or the proxy
+            self.err.write(f"{level}: {text}\n")
+            self.err.flush()
 
     def _unwatch(self, side):
         with contextlib.suppress(KeyError, ValueError):
@@ -328,7 +364,7 @@ class Proxy:
             else:
                 peer = pair.peer[side]
                 # a side is not read while its peer has too much waiting: the slow end holds back the fast one
-                events = (0 if peer.queued > MAX_QUEUED else selectors.EVENT_READ) | (selectors.EVENT_WRITE if side.queue else 0)
+                events = (0 if peer.full() else selectors.EVENT_READ) | (selectors.EVENT_WRITE if side.queue else 0)
             key = self.sel.get_map().get(side.sock)
             if not events:
                 if key is not None:
@@ -338,12 +374,44 @@ class Proxy:
             elif key.events != events:
                 self.sel.modify(side.sock, events, (pair, side))
 
+    def _starve(self, accepted=None):
+        """No descriptor to give. One connection is accepted and closed (`accepted`, or the next one in the queue, taking
+        the spare descriptor for it), so the listener does not stay readable and the loop spin while it lasts."""
+        if accepted is not None:
+            accepted.close()
+        else:
+            if self.spare is not None:
+                self.spare.close()
+                self.spare = None
+            with contextlib.suppress(OSError):
+                self.listener.accept()[0].close()
+            with contextlib.suppress(OSError):
+                self.spare = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        if not self.starved:  # once for as long as it lasts
+            self.starved = True
+            self.log("warning", "out of file descriptors: connections of the app are refused until some end")
+
     def accept(self):
         try:
             client, _ = self.listener.accept()
         except (BlockingIOError, InterruptedError):
             return
-        upstream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        except OSError as e:
+            if e.errno in (errno.EMFILE, errno.ENFILE):
+                self._starve()
+            else:  # a connection that ended before it was taken
+                self.log("warning", f"a connection of the app was not taken: {e.strerror or e}")
+            return
+        try:
+            upstream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        except OSError as e:
+            if e.errno in (errno.EMFILE, errno.ENFILE):
+                self._starve(client)
+            else:
+                self.log("warning", f"no socket for the compositor: {e.strerror or e}")
+                client.close()
+            return
+        self.starved = False
         try:
             upstream.connect(self.upstream)
         except OSError as e:

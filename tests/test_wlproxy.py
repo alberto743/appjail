@@ -213,6 +213,58 @@ def test_a_malformed_request_closes_the_connection(data):
         f.requests(data)
 
 
+def test_a_connection_may_hold_only_so_many_objects_the_filter_decodes():
+    f, _ = registered()
+    f.requests(b"".join(get_registry(100 + i) for i in range(wlproxy.MAX_OBJECTS - 1)))  # the registry of registered() too
+    with pytest.raises(Closed, match="objects of one connection"):
+        f.requests(get_registry(9000))
+
+
+def test_a_name_from_the_wire_is_cut_and_printable_wherever_a_log_line_carries_it():
+    lines = []
+    f, _ = registered(log=lambda level, text: lines.append(text))
+    name = "x\x1b[2J\n" + "y" * 300
+    with pytest.raises(Closed) as raised:
+        f.requests(bind(1, name, 1, 10))
+    assert "\x1b" not in str(raised.value) and "\n" not in str(raised.value) and len(str(raised.value)) < 160
+    f.events(global_event(40, name, 1))
+    assert lines and all("\x1b" not in line and "\n" not in line and len(line) < 100 for line in lines)
+    assert wlproxy.shorten("abc") == "abc"
+    assert wlproxy.shorten("a" * 64) == "a" * 64 and wlproxy.shorten("a" * 65) == "a" * 61 + "..."
+
+
+def test_small_writes_join_the_chunk_before_them_unless_descriptors_start_a_new_one():
+    a, b = socket.socketpair()
+    r, w = os.pipe()
+    try:
+        side = wlproxy.Side(a)
+        for _ in range(1000):
+            side.put(b"12345678", [])
+        assert len(side.queue) == 1 and side.queued == 8000 and side.queued_fds == 0
+        side.put(b"abcdefgh", [os.dup(r)])  # the side owns what it is given: it closes it once sent
+        side.put(b"ijklmnop", [])
+        assert len(side.queue) == 2 and side.queued == 8016 and side.queued_fds == 1
+        assert not side.full()
+        side.flush()
+        assert side.queued == 0 and side.queued_fds == 0 and not side.queue
+        data, got = b"", []
+        while len(data) < 8016:
+            chunk, fds, _flags, _addr = socket.recv_fds(b, 65536, 4)
+            data += chunk
+            got += fds
+        assert data == b"12345678" * 1000 + b"abcdefgh" + b"ijklmnop" and len(got) == 1
+        os.close(got[0])
+        for _ in range(wlproxy.MAX_QUEUED_FDS + 1):
+            side.put(b"x", [os.dup(r)])
+        assert side.full()
+        side.close()
+        assert side.queued == 0 and side.queued_fds == 0
+    finally:
+        os.close(r)
+        os.close(w)
+        b.close()
+
+
 def test_a_message_of_the_largest_size_the_wire_holds_goes_through_whole():
     big = message(9, 0, b"\x01" * (wlproxy.MAX_SIZE - 8))
     f = Filter(POLICY)
@@ -473,6 +525,12 @@ def sessions():
         [("C", struct.pack("=II", 5, 4 << 16))],
         [("C", message(1, 1, struct.pack("=I", 0xFF000001)))],
         registry + [("C", message(REG, 0, struct.pack("=I", 1) + struct.pack("=I", 4) + b"wl_c" + struct.pack("=II", 1, 9)))],
+        # more objects than a connection may hold, in one step and in two
+        registry + [("C", b"".join(get_registry(100 + i) for i in range(wlproxy.MAX_OBJECTS + 4)))],
+        registry + [("C", b"".join(get_registry(100 + i) for i in range(wlproxy.MAX_OBJECTS // 2))),
+                    ("C", b"".join(get_registry(10000 + i) for i in range(wlproxy.MAX_OBJECTS // 2 + 4)))],
+        # an interface name that is long and not printable: its reason is cut and clean in both
+        registry + [("C", bind(1, "x\x1b[2J" + "y" * 300, 1, 10))],
     ]
     rng = random.Random(7)
     fuzzed = []
