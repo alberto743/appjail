@@ -37,6 +37,7 @@
 #include <vector>
 
 #include <fcntl.h>
+#include <malloc.h>
 #include <sys/epoll.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -522,8 +523,17 @@ class Proxy {
             now = std::chrono::steady_clock::now();
             for (auto& p : pairs_)
                 if (!p->dead && p->draining && p->deadline <= now) drop(*p, "", "");  // it did not read in time
-            for (auto it = pairs_.begin(); it != pairs_.end();)
-                it = (*it)->dead ? pairs_.erase(it) : std::next(it);
+            bool erased = false;
+            for (auto it = pairs_.begin(); it != pairs_.end();) {
+                if ((*it)->dead) {
+                    it = pairs_.erase(it);
+                    erased = true;
+                } else {
+                    ++it;
+                }
+            }
+            // The queues of a busy connection can hold megabytes; once nothing is connected, give the pages back.
+            if (erased && pairs_.empty()) malloc_trim(0);
         }
     }
 

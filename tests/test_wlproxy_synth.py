@@ -73,6 +73,19 @@ def proxy(impl, server, short_dir):
     assert p.proc.returncode == 0, p.lines[-5:]
 
 
+def test_a_server_that_does_not_record_forgets_the_connections_that_closed(short_dir):
+    """The benchmark's server must not slow down with the history of its connections: it walks the ones it holds."""
+    with ws.Server(short_dir / "server", GLOBALS, record=False) as quiet, \
+            ws.Server(short_dir / "recording", GLOBALS) as recording:
+        for server in (quiet, recording):
+            for _ in range(20):
+                with ws.Peer(server.path) as c:
+                    c.send(ws.get_registry(2))
+                    assert c.roundtrip() is not None
+        assert quiet.wait(lambda: not quiet.conns)
+        assert len(recording.conns) == 20  # conn(index) still reaches each, as the tests rely on
+
+
 def registered(proxy, registry=2):
     """A client with a registry, after a round trip: (peer, its messages so far)."""
     c = ws.Peer(proxy.path)

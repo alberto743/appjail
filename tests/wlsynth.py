@@ -174,7 +174,7 @@ class Server:
         os.write(self.wake_w, b"x")
         if self.thread:
             self.thread.join(10)
-        for c in self.conns:
+        for c in list(self.conns):
             self._close(c)
         self.listener.close()
         with contextlib.suppress(FileNotFoundError):
@@ -249,6 +249,12 @@ class Server:
             for fd in fds:
                 os.close(fd)
         conn.out.clear()
+        if not self.record:
+            # A server that records keeps every connection for conn(index). One that does not (the benchmark's) must not
+            # walk the closed ones on every wake-up: its cost per message would grow with the history of connections
+            # and the implementation measured last would look the slowest.
+            with contextlib.suppress(ValueError):
+                self.conns.remove(conn)
 
     def _send(self, conn, data, fds=()):
         conn.out.append([data, list(fds)])
