@@ -239,7 +239,10 @@ window's look changes, take them again and replace those in `docs/assets/screens
   [host-view evidence](host-view-evidence.md): real apps traced
   in appjail's jail with four variants of the system view. `tests/bench/bench.py` (`APPJAIL_BENCH=1`) times the checks
   before every run, a launch, the terminal filter, the catalog, a pass-through Wayland proxy and both implementations
-  of the filtering one (`synth`), for the [performance evidence](performance-evidence.md).
+  of the filtering one (`synth`), for the [performance evidence](performance-evidence.md). `tests/survey/signatures.py`
+  samples the `appjail-db` catalog and reads the release assets of each repository through the API (not a binary), to
+  count the evidence they carry ([evidence tiers](../decisions/acquisition/evidence-tiers.md)); it uses one API request
+  per repository from the 60 an hour, so run it by hand in a guest, one sample at a time.
 - What is not verified yet is listed in [Deferred and planned work](../decisions/deferred.md#not-yet-verified).
 
 ## Test conventions
