@@ -9,6 +9,8 @@ ones from past sessions, with the paths made generic."""
 import importlib.util
 import io
 import json
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -97,6 +99,10 @@ ALLOWED = [
     f"git commit -q -am msg && SP={SP} && tests/vm/ssh.sh true && rm -rf $SP/shots && mkdir $SP/shots",
     "tests/vm/ssh.sh 'cd ~/appjail && python3 - <<\"EOF\"\nprint(1)\nEOF' | tail -3",
     "gh auth status 2>&1 | head",
+    "case x in (x) echo matched;; esac",
+    "case x in\n (a|b) ls;;\n *) echo none;;\nesac",
+    "sed -n -e 1,3p file | head",
+    f"rm -r {SP}/x/y",
     f"rm -rf {SP}/s1/scratchpad/x; rm -r /tmp/claude-UID/s/1/scratchpad",
 ]
 
@@ -133,6 +139,17 @@ ASKED = [
     f"false && S={SP}; rm $S/a",
     f"S={SP}; while true; do rm $S/a; S=/etc; done",
     "cd; rm a",
+    # what a `cd` that may have failed leaves behind: the next command runs where the hook cannot tell
+    f"cd {SP} && true; echo x > a.txt",
+    f"cd {SP} && true; tests/vm/test.sh",
+    "cd /work/appjail; tests/vm/test.sh",
+    f"REPLY={SP}; read; rm $REPLY/a",
+    "tar --create -f x.tar a",
+    "tar --create a",
+    "rm -r docs",
+    "sed -i --expression=s/a/b/ docs/a.md",
+    "sed -es/a/b/ -i docs/a.md",
+    "sed -i.bak s/a/b/ docs/a.md",
     # outward-facing or in-place: a person decides
     "gh pr create --fill",
     "gh pr merge 15",
@@ -179,7 +196,23 @@ DENIED = [
     "git submodule foreach id",
     "git fetch --upload-pack=id origin",
     "gh auth status --show-token",
+    "gh auth status --show-token=true",
+    "gh auth status -at",
     "gh auth token",
+    # a recursive operation or a pattern reaches protected paths
+    "rm -r tests",
+    "rm -rf .",
+    "rm -r tests/vm",
+    "rm tests/vm/*",
+    "rm -rf tests/*",
+    "mv tests old-tests",
+    "cp x tests/vm/*",
+    "tar --create --file=/etc/x a",
+    "tar -c --append -f .claude/x a",
+    "sed -i --expression=s/a/b/ .claude/settings.json",
+    "sed -es/a/b/ -i .git/config",
+    "sed -i.sh s/a/b/ tests/vm/x",  # the backup would be a repository script
+    "sed -i.b/x s/a/b/ f",
     "gh alias set x '!id'",
     "gh extension exec x",
     "find . -exec id \\;",
@@ -301,6 +334,37 @@ def test_the_repository_scripts_are_read_with_two_git_calls(monkeypatch):
     tracked = guard.tracked_unmodified("/work/appjail")
     assert tracked("tests/vm/a.sh") and not tracked("tests/vm/b.sh") and not tracked("tests/vm/c.sh")
     assert calls == ["ls-files", "diff-index"]
+
+
+def test_a_failed_comparison_with_head_is_not_a_clean_script(monkeypatch):
+    def run(cmd, **kw):
+        ok = cmd[3] == "ls-files"
+        return type("R", (), {"returncode": 0 if ok else 128, "stdout": b"tests/vm/a.sh\0" if ok else b""})()
+
+    monkeypatch.setattr(guard.subprocess, "run", run)
+    assert not guard.tracked_unmodified("/work/appjail")("tests/vm/a.sh")
+
+
+def test_an_untracked_script_that_is_a_fifo_is_not_opened():
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "tests" / "vm").mkdir(parents=True)
+        guard.os.mkfifo(Path(tmp) / "tests" / "vm" / "x.sh")
+        assert "sha256 unavailable" in guard._untracked("tests/vm/x.sh", tmp)
+
+
+def test_a_link_in_the_temporary_directory_does_not_hide_a_protected_path(monkeypatch):
+    monkeypatch.setattr(guard.os, "getuid", lambda: f"test-{guard.os.getpid()}")
+    scratch = Path(f"/tmp/claude-test-{guard.os.getpid()}/s/1/scratchpad")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / ".claude").mkdir()
+        scratch.mkdir(parents=True)
+        try:
+            (scratch / "link").symlink_to(Path(tmp) / ".claude")
+            result = guard.check(f"echo x > {scratch}/link/settings.json", tmp, lambda path: True)
+            assert result and result[0] == "deny"
+            assert guard.check(f"echo x > {scratch}/plain.txt", tmp, lambda path: True) is None
+        finally:
+            shutil.rmtree(scratch.parents[2])
 
 
 def test_the_hook_denies_and_asks_through_its_output_and_lets_allowed_commands_through(monkeypatch, capsys):

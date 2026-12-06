@@ -98,12 +98,13 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
       commands joined to it by `&&` (it may have failed).
     - **ask** (the permission prompt, with the reason): what the hook cannot prove safe and a person can judge. A
       repository script that is not tracked or differs from `HEAD` (the reason gives its checksum and the
-      `git diff HEAD -- FILE` to compare it with what you reviewed); a redirection, `cp`, `mv`, `rm` or `tar x` whose
-      target is inside the repository (a binary the Write tool cannot make, a file extracted from the guest) or not
-      known to the hook; an `awk` program that could run or write something; `sed -i` on a repository file;
-      arithmetic on a variable (`$((n+1))`); a `gh` command that changes something on GitHub (`pr create`,
-      `pr merge`, `api -X`). Approve an ask only for what you have
-      read: it is the one place where the hook hands a decision to you.
+      `git diff HEAD -- FILE` for a tracked script that changed; read the file itself when it is new); a script named
+      relative to a directory the hook cannot establish (after a `cd` that may have failed); a redirection, `cp`,
+      `mv`, `rm` or `tar x` whose target is inside the repository (a binary the Write tool cannot make, a file
+      extracted from the guest) or not known to the hook; an `awk` program that could run or write something;
+      `sed -i` on a repository file; arithmetic on a variable (`$((n+1))`); a `gh` command that changes something on
+      GitHub (`pr create`, `pr merge`, `api -X`). Approve an ask only for what you have read: it is the one place
+      where the hook hands a decision to you.
     - **denied**, in every permission mode, with the reason: interpreters, shells, absolute paths, `env`, `xargs` and
       other wrappers, an environment set before a command or on a line of its own where it changes how programs run
       (`PATH`, `LD_*`, `GIT_*`), arithmetic with a subscript or a substitution, function definitions, `gh` commands

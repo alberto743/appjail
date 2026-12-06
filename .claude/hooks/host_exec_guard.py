@@ -21,11 +21,13 @@ Everything the hook cannot see through is not allowed: a path or a variable it c
 condition that might change where a later command runs. It is stdlib only and never runs the command it checks.
 """
 
+import fnmatch
 import hashlib
 import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -55,6 +57,9 @@ REDIRECTS = {">", ">>", ">|", "&>", "&>>", ">&", "<", "<<", "<<-", "<<<", "<>", 
 WRITES = {">", ">>", ">|", "&>", "&>>", "<>"}
 SAFE_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 PROTECTED_DIRS = {".claude", ".git", ".githooks"}
+# what a path pattern or a recursive operation must not reach: the directories, and the scripts in the repository
+PROTECTED_ROOTS = (".claude", ".git", ".githooks", "tests/vm", "tests/container")
+PROTECTED_PATHS = PROTECTED_ROOTS + ("tests/vm/test.sh", "tests/container/run.sh", ".claude/settings.json")
 SUBST = "\x00subst\x00"  # stands for a checked substitution's output
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 CWD = "\x00cwd"  # the taint name of the working directory
@@ -106,6 +111,8 @@ class Context:
         self.project = project
         self.tracked = tracked
         self.scratch = f"/tmp/claude-{os.getuid()}/"
+        self.scratches = {self.scratch, os.path.realpath(self.scratch.rstrip("/")) + "/"}
+        self.projects = {project, os.path.realpath(project)}
         self.asks = []
         self.taint = set(taint)  # names (and CWD) set where the hook cannot be sure: never taken as known
         self.new_taint = set()
@@ -148,8 +155,9 @@ class Context:
                 or (not path.startswith("/") and self.cwd is None)):
             self.cwd, self.chain_cwd = None, False
         else:
-            self.cwd = os.path.normpath(path if path.startswith("/") else os.path.join(self.cwd, path))
-            self.chain_cwd = True
+            new = os.path.normpath(path if path.startswith("/") else os.path.join(self.cwd, path))
+            self.chain_cwd = new != self.cwd  # a cd to where the command already runs cannot change anything
+            self.cwd = new
 
 
 def _unquoted(line, quote):
@@ -277,9 +285,9 @@ def _head(words):
 
 def _commands(tokens, ctx):
     """Split into simple commands, taking redirections out (each checked). Yields ("open",) and ("close",) around a
-    group in parentheses, and ("cmd", words, before, after) with the operators on each side; a case's patterns are
-    not commands."""
-    words, before = [], None
+    group in parentheses, and ("cmd", words, before, after, targets) with the operators on each side and the files
+    its redirections write; a case's patterns are not commands."""
+    words, redirs, before = [], [], None
     cases, pattern = 0, False  # open case commands; a pattern comes next
     i = 0
     while i < len(tokens):
@@ -292,8 +300,8 @@ def _commands(tokens, ctx):
             head = _head(words)
             if tok == ")" and not words and i and tokens[i - 1] == "(":
                 raise Denied("function definitions are not allowed")
-            if tok == "(" and pattern and not words:  # the optional parenthesis before a case pattern
-                i += 1
+            if tok == "(" and (pattern and not words or (head[:1] == ["case"] and head[-1] == "in")):
+                i += 1  # the optional parenthesis before a case pattern
                 continue
             if head[:1] == ["case"] and tok in (")", "|", "\n"):  # case WORD in [PATTERN)]
                 cases += 1
@@ -313,12 +321,15 @@ def _commands(tokens, ctx):
                 if cases:
                     cases -= 1
                     ctx.depth = max(0, ctx.depth - 1)
-                pattern, words = False, []
-            elif words:
+                pattern = False
+                if redirs:
+                    yield ("cmd", [], before, tok, redirs)
+                words, redirs = [], []
+            elif words or redirs:
                 if tok == "(" and head:  # a word before a parenthesis: bash reads a function definition
                     raise Denied("function definitions are not allowed")
-                yield ("cmd", words, before, tok)
-                words = []
+                yield ("cmd", words, before, tok, redirs)
+                words, redirs = [], []
             if tok == "(":
                 yield ("open",)
             elif tok == ")":
@@ -329,7 +340,7 @@ def _commands(tokens, ctx):
         elif tok in REDIRECTS:
             target = tokens[i + 1] if i + 1 < len(tokens) else ""
             if tok in WRITES or (tok == ">&" and not target.isdigit() and target != "-"):
-                _write_target(target, ctx)
+                redirs.append(target)  # checked with the command, once the chain it follows is settled
             if words and words[-1].isdigit():
                 words.pop()  # the file descriptor of 2>&1
             i += 1
@@ -338,8 +349,8 @@ def _commands(tokens, ctx):
         i += 1
     if _head(words)[:1] == ["esac"]:
         ctx.depth = max(0, ctx.depth - 1) if cases else ctx.depth
-    elif words:
-        yield ("cmd", words, before, None)
+    elif words or redirs:
+        yield ("cmd", words, before, None, redirs)
 
 
 def _expand(word, ctx):
@@ -365,7 +376,7 @@ def _expand(word, ctx):
     return out
 
 
-def _classify(word, ctx):
+def _classify(word, ctx, recursive=False):
     """Where a path points: scratch (the agent's temporary directory), repo, protected (a part of the repository the
     developer edits), outside, or unknown."""
     path = _expand(word, ctx)
@@ -378,23 +389,41 @@ def _classify(word, ctx):
     if ".." in path.split("/") and any(c in path for c in "*?["):
         return "unknown"
     path = os.path.normpath(path)
-    if (path + "/") == ctx.scratch:
-        return "outside"  # the directory of every session
-    if (path + "/").startswith(ctx.scratch):
-        # s/ID/scratchpad is a session's own; what is above it is shared by the sessions of this user
-        return "scratch" if len(path[len(ctx.scratch):].split("/")) >= 3 else "shared"
-    if path == ctx.project or path.startswith(ctx.project + "/"):
-        rel = os.path.relpath(path, ctx.project)
-        if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
-            return "protected"
-        return "repo"
+    kinds = {_kind(path, ctx, recursive)}
+    real = os.path.realpath(path)  # an existing link on the way may lead somewhere else
+    if real != path:
+        kinds.add(_kind(real, ctx, recursive))
+    for kind in ("protected", "outside", "repo", "shared", "scratch"):
+        if kind in kinds:
+            return kind
     return "outside"
 
 
-def _writes(targets, ctx, verb, removing=False):
-    """Check where `verb` puts or removes files: the scratch directory passes, the repository asks, the rest denies."""
+def _kind(path, ctx, recursive):
+    for scratch in ctx.scratches:
+        if (path + "/") == scratch:
+            return "outside"  # the directory of every session
+        if (path + "/").startswith(scratch):
+            # s/ID/scratchpad is a session's own; what is above it is shared by the sessions of this user
+            return "scratch" if len(path[len(scratch):].split("/")) >= 3 else "shared"
+    for project in ctx.projects:
+        if path == project or path.startswith(project + "/"):
+            rel = os.path.relpath(path, project)
+            if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
+                return "protected"
+            if any(c in rel for c in "*?[") and any(fnmatch.fnmatch(p, rel) for p in PROTECTED_PATHS):
+                return "protected"  # a pattern that can match a protected path
+            if recursive and (rel == "." or any(p == rel or p.startswith(rel + "/") for p in PROTECTED_ROOTS)):
+                return "protected"  # a directory that holds protected paths
+            return "repo"
+    return "outside"
+
+
+def _writes(targets, ctx, verb, removing=False, recursive=False):
+    """Check where `verb` puts or removes files: the scratch directory passes, the repository asks, the rest denies.
+    A recursive operation on a directory also reaches what is inside it."""
     for word in targets:
-        kind = _classify(word, ctx)
+        kind = _classify(word, ctx, recursive)
         if kind == "shared" and removing:
             ctx.ask(f"{verb} {word!r}: a directory the sessions of this user share")
         if kind == "protected":
@@ -466,7 +495,7 @@ def _check_words(words, ctx, env=(), wrapped=False):
         return _check_words([a for a in args if a != "-p"], ctx, env, wrapped=True) if args else None
     if name == "timeout":
         return _timeout(args, ctx, env)
-    script = _script(name, ctx.project)
+    script = _script(name, ctx)
     if not script and (SUBST in name or "$" in name):
         raise Denied("a command named by an expansion is not allowed")
     if script:
@@ -488,10 +517,10 @@ def _check_words(words, ctx, env=(), wrapped=False):
     if name in ("export", "unset"):
         return _export(name, args, ctx, certain)
     if name == "read":
-        for a in args:
-            if ASSIGNMENT.fullmatch(a + "="):
-                ctx.var_chain = False
-                _assign(a, "", ctx, False)
+        ctx.var_chain = False
+        names = [a for a in args if ASSIGNMENT.fullmatch(a + "=")]
+        for a in names or ["REPLY"]:  # without a name, read fills REPLY
+            _assign(a, "", ctx, False)
         return
     if name in FILE_OPTIONS:
         return _files(name, args, ctx)
@@ -522,25 +551,39 @@ def _timeout(args, ctx, env):
         _check_words(args[i + 1:], ctx, env, wrapped=True)
 
 
-def _script(name, project):
-    """The repository-relative path when `name` is one of the repository's scripts, else None."""
-    path = name
-    for prefix in ("$CLAUDE_PROJECT_DIR/", "${CLAUDE_PROJECT_DIR}/", f"{project}/", "./"):
-        if path.startswith(prefix):
-            path = path[len(prefix):]
-            break
-    path = os.path.normpath(path)
-    return path if SCRIPTS.fullmatch(path) else None
+def _script(name, ctx):
+    """The repository-relative path when `name` is one of the repository's scripts, else None. A relative name is
+    read from where the command runs: where that is not known, the script asks."""
+    if "/" not in name:
+        return None
+    for prefix in ("$CLAUDE_PROJECT_DIR/", "${CLAUDE_PROJECT_DIR}/"):
+        if name.startswith(prefix):
+            name = ctx.project + "/" + name[len(prefix):]
+    if name.startswith("/"):
+        path = os.path.normpath(name)
+        rel = os.path.relpath(path, ctx.project) if path.startswith(ctx.project + "/") else ""
+    elif ctx.cwd is not None:
+        path = os.path.normpath(os.path.join(ctx.cwd, name))
+        rel = os.path.relpath(path, ctx.project) if path.startswith(ctx.project + "/") else ""
+    else:
+        rel = os.path.normpath(name)
+        if SCRIPTS.fullmatch(rel):
+            ctx.ask(f"{name} is relative to a directory the hook cannot establish")
+    return rel if SCRIPTS.fullmatch(rel) else None
 
 
 def _untracked(script, project):
-    """The ask for a script that is not tracked or differs from HEAD, with what the developer needs to compare."""
+    """The ask for a script that is not tracked, differs from HEAD or could not be compared with it."""
+    path, digest = Path(project) / script, "unavailable"
     try:
-        digest = hashlib.sha256((Path(project) / script).read_bytes()).hexdigest()[:16]
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode):  # a FIFO or a link is not opened: opening a FIFO would wait for a writer
+            with path.open("rb") as f:
+                digest = hashlib.sha256(f.read(1 << 20)).hexdigest()[:16]
     except OSError:
-        digest = "unreadable"
-    return (f"{script} is not tracked by git or differs from HEAD (sha256 {digest}...): review it with "
-            f"`git diff HEAD -- {script}` before approving")
+        pass
+    return (f"{script} is not tracked, differs from HEAD or could not be compared with it (sha256 {digest}): "
+            f"read the file, and for a tracked one `git diff HEAD -- {script}`, before approving")
 
 
 def _cd(args, ctx):
@@ -587,22 +630,30 @@ def _awk(args, ctx):
 def _tar(args, ctx):
     if any(a.startswith(TAR_DENY) for a in args):
         raise Denied("tar with an option that runs a program or deletes files")
-    letters, archive = "", None
-    for n, a in enumerate(args):  # the option bundles: `xf`, `-xf`, `-C`
+    letters, archive, long_ops = "", None, set()
+    for n, a in enumerate(args):  # the option bundles: `xf`, `-xf`, `-C`; and the long options
         if re.fullmatch(r"-[A-Za-z]+", a) or (n == 0 and re.fullmatch(r"[A-Za-z]+", a)):
             letters += a.lstrip("-")
             if "f" in a and n + 1 < len(args):
                 archive = args[n + 1]
         elif a.startswith("--file="):
             archive = a.split("=", 1)[1]
+        elif a == "--file" and n + 1 < len(args):
+            archive = args[n + 1]
+        elif a.startswith("--"):
+            long_ops.add(a.split("=", 1)[0])
     if set(letters) & {"I", "F"}:
         raise Denied("tar with an option that runs a program")
-    if "x" in letters or any(a in ("--extract", "--get") for a in args):
+    if "x" in letters or long_ops & {"--extract", "--get"}:
         into = next((args[n + 1] for n, a in enumerate(args[:-1]) if a == "-C"), ".")
         _writes([into], ctx, "extracting into")
         ctx.ask(f"tar extracts an archive into {into!r}: its members are what the guest sent")
-    elif "c" in letters and archive not in (None, "-"):
-        _writes([archive], ctx, "writing the archive")
+    elif set(letters) & set("cruA") or long_ops & {"--create", "--append", "--update", "--delete", "--concatenate",
+                                                      "--catenate"}:  # the archive is written
+        if archive in (None, ""):
+            ctx.ask("tar writes an archive to its default device")
+        elif archive != "-":
+            _writes([archive], ctx, "writing the archive")
 
 
 def _files(name, args, ctx):
@@ -631,8 +682,10 @@ def _files(name, args, ctx):
         targets = [target_dir] if target_dir else operands[-1:]
     else:
         targets = operands
+    recursive = name == "mv" or (name == "rm" and any(
+        a == "--recursive" or (not a.startswith("--") and ("r" in a or "R" in a)) for a in options))
     _writes(targets, ctx, {"rm": "removing", "mv": "moving to or from"}.get(name, f"{name} writes"),
-            removing=name in ("rm", "mv"))
+            removing=name in ("rm", "mv"), recursive=recursive)
 
 
 def _git(args):
@@ -657,7 +710,9 @@ def _git(args):
 
 
 def _gh(args, ctx):
-    status = args[:2] == ["auth", "status"] and not {"-t", "--show-token"} & set(args)
+    status = args[:2] == ["auth", "status"] and not any(  # the flag by meaning: --show-token=true, -at
+        a == "--show-token" or a.startswith("--show-token=") or (a.startswith("-") and not a.startswith("--") and "t" in a[1:])
+        for a in args)
     if args and args[0] in GH_DENY and not status:
         raise Denied(f"gh {args[0]} can print a token or run another program")
     if len(args) >= 2 and args[1] in GH_READ.get(args[0], ()):
@@ -671,25 +726,56 @@ def _gh(args, ctx):
 
 
 def _sed(args, ctx):
-    scripts, files, in_place, i = [], [], False, 0
+    scripts, files, suffixes, in_place, positional_script, i = [], [], [], False, True, 0
     while i < len(args):
         a = args[i]
-        if a.startswith(("-i", "--in-place")) or (a.startswith("-") and not a.startswith("--") and "i" in a[1:]):
-            in_place = True
-        elif a in ("-e", "--expression"):
-            scripts.append(args[i + 1] if i + 1 < len(args) else "")
-            i += 2
-            continue
-        if a in ("-f", "--file") or a.startswith("--file="):
-            raise Denied("sed -f reads a script from a file")
-        if not a.startswith("-"):
-            (files if scripts else scripts).append(a)
         i += 1
+        if a == "--":
+            files += args[i:]
+            break
+        if a.startswith("--"):
+            name, eq, value = a.partition("=")
+            if name == "--file":
+                raise Denied("sed -f reads a script from a file")
+            if name == "--expression":
+                if not eq and i < len(args):
+                    value, i = args[i], i + 1
+                scripts.append(value)
+                positional_script = False
+            elif name == "--in-place":
+                in_place = True
+                suffixes.append(value)
+            continue
+        if a.startswith("-") and a != "-":
+            for j, ch in enumerate(a[1:], 1):  # a bundle: -ne 's/a/b/p', -i.bak, -es/a/b/
+                if ch in "ef":
+                    value = a[j + 1:] or (args[i] if i < len(args) else "")
+                    i += 0 if a[j + 1:] else 1
+                    if ch == "f":
+                        raise Denied("sed -f reads a script from a file")
+                    scripts.append(value)
+                    positional_script = False
+                    break
+                if ch == "i":
+                    in_place = True
+                    suffixes.append(a[j + 1:])
+                    break
+                if ch == "l" and j == len(a) - 1:
+                    i += 1  # -l N
+            continue
+        if positional_script:
+            scripts.append(a)
+            positional_script = False
+        else:
+            files.append(a)
     for s in scripts:
         if SED_WRITE.search(s) or any(set(m.group(2)) & {"e", "w"} for m in SED_SUBST.finditer(s)):
             raise Denied("a sed script that runs a command or writes a file")
-    if in_place:  # the files are written: the repository asks, the protected paths and the outside deny
+    if in_place:  # the files are written, and so are their backups
+        if any("/" in s or "*" in s for s in suffixes):
+            raise Denied("sed -i with a backup name the hook cannot place")
         _writes(files, ctx, "sed -i edits")
+        _writes([f + s for f in files for s in suffixes if s], ctx, "sed -i backs up to")
 
 
 def check(command, project, tracked):
@@ -721,7 +807,7 @@ def _check(command, ctx):
             if ctx.stack:
                 ctx.cwd, ctx.vars, ctx.depth = ctx.stack.pop()
         else:
-            _, words, before, after = item
+            _, words, before, after, redirects = item
             continues = before in ("&&", "|", "|&")  # a pipeline belongs to the && link it follows
             if ctx.chain_cwd and not continues:  # the && chain a cd began is over: the cd may have failed
                 ctx.cwd, ctx.chain_cwd = None, False
@@ -732,6 +818,8 @@ def _check(command, ctx):
             ctx.certain = alone and before in (None, ";", "\n", "(")
             ctx.var_chain = alone and before == "&&"
             ctx.cd_ok = alone and before in (None, ";", "\n", "(", "&&") and after == "&&"
+            for target in redirects:  # written before the command's own cd or assignment takes effect
+                _write_target(target, ctx)
             _check_words(words, ctx)
 
 
@@ -739,16 +827,16 @@ def tracked_unmodified(project):
     """A predicate for the repository scripts: tracked, and equal to HEAD. Two git calls for the whole command."""
     known = []
 
-    def git(*args):
+    def git(*args):  # the names it printed, or None when git failed: a failure is not an empty answer
         done = subprocess.run(["git", "-C", project, *args], capture_output=True, check=False)
-        return set(done.stdout.decode(errors="replace").split("\0")) if done.returncode == 0 else set()
+        return set(done.stdout.decode(errors="replace").split("\0")) if done.returncode == 0 else None
 
     def tracked(path):
         if not known:
             known.append((git("ls-files", "-z", "--", "tests/vm", "tests/container"),
                           git("diff-index", "--name-only", "-z", "HEAD", "--", "tests/vm", "tests/container")))
         files, changed = known[0]
-        return path in files and path not in changed
+        return files is not None and changed is not None and path in files and path not in changed
     return tracked
 
 
