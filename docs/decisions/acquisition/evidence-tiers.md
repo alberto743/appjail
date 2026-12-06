@@ -29,11 +29,18 @@ ship an AppImage.
 | a signature asset named after the AppImage (`NAME.AppImage.sig`) | 12 | 14 % (8–23 %) |
 | a Sigstore bundle or certificate asset | 1 | 1 % |
 
-- **No GPG signature was seen.** In the second sample (48 repositories) every one of the 8 signature assets ends in
-  `.sig`, none in `.asc` or `.gpg`: at most about 7 % of such repositories publish an armoured GPG signature. The first
-  sample did not record the extensions. A `.sig` next to an AppImage is most likely the updater signature of a toolkit
-  such as Tauri (minisign), made for the app's own updater and checked against a key built into the app; no file was
-  opened to confirm it, so it may be a binary GPG signature for some.
+- **No GPG signature of an AppImage was seen.** The signature files of the 17 repositories were then downloaded (the
+  small ones only, at most 4 KiB, never an AppImage; `tests/survey/sigformat.py`) and sorted by their first bytes:
+    - 13 repositories publish `NAME.AppImage.sig` files in **minisign** format (base64 text starting `untrusted
+      comment:`), the updater signature of a toolkit such as Tauri, made for the app's own updater and checked against a
+      key built into the app, not against one the user holds;
+    - 1 publishes an armoured GPG signature, `Release.gpg`, which signs the index of a package repository, not the
+      AppImage;
+    - 3 publish signature files of other kinds for other files (a signed installer script and an update manifest, a
+      pair of signed archives for a Docker image).
+
+  So none of the 86 repositories signs its AppImage with GPG: at most about 4 % of such repositories do (95 % upper
+  bound for 0 of 86). The formats were told apart by their first bytes only; no signature was verified.
 - **Most signed releases have no attestation.** Of the 17 repositories with a signature asset, 3 had a build
   attestation for the latest AppImage and 14 did not. That is the case a GPG tier would serve, but it needs a signature
   made with a key whose owner appjail can know, and the data does not show one.
@@ -49,5 +56,6 @@ Containment is what limits the rest.
 
 **Revisit when** a wanted app signs its releases with GPG and has no GitHub attestation, or a larger run of the survey
 (a token raises the API limit; run it in a guest) finds armoured or binary GPG signatures next to AppImages in more than
-a few percent of the repositories. Before building, open a few of the `.sig` files to see which format they are, and
-decide how the fingerprint would reach the user other than from the repository that publishes the signature.
+a few percent of the repositories. Before building, decide how the fingerprint would reach the user other than from the
+repository that publishes the signature. The minisign signatures that most signed releases carry are a different
+case: the key is the app's, built into its updater, and a tier for them would need the same pin and the same answer.

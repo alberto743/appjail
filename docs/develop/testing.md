@@ -242,7 +242,8 @@ window's look changes, take them again and replace those in `docs/assets/screens
   of the filtering one (`synth`), for the [performance evidence](performance-evidence.md). `tests/survey/signatures.py`
   samples the `appjail-db` catalog and reads the release assets of each repository through the API (not a binary), to
   count the evidence they carry ([evidence tiers](../decisions/acquisition/evidence-tiers.md)); it uses one API request
-  per repository from the 60 an hour, so run it by hand in a guest, one sample at a time.
+  per repository from the 60 an hour, so run it by hand in a guest, one sample at a time; `tests/survey/sigformat.py`
+  then downloads the small signature files it found and tells their formats apart (minisign, GPG, other).
 - What is not verified yet is listed in [Deferred and planned work](../decisions/deferred.md#not-yet-verified).
 
 ## Test conventions
