@@ -109,8 +109,9 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
   lock-screen overlay and data-control from it ([KWin `ac646923`][kwin-data-control]). With `full_wayland` an app sees
   what KWin leaves on that socket.
 - Interfaces other than the sensitive ones are judged by name, not version.
-- An app drawing as fast as it can, without vsync, loses about a quarter of its frame rate through the proxy; an app
-  drawing at the display's rate is not slowed. GTK 3 apps can no longer raise their own window with `present`.
+- An app drawing as fast as it can, without vsync, loses nothing measurable on an idle machine and about a sixth of
+  its frame rate when every CPU is busy; an app drawing at the display's rate is not slowed. GTK 3 apps can no longer
+  raise their own window with `present`.
 - An app can learn when you are idle where the compositor offers idle notification, and keep the screen from blanking or
   locking while its window is visible.
 - An app can read the hardware description of the outputs (make, model, EDID, serial numbers, colour profile), a

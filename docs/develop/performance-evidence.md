@@ -244,7 +244,7 @@ core). The section above measured 72–76 % at 36–39,000 messages/s and 32–3
 message. What differs is the machine's state, not the proxy. With the guest's four vCPUs all kept busy by other
 processes the same benchmark gives 83 % (with one or two busy, 98–103 %), so the loss appears when the proxy, weston's
 renderer and the client compete for the CPUs. I cannot prove that the earlier run was contended, only that this
-reproduces a loss of that kind and size; read the quarter as the cost on a busy machine.
+reproduces a loss of that kind and size; read the sixth as the cost on a busy machine.
 
 ## Conclusions
 
@@ -262,7 +262,7 @@ reproduces a loss of that kind and size; read the quarter as the cost on a busy 
 - **Not critical:** the terminal filter (11 MB/s; a filter per read is possible but not the same rule), the catalog
   (95 ms a search) and every other step of a launch (under 1 ms each).
 - **A filtering Wayland proxy in Python is affordable** for ordinary apps: a few percent of a core and a few
-  hundredths of a millisecond a round trip. It would cost about a quarter of the frame rate of a client that draws
+  hundredths of a millisecond a round trip. It costs about a sixth of the frame rate of a client that draws
   unthrottled (a benchmark, a game with vsync off) on a machine whose CPUs are all busy, and none on an idle one
   ([measured](#the-filtering-proxy-python-and-c)). This sets the performance side of the language choice
   ([the proxy design](wayland-proxy-design.md)).
