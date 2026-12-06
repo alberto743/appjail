@@ -26,6 +26,8 @@ Obsidian 1.15.1 (132 MB, 340 MB) and Joplin 3.7.24 (198 MB, 622 MB).
 | `metadata` | the walk that reads only the metadata of each entry (`appimage.tree_metadata_digest`; a prototype walk before it was built), against `tree_digest`, on the apps and on a synthetic tree of many small files |
 | `window` | `run` until the app's first frame: `full`, with the record of the last full check removed so that the start hashes, and `metadata`, the check by metadata (before it was built: today's checks, and `skip`, their result taken as given) |
 | `wlproxy` | a pass-through Wayland proxy in pure Python, in its own process: it frames every message (reads its header) and forwards it with its file descriptors, without filtering. Clients: a `wl_display.sync` loop, `weston-simple-egl` with and without `-b` (no vsync), `weston-simple-shm`, under headless weston with the GL renderer (llvmpipe) |
+| `wlfilter` | the same clients through the filtering proxy, `wlproxy.py` and, with `--native`, the C++ one |
+| `synth` | both filtering proxies, straight and between a synthetic compositor and synthetic clients (`tests/wlsynth.py`): start, round trips, small, bulk and descriptor messages, 16 clients, and the proxy's CPU (`/proc/PID/schedstat`) and memory (`VmHWM`) |
 
 ```sh
 tests/vm/sync.sh
@@ -153,6 +155,96 @@ Three runs agree within a few percent.
   client at 60 Hz sends, or thirty times a 1000 Hz mouse.
 - This is a pass-through. A filter also has to look up each message's object to find its interface and decode the
   registry and a few requests. That adds work per message on top of these figures, so the figures are a lower bound.
+- Repeated later on an idle guest, the same benchmark gave 99–101 % of the direct frame rate at 52,000 messages a second
+  and 22 % of a core. The loss above was that of a busy machine ([measured below](#the-filtering-proxy-python-and-c)).
+
+### The filtering proxy: Python and C++
+
+The filter itself, both implementations ([`wlproxy.py`](../decisions/desktop/wayland-proxy.md) and the C++ prototype in
+`native/wlfilter/`), measured with the `synth` section: a synthetic compositor and synthetic clients
+(`tests/wlsynth.py`) so that the peers cost almost nothing and the workload is exact. "Direct" is the same workload on
+the socket with no proxy. Three full runs on the idle Debian 13 guest; a figure is the middle one, with the range of
+the three where they differ by more than a few percent.
+
+| | direct | Python | C++ |
+|---|---:|---:|---:|
+| **Time** | | | |
+| start, to ready (ms) | – | 14.0 | 0.9–1.0 |
+| start in the jail, to ready (ms) | – | 28.0 | 14.4–15.1 |
+| connect and registry round trip, median (ms) | 0.05 | 0.12–0.14 | 0.07 |
+| `sync` round trip, median (µs) | 30 | 46–47 | 36–38 |
+| `sync` round trip, p99 (µs) | 97–130 | 81–104 | 73–112 |
+| bulk requests, 4 KiB (MiB/s) | 3330–3760 | 890–1160 | 3330–3840 |
+| bulk events, 4 KiB (MiB/s) | 1500–1660 | 590–760 | 1390–1540 |
+| messages with an fd (thousand/s) | 101–105 | 42 | 110–113 |
+| small requests, 16 B (thousand/s) | 2860–2960 | 2850–2970 | 2850–2930 |
+| 16 clients at once, 16 B (thousand/s) | 2870–2970 | 2850–2950 | 2870–2970 |
+| **Load of the proxy** | | | |
+| CPU per small request (µs) | – | 0.16 | 0.01 |
+| CPU per GiB of bulk requests (s) | – | 0.87–1.14 | 0.21–0.26 |
+| CPU per GiB of bulk events (s) | – | 0.91–1.17 | 0.24–0.27 |
+| CPU per message with an fd (µs) | – | 23 | 5.3–5.5 |
+| CPU during small requests (% of one core) | – | 46–48 | 3 |
+| CPU during 16 clients (% of one core) | – | 47–49 | 3–4 |
+| CPU during `sync` round trips (% of one core) | – | 57–58 | 34–35 |
+| CPU during bulk events (% of one core) | – | 66–68 | 36 |
+| memory idle, RSS (MiB) | – | 11.7–11.8 | 3.2 |
+| memory peak, RSS (MiB), 16 clients flooding | – | 34–35 | 49 |
+
+What it says:
+
+- **Latency:** the proxy adds about 16 µs to a `sync` round trip in Python and about 6–8 µs in C++, to the 30 µs of
+  the synthetic server. On real compositors, below, it adds **13 µs in C++ and 24 µs in Python** to 19–27 µs.
+- **The 16-byte rows do not separate the proxies.** Their rate is that of the Python server on the other side, not
+  the proxy's (direct gives the same figure). What they do show is the load: **0.16 µs of CPU a request in Python and
+  0.01 µs in C++**, so Python would take a whole core at about 6 million small messages a second and C++ would not.
+  An app sends a few hundred a second.
+- **Volume:** the CPU to copy a gibibyte through the proxy is 0.21–0.27 s in C++ and 0.87–1.17 s in Python, four
+  times as much. C++ moves bulk requests and events about as fast as the socket does with no proxy; Python moves 0.25
+  to 0.35 of the direct rate of bulk requests and 0.4 to 0.5 of bulk events. The Python figures come in two modes
+  (about 0.9 and about 1.1 s a gibibyte) from one run to the next of the same code.
+- **Descriptors:** a message with a file descriptor costs 23 µs of CPU in Python and 5 µs in C++; C++ carries 110
+  thousand of them a second (direct: 103 thousand) and Python 42 thousand. At the 60 or so buffers a second of a
+  window, neither matters.
+- **Start:** 0.9 ms against 14 ms to be ready, 15 ms against 28 ms when started in the jail by `run`; the 14 ms that
+  remain in C++ are the jail's, not the proxy's. Each `run` pays this once.
+- **Memory:** 3 MiB against 12 idle. The peak follows what the compositor has not yet taken: each flooding client
+  leaves up to 4 MiB queued (the backpressure limit) while the compositor is slow, and the C++ proxy, which reads
+  faster than the Python server drains, holds about 3 MiB per flooding client against about 2 MiB for the Python
+  proxy (49 and 34 MiB at 16 clients; 95 and 58 MiB at 32). A single client never took more than 8 MiB in C++
+  and 16 MiB in Python. When the last connection ends, the C++ proxy hands the memory back (3.3 MiB after the 32
+  clients), Python's interpreter keeps 12 to 23 MiB.
+
+**What the first measurement got wrong.** The first runs of this table, taken with the synthetic server as it was,
+showed the C++ proxy carrying fewer descriptor messages than Python (30 against 46 thousand a second) and a direct
+`sync` that moved between 17 and 30 µs. Both came from the server: it walked every connection it had ever accepted,
+closed ones included, on each wake-up, so its cost per message grew with the number of connections the earlier
+workloads and proxies had opened, and whichever column ran later looked slower. The benchmark's server now forgets
+connections that close (a test keeps it so); the three runs above agree.
+
+On real compositors (Debian 13, Ubuntu 26.04 and Fedora 45, 10 to 12 of them each,
+[results](../compositor-assessment/ASSESSMENT.md#results-the-filtering-proxy-on-these-compositors)): a
+`sync` round trip takes 19–27 µs straight, 42–55 µs through the Python proxy and 32–42 µs through the C++ one. A whole
+session of the synthetic clients (1050 round trips, 160 frames, 24 connections) took 0.05–0.16 s of the proxy's CPU in
+Python and 0.02–0.08 s in C++.
+
+Against headless weston with its demo clients (`bench.py wlfilter`, both implementations, the filter doing its work):
+
+| | Python | C++ |
+|---|---:|---:|
+| `sync` round trip, median (ms) | 0.04 | 0.03 |
+| `weston-simple-egl -b` (no vsync), frame rate against direct | 6655 of 6631 fps (100 %) | 6690 of 6672 fps (100 %) |
+| proxy CPU for it (% of one core) | 32 | 12 |
+| `weston-simple-egl` (vsync), proxy CPU | 2.3 | 0.9 |
+| `weston-simple-shm` (vsync), proxy CPU | 1.8 | 0.5 |
+
+The frame rate does not fall: the pass-through, the filter and the C++ filter all keep 99–100 % of the direct rate, and
+the original `wlproxy` benchmark, unchanged, now gives the same (three runs, 99–101 %, 52,000 messages/s at 22 % of a
+core). The section above measured 72–76 % at 36–39,000 messages/s and 32–33 % of a core, that is twice the CPU per
+message. What differs is the machine's state, not the proxy. With the guest's four vCPUs all kept busy by other
+processes the same benchmark gives 83 % (with one or two busy, 98–103 %), so the loss appears when the proxy, weston's
+renderer and the client compete for the CPUs. I cannot prove that the earlier run was contended, only that this
+reproduces a loss of that kind and size; read the quarter as the cost on a busy machine.
 
 ## Conclusions
 
@@ -171,8 +263,14 @@ Three runs agree within a few percent.
   (95 ms a search) and every other step of a launch (under 1 ms each).
 - **A filtering Wayland proxy in Python is affordable** for ordinary apps: a few percent of a core and a few
   hundredths of a millisecond a round trip. It would cost about a quarter of the frame rate of a client that draws
-  unthrottled (a benchmark, a game with vsync off). This sets the performance side of the language choice
+  unthrottled (a benchmark, a game with vsync off) on a machine whose CPUs are all busy, and none on an idle one
+  ([measured](#the-filtering-proxy-python-and-c)). This sets the performance side of the language choice
   ([the proxy design](wayland-proxy-design.md)).
+- **The filter built, in both languages** ([measured](#the-filtering-proxy-python-and-c)): the C++ one takes a quarter
+  of the CPU per gibibyte, a quarter per descriptor message and a sixteenth per small message, moves data as fast as
+  no proxy at all where Python moves a third to a half of that, starts in 1 ms instead of 14 ms, idles in 3 MiB
+  instead of 12, and adds 13 µs a round trip against 24 µs. Neither is a limit for an app at the rate of a display,
+  so appjail ships the Python one; the C++ prototype stays for an app shown to lose frames.
 
 ## Not measured
 
@@ -180,5 +278,6 @@ Three runs agree within a few percent.
   measured only after the check by metadata was built.
 - The start of the external programs (bwrap, `pasta`, `xdg-dbus-proxy`, the private audio graph) on their own; the
   time until the first frame includes them, for Obsidian only.
-- A real app through the proxy (only weston's demo clients), and input at a high rate.
+- A real app through the proxy for frame rate (only weston's demo clients and synthetic clients), and input at a high
+  rate. The real compositors were measured for latency and CPU only, headless, with no GPU.
 - `appjail-gui`, whose start was measured when its images were made ahead of time.

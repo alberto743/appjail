@@ -1,0 +1,1669 @@
+{
+ "clients": 4,
+ "compositors": {
+  "cage": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.075,
+    "proxy_rss_peak_kib": 3584,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_export_dmabuf_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.061,
+     "sync_p99_us": 65.7,
+     "sync_us": 32.2
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.24
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.093,
+     "sync_p99_us": 49.6,
+     "sync_us": 18.9
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.22
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.139,
+    "proxy_rss_peak_kib": 12304,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_export_dmabuf_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.189,
+     "sync_p99_us": 167.8,
+     "sync_us": 42.4
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.29
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "cage 0.2.0-2"
+  },
+  "cinnamon": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.027,
+    "proxy_rss_peak_kib": 3644,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.062,
+     "sync_p99_us": 112.9,
+     "sync_us": 38.8
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.71
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.045,
+     "sync_p99_us": 51.3,
+     "sync_us": 23.7
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.69
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.057,
+    "proxy_rss_peak_kib": 12332,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.13,
+     "sync_p99_us": 280.2,
+     "sync_us": 48.5
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.88
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "cinnamon 6.4.10-2+deb13u1"
+  },
+  "gnome-shell": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.026,
+    "proxy_rss_peak_kib": 3696,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.073,
+     "sync_p99_us": 85.9,
+     "sync_us": 38.3
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.73
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.048,
+     "sync_p99_us": 73.1,
+     "sync_us": 24.5
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.71
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.059,
+    "proxy_rss_peak_kib": 12400,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.184,
+     "sync_p99_us": 116.1,
+     "sync_us": 48.1
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.72
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "gnome-shell 48.7-0+deb13u2"
+  },
+  "hyprland": {
+   "behind": "restricted",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.02,
+    "proxy_rss_peak_kib": 3700,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.066,
+     "sync_p99_us": 112.2,
+     "sync_us": 32.3
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": 0.58
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.086,
+     "sync_p99_us": 43.7,
+     "sync_us": 18.7
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": 0.31
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.048,
+    "proxy_rss_peak_kib": 12324,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.171,
+     "sync_p99_us": 144.4,
+     "sync_us": 43.3
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": 0.51
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "hyprland 0.55.2+ds-1~bpo13+1"
+  },
+  "kwin": {
+   "behind": "restricted",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.048,
+    "proxy_rss_peak_kib": 3716,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.123,
+     "sync_p99_us": 88.7,
+     "sync_us": 34.6
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.65
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.078,
+     "sync_p99_us": 48.5,
+     "sync_us": 20.7
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.71
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.107,
+    "proxy_rss_peak_kib": 12468,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.291,
+     "sync_p99_us": 115.0,
+     "sync_us": 44.7
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.73
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "kwin-wayland 4:6.3.6-1+deb13u1"
+  },
+  "labwc": {
+   "behind": "restricted",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.045,
+    "proxy_rss_peak_kib": 3660,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.065,
+     "sync_p99_us": 59.7,
+     "sync_us": 32.2
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.21
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.073,
+     "sync_p99_us": 37.3,
+     "sync_us": 18.7
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.23
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.103,
+    "proxy_rss_peak_kib": 12264,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.154,
+     "sync_p99_us": 112.2,
+     "sync_us": 42.3
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.25
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "labwc 0.8.3-1"
+  },
+  "muffin": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.027,
+    "proxy_rss_peak_kib": 3620,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.058,
+     "sync_p99_us": 122.6,
+     "sync_us": 35.1
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.68
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.11,
+     "sync_p99_us": 60.4,
+     "sync_us": 21.5
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.83
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.054,
+    "proxy_rss_peak_kib": 12428,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.127,
+     "sync_p99_us": 265.2,
+     "sync_us": 45.8
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.56
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "muffin 6.4.1-1"
+  },
+  "mutter": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.038,
+    "proxy_rss_peak_kib": 3696,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.07,
+     "sync_p99_us": 89.6,
+     "sync_us": 35.0
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.72
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.088,
+     "sync_p99_us": 63.8,
+     "sync_us": 21.3
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.72
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "frame_on_reused_id": true,
+     "gtk_id_freed": true,
+     "gtk_id_reused": true,
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.093,
+    "proxy_rss_peak_kib": 12392,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.157,
+     "sync_p99_us": 238.1,
+     "sync_us": 45.8
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.7
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "mutter 48.7-0+deb13u1"
+  },
+  "plasmashell": {
+   "behind": "restricted",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.034,
+    "proxy_rss_peak_kib": 3724,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.094,
+     "sync_p99_us": 73.1,
+     "sync_us": 34.2
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.89
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.068,
+     "sync_p99_us": 79.1,
+     "sync_us": 20.9
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 17.12
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.088,
+    "proxy_rss_peak_kib": 12356,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.299,
+     "sync_p99_us": 152.2,
+     "sync_us": 44.2
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 16.8
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "plasma-workspace 4:6.3.6-2"
+  },
+  "sway": {
+   "behind": "restricted",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.026,
+    "proxy_rss_peak_kib": 3640,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.062,
+     "sync_p99_us": 110.8,
+     "sync_us": 32.3
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 0.49
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.104,
+     "sync_p99_us": 70.4,
+     "sync_us": 19.0
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 0.15
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.059,
+    "proxy_rss_peak_kib": 12384,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.145,
+     "sync_p99_us": 121.2,
+     "sync_us": 43.1
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 0.47
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "sway 1.10.1-2"
+  },
+  "wayfire": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": "TimeoutError: no answer from the compositor",
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.024,
+    "proxy_rss_peak_kib": 3712,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.07,
+     "sync_p99_us": 77.5,
+     "sync_us": 32.5
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": null
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": "TimeoutError: no answer from the compositor",
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.094,
+     "sync_p99_us": 52.4,
+     "sync_us": 19.2
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": null
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": "TimeoutError: no answer from the compositor",
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": "ProtocolError: (1, 1, 'invalid method 5, object gtk_surface1#6')",
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.058,
+    "proxy_rss_peak_kib": 12300,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for zwlr_data_control_manager_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.26,
+     "sync_p99_us": 247.9,
+     "sync_us": 42.8
+    },
+    "windows": {
+     "errors": [
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor",
+      "TimeoutError: no answer from the compositor"
+     ],
+     "frames": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "interval_ms": null
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "wayfire 0.9.0-5"
+  },
+  "weston": {
+   "behind": "own",
+   "cpp": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.054,
+    "proxy_rss_peak_kib": 3632,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for weston_capture_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.068,
+     "sync_p99_us": 87.5,
+     "sync_us": 33.1
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 25.45
+    }
+   },
+   "direct": {
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "timing": {
+     "connect_ms": 0.057,
+     "sync_p99_us": 58.6,
+     "sync_us": 19.1
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 25.33
+    }
+   },
+   "python": {
+    "differs_from_direct": [],
+    "errors": {
+     "largest_title": true,
+     "unknown_object": [
+      1,
+      0
+     ]
+    },
+    "ids": {
+     "highest_id": 54,
+     "ok": true,
+     "regions": 400
+    },
+    "many": {
+     "after": true,
+     "clients": 20,
+     "clients_ok": 20,
+     "malformed": 4,
+     "malformed_ended": 4
+    },
+    "proxy_alive": true,
+    "proxy_cpu_s": 0.115,
+    "proxy_rss_peak_kib": 12324,
+    "proxy_warnings": [
+     "warning: closed a Wayland connection of the app: a message of size 4",
+     "warning: closed a Wayland connection of the app: a message to object 0",
+     "warning: closed a Wayland connection of the app: the app asked for weston_capture_v1 version 1, which appjail did not show it",
+     "warning: closed a Wayland connection of the app: a message of size 4"
+    ],
+    "timing": {
+     "connect_ms": 0.168,
+     "sync_p99_us": 97.9,
+     "sync_us": 42.8
+    },
+    "windows": {
+     "errors": [],
+     "frames": [
+      40,
+      40,
+      40,
+      40
+     ],
+     "interval_ms": 25.49
+    }
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "weston 14.0.2-1"
+  }
+ },
+ "distro": {
+  "arch": "x86_64",
+  "id": "debian",
+  "kernel": "6.12.118+deb13-amd64",
+  "name": "Debian GNU/Linux 13 (trixie)",
+  "version": "13"
+ },
+ "frames": 40
+}

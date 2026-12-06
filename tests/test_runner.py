@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import contextlib
 import os
 import shutil
 import socket
@@ -805,69 +806,70 @@ CAPTURE = QUIET | {"zwlr_screencopy_manager_v1"}
 CLIPBOARD = QUIET | {"ext_data_control_manager_v1"}  # what KWin's restricted socket still lists
 
 
-def launch_windowed(sandbox, runtime, restricted, offered, **perms):
+def launch_windowed(sandbox, runtime, restricted, offered, verbose=False, unfiltered=False, **perms):
+    """(exit code, argvs run, lines said, proxies started as (upstream, full))."""
     install(sandbox, **perms)
-    ran, says = [], []
+    ran, says, proxies = [], [], []
+
+    @contextlib.contextmanager
+    def proxy(upstream, runtime_dir, full=False, warn=None, debug=None):
+        proxies.append((upstream, full))
+        yield upstream
+
     code = None
     try:
         code = runner.launch("app", [], host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
                              extract=Extractor(), say=says.append, warn=says.append, runner=lambda argv: ran.append(argv) or 0,
-                             restricted=restricted, registry=lambda env, path: offered)
+                             restricted=restricted, registry=lambda env, path: offered, wl_proxy=proxy, verbose=verbose,
+                             unfiltered_wayland=unfiltered)
     except RunError as e:
         says.append(str(e))
-    return code, ran, says
+    return code, ran, says, proxies
 
 
-def test_a_socket_listing_nothing_privileged_runs_the_app_with_or_without_the_protocol(sandbox, runtime):
-    for restricted in (NO_RESTRICTION, RESTRICTED):  # GNOME has no protocol and nothing privileged; sway has both
-        code, ran, says = launch_windowed(sandbox, runtime, restricted, QUIET)
-        assert code == 0 and len(ran) == 1 and not any("full_wayland" in s for s in says)
+@pytest.mark.parametrize("offered", [QUIET, CAPTURE, CLIPBOARD, QUIET | {"zniri_future_manager_v1"}],
+                         ids=["quiet", "capture", "kwin-clipboard", "unknown"])
+def test_every_windowed_app_runs_through_the_proxy_which_hides_what_it_may_not_have(sandbox, runtime, offered):
+    """No socket refuses an app any more: the proxy hides the privileged and unknown globals, and says nothing about them
+    unless asked (--verbose)."""
+    for restricted, upstream in ((NO_RESTRICTION, runtime / "wayland-test"), (RESTRICTED, runtime / "wayland-test")):
+        code, ran, says, proxies = launch_windowed(sandbox, runtime, restricted, offered)
+        assert code == 0 and len(ran) == 1 and not any("Wayland" in s or "full_wayland" in s for s in says)
+        assert proxies == [(str(upstream), False)]
 
 
-def test_the_compositors_own_socket_with_privileged_globals_refuses_the_app_by_default(sandbox, runtime):
-    code, ran, says = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE)
-    assert code is None and ran == []  # nothing was started
-    assert any("wp_security_context_v1" in s and "zwlr_screencopy_manager_v1" in s and "capture the screen" in s
-               and "appjail perms app --allow full_wayland" in s for s in says)
+def test_verbose_names_the_hidden_globals(sandbox, runtime):
+    code, _, says, _ = launch_windowed(sandbox, runtime, RESTRICTED, CLIPBOARD | {"zniri_future_manager_v1"}, verbose=True)
+    assert code == 0 and any("hidden from app" in s and "ext_data_control_manager_v1" in s and "zniri_future_manager_v1" in s
+                             for s in says)
+    _, _, says, _ = launch_windowed(sandbox, runtime, RESTRICTED, QUIET, verbose=True)
+    assert not any("hidden" in s for s in says)
 
 
-def test_a_restricted_socket_that_still_lists_the_clipboard_is_refused_and_says_so(sandbox, runtime):
-    code, ran, says = launch_windowed(sandbox, runtime, RESTRICTED, CLIPBOARD)  # KWin
-    assert code is None and ran == []
-    assert any("restricted Wayland socket" in s and "ext_data_control_manager_v1" in s and "clipboard" in s for s in says)
-
-
-def test_a_socket_listing_a_global_appjail_does_not_know_is_refused_and_names_it(sandbox, runtime):
-    code, ran, says = launch_windowed(sandbox, runtime, RESTRICTED, QUIET | {"zniri_future_manager_v1"})
-    assert code is None and ran == []
-    assert any("zniri_future_manager_v1" in s and "not known to it" in s and "appjail perms app --allow full_wayland" in s
-               for s in says)
-    code, ran, says = launch_windowed(sandbox, runtime, RESTRICTED, QUIET | {"zniri_future_manager_v1"}, full_wayland=True)
-    assert code == 0 and len(ran) == 1 and any("zniri_future_manager_v1" in s and "full_wayland is granted" in s
-                                               for s in says)
-
-
-def test_full_wayland_lets_the_app_run_with_a_warning_naming_what_is_listed(sandbox, runtime):
-    code, ran, says = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, full_wayland=True)
-    assert code == 0 and len(ran) == 1
+def test_full_wayland_keeps_the_proxy_shows_everything_and_says_what(sandbox, runtime):
+    code, ran, says, proxies = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, full_wayland=True)
+    assert code == 0 and len(ran) == 1 and proxies == [(str(runtime / "wayland-test"), True)]
     assert any("zwlr_screencopy_manager_v1" in s and "full_wayland is granted" in s for s in says)
+    _, _, says, _ = launch_windowed(sandbox, runtime, RESTRICTED, QUIET, full_wayland=True)
+    assert not any("full_wayland" in s for s in says)
+
+
+def test_unfiltered_wayland_gives_the_socket_as_it_is_for_one_run_and_warns(sandbox, runtime):
+    code, ran, says, proxies = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, unfiltered=True)
+    assert code == 0 and proxies == [] and any("--unfiltered-wayland" in s for s in says)
     assert (str(runtime / "wayland-test"), f"/run/user/{os.getuid()}/wayland-0") in pairs(ran[0], "--ro-bind")
-
-
-def test_full_wayland_changes_nothing_on_a_socket_that_lists_nothing(sandbox, runtime):
-    code, _, says = launch_windowed(sandbox, runtime, RESTRICTED, QUIET, full_wayland=True)
-    assert code == 0 and not any("full_wayland" in s for s in says)
+    assert not manifest.load(store.manifest_path("app")).permissions.full_wayland
 
 
 @pytest.mark.parametrize("display", ["xwayland", "xwayland-rootful"])
-def test_x11_apps_are_refused_too_because_xwayland_is_a_client_of_the_same_socket(sandbox, runtime, display):
-    _, ran, says = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, display=display)
-    assert ran == [] and any("full_wayland" in s for s in says)
+def test_x11_apps_go_through_the_proxy_too_because_xwayland_is_a_client_of_the_same_socket(sandbox, runtime, display):
+    code, _, _, proxies = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, display=display)
+    assert code == 0 and len(proxies) == 1
 
 
-def test_a_headless_app_needs_no_wayland_socket_and_is_not_checked(sandbox, runtime):
-    code, _, says = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, display="none")
-    assert code == 0 and not any("full_wayland" in s for s in says)
+def test_a_headless_app_needs_no_wayland_socket_and_no_proxy(sandbox, runtime):
+    code, _, says, proxies = launch_windowed(sandbox, runtime, NO_RESTRICTION, CAPTURE, display="none")
+    assert code == 0 and proxies == [] and not any("Wayland" in s for s in says)
 
 
 def test_prepare_holds_the_app_lock(h, monkeypatch):

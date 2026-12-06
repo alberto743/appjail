@@ -223,11 +223,26 @@ def test_what_acts_on_the_shell_or_the_desktop_is_not_allowed():
         assert wayland.privileged({name}) == {"windows": [name]}
 
 
-@pytest.mark.parametrize("name", ["ext_idle_notifier_v1", "wp_drm_lease_device_v1", "zwp_pointer_constraints_v1",
+@pytest.mark.parametrize("name", ["ext_idle_notifier_v1", "zwp_pointer_constraints_v1",
                                   "zwp_keyboard_shortcuts_inhibit_manager_v1", "ext_output_image_capture_source_manager_v1"])
 def test_the_globals_allowed_after_a_decision_stay_allowed(name):
     """docs/decisions/desktop/wayland-allowlist.md names these; moving one means changing the docs and refusing compositors."""
     assert name in wayland.ALLOWED
+
+
+def test_the_drm_lease_device_is_hidden_since_the_proxy_can_hide_it():
+    """An accepted limit while appjail could only refuse a whole socket (it would have refused all of GNOME); the proxy
+    hides it instead (docs/decisions/desktop/wayland-proxy.md)."""
+    assert wayland.privileged({"wp_drm_lease_device_v1"}) == {"devices": ["wp_drm_lease_device_v1"]}
+
+
+def test_the_version_caps_name_a_reviewed_version_and_where_it_was_read():
+    for name, (cap, read) in wayland.REVIEWED.items():
+        assert name in wayland.ALLOWED, name
+        assert isinstance(cap, int) and cap >= 1 and read, name
+    pol = wayland.policy()
+    assert pol["caps"] == {name: cap for name, (cap, _) in wayland.REVIEWED.items()}
+    assert set(pol["allowed"]) == wayland.ALLOWED and pol["full"] is False and wayland.policy(True)["full"] is True
 
 
 def test_the_survey_tool_counts_what_the_rule_counts_and_names_what_it_adds():
@@ -264,12 +279,49 @@ def measured():
     return out
 
 
+def saved_registries():
+    """(label, {interface: version}) of every socket read in the saved surveys, the compositor's own and the restricted one."""
+    out = []
+    for results in sorted(ASSESSMENT.glob("results-*.json")):
+        survey = json.loads(results.read_text())
+        for name, entry in survey["compositors"].items():
+            w = entry.get("wayland") or {}
+            for which in ("full", "restricted"):
+                found = w.get(which)
+                if isinstance(found, dict):
+                    out.append((f"{survey['distro']['id']}-{survey['distro']['version']}-{name}-{which}", found))
+    return out
+
+
 @pytest.mark.skipif(not ASSESSMENT.is_dir(), reason="the measurements are not in this tree")
 @pytest.mark.parametrize(("label", "names", "decided"), measured(), ids=[m[0] for m in measured()])
-def test_the_rule_matches_the_registries_measured_on_real_compositors(label, names, decided):
-    """The registries are those of real compositors on Debian 13, Ubuntu 26.04 and Fedora 45; `decided` is what option A decided when it
-    was run live against them: GNOME, sway, labwc and Hyprland 0.55 run; KWin, Cinnamon 6.8, Wayfire, Cage and Weston are refused."""
-    assert bool(wayland.privileged(names)) == (decided == "refuse")
+def test_the_old_refusal_matches_the_registries_measured_on_real_compositors(label, names, decided):
+    """The registries are those of real compositors on Debian 13, Ubuntu 26.04 and Fedora 45; `decided` is what the rule decided
+    when it refused whole sockets and was run live against them (rule-a-*.json, kept as the record). The drm lease device was
+    an accepted limit then and is hidden now: leaving it out, the classification has not moved."""
+    assert bool(wayland.privileged(names - {"wp_drm_lease_device_v1"})) == (decided == "refuse")
+
+
+@pytest.mark.skipif(not ASSESSMENT.is_dir(), reason="the measurements are not in this tree")
+def test_the_proxy_shows_nothing_privileged_and_nothing_above_a_reviewed_version_from_any_saved_registry():
+    """Replays every saved registry through the proxy's policy. A compositor that lists a sensitive interface above its cap
+    fails here: review the new version (wayland.REVIEWED) before raising the cap."""
+    from appjail import wlproxy
+    policy = wlproxy.Policy(wayland.policy())
+    registries = saved_registries()
+    assert registries, "no registry with versions found in the saved results"
+    above = []
+    for label, found in registries:
+        shown = {name: policy.shown(name, version) for name, version in found.items()}
+        visible = {name for name, version in shown.items() if version}
+        assert not wayland.privileged(visible), label
+        assert "wp_drm_lease_device_v1" not in visible, label
+        if "wl_compositor" in found:
+            assert "wl_compositor" in visible, label
+        for name, (cap, _read) in wayland.REVIEWED.items():
+            if found.get(name, 0) > cap:
+                above.append(f"{label}: {name} {found[name]} > {cap}")
+    assert not above, "review these versions: " + "; ".join(above)
 
 
 @pytest.mark.skipif(not ASSESSMENT.is_dir(), reason="the measurements are not in this tree")

@@ -109,9 +109,10 @@ RISKY_GRANTS = (("network", "network access (outbound only, off the host's loopb
                 ("network_host", "the host's own network, including services bound to localhost"), ("portals", "portals"),
                 ("mic", "access to the microphone"), ("camera", "access to the camera (the video capture devices)"),
                 ("userns", "nested user namespaces (weakens the kernel-level isolation: needed by Electron/Chromium sandboxes)"),
-                ("full_wayland", ("running on a compositor whose Wayland socket for the app still lists privileged interfaces "
-                                  "(the app may then capture the screen, inject input, read the clipboard without focus or control "
-                                  "other windows, depending on the compositor); a socket that lists none is unaffected")),
+                ("full_wayland", ("the privileged Wayland interfaces the compositor lists for the app, which appjail's proxy "
+                                  "otherwise hides (the app may then capture the screen, inject input, read the clipboard without "
+                                  "focus or control other windows, depending on the compositor); a socket that lists none is "
+                                  "unaffected")),
                 ("raw_terminal", ("your terminal as it is: what the app prints is not cleaned, so it can set your clipboard or "
                                   "window title, rewrite the screen and make the terminal type replies into your input, and it "
                                   "can read what you type in that terminal")),

@@ -30,8 +30,8 @@ Giving a jailed app that server would give it every other X11 app.
   server's windows are never shown there. `display = xwayland-rootful` starts Xwayland with one window of its own, of
   the size `display_size` (default 1280x800), and runs `openbox` inside the jail for stacking, focus, decorations and
   the cursor. The mode is chosen by you, never automatically.
-- **The same Wayland rule.** Xwayland connects to the app's Wayland socket, so the [registry rule](wayland.md) applies
-  to X11-only apps as it does to native ones.
+- **The same Wayland filter.** Xwayland connects to the app's Wayland socket, which the [filtering proxy](wayland.md)
+  serves, so X11-only apps are filtered as native ones are.
 
 ## Connections
 

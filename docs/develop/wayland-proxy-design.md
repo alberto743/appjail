@@ -1,10 +1,12 @@
 # A filtering Wayland proxy: design
 
-A design, not a decision. Nothing here is built, and the item stays deferred in
-[Deferred and planned work](../decisions/deferred.md) until the maintainer decides. Today's behaviour is on
-[Wayland](../understand/desktop/wayland.md) and the rule it applies on
-[Unknown Wayland interfaces are refused](../decisions/desktop/wayland-allowlist.md). Written in December 2026, after KDE
-answered that KWin keeps its privileged globals on restricted sockets by design.
+The design of work approved by the maintainer in December 2026, kept as the record of how it was planned. It is built:
+the decision is [Wayland goes through a filtering proxy](../decisions/desktop/wayland-proxy.md), and the behaviour is
+described on [Wayland](../understand/desktop/wayland.md). Four things changed while building it (listed on the decision
+page): every `gtk_surface1.present` is dropped, not only those with the timestamp 0; the proxy connects to the
+compositor once per client, through the socket bound read-only into its jail; `run` makes the listening socket and hands
+it over; and `run --verbose` is the verbose log. Written in December 2026, after KDE answered that KWin keeps its
+privileged globals on restricted sockets by design.
 
 ## The problem
 
@@ -100,7 +102,8 @@ The benchmark answers the performance question
 
 - In pure Python, a pass-through costs 2 to 3 % of one core for a client at the display's rate and adds 0.02 ms to a
   round trip.
-- It reaches its limit at about 37,000 messages a second.
+- It reached its limit at about 37,000 messages a second in that measurement (52,000 at 22 % of a core when repeated
+  on an idle machine).
 - The lookups per message that a filter adds are small next to the framing measured there.
 
 | Language | For | Against |

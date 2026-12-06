@@ -23,6 +23,9 @@ NEVER = {
     "--raw": "a run started from the window has no terminal to hand over (its output is shown in the pane)",
     "--all": "the Search tab's `all` check box reads the index itself",
     "--version": "the Version button runs `version`",
+    "--unfiltered-wayland": "it lifts the Wayland filter: a choice made on a command line, one run at a time, never a "
+                            "button",
+    "--verbose": "the proxy's own log lines are for a terminal; the window shows the app's output",
 }
 
 # Known gaps: the window cannot send these yet. An entry goes when the window gains the option (the test says so).

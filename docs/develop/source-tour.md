@@ -85,7 +85,8 @@ app ends or a step fails.
 4. `limits.check`: an app with memory, CPU or process limits is refused unless a systemd scope can be started.
 5. `network_host` without Landlock is refused (`landlock.available`).
 6. Display: `wayland.RestrictedSocket` (a restricted socket when the compositor offers one), then
-   `runner._check_wayland_socket` (`wayland.privileged`): the registry rule, before anything else is started.
+   `runner._wayland_socket`: `wayland.FilteringProxy` starts `wlproxy.py` in a jail of its own in front of it, with
+   `wayland.policy` (the allowed names, the version caps, `full_wayland`); `--unfiltered-wayland` skips it for one run.
 7. `runner._private_audio` (`audiomode.resolve`, `audiojail.PrivateAudio`): the private audio graph, or the fallback.
 8. `runner._seccomp_filter` (`seccomp.program`): the filter, in memory or, behind `pasta`, in a private file; and the
    lifeline (`jail.Lifeline`).

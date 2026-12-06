@@ -15,7 +15,7 @@ pieces depend on each other. To follow the code itself, command by command, read
 | Policy, no I/O | `grants.py` (what may be granted), `valid.py` (value checks), `manifest.py` (schema, parser, writer) |
 | Permission options | `permargs.py` (the options of `add` and `perms`, their summaries and warnings; it also checks that `pasta` and Landlock exist) |
 | Jails | `jail.py` (helper jails, `pasta`), `runtimejail.py` (the app jail), `seccomp.py`, `landlock.py`, `reopen.py`, `linger.py`, `relay.py` |
-| Running | `runner.py` (verify, prepare, launch), `treecheck.py` (the check by metadata before a start), `limits.py` (the systemd user scope that holds the memory, CPU and task limits), `termfilter.py` (cleans an app's terminal output), `wayland.py`, `dbusproxy.py`, `portal.py`, `audiomode.py`, `audiojail.py` |
+| Running | `runner.py` (verify, prepare, launch), `treecheck.py` (the check by metadata before a start), `limits.py` (the systemd user scope that holds the memory, CPU and task limits), `termfilter.py` (cleans an app's terminal output), `wayland.py`, `wlproxy.py` (the filtering Wayland proxy, run alone in its jail), `dbusproxy.py`, `portal.py`, `audiomode.py`, `audiojail.py` |
 | Acquiring | `github.py`, `fetcher.py` (runs inside the download jail), `appimage.py`, `attest.py`, `snappy.py`, `tools.py` |
 | Updates and state | `updater.py`, `history.py`, `store.py` (paths, atomic writes, staging, per-app lock) |
 | Desktop | `desktop.py`, `pngclean.py` |
@@ -75,7 +75,7 @@ Explained in [Desktop access](../understand/desktop/index.md); decisions in
 | Concept | Mechanism | Code | Tests | User surface | Decisions / limits |
 |---|---|---|---|---|---|
 | **Wayland** (client/compositor, registry of globals, protocols as interfaces) | the app gets a Wayland socket as its only display | `wayland.py`, `runtimejail._wayland_args` | `test_wayland.py` | `display = wayland` | |
-| **Privileged Wayland protocols** (screencopy, virtual input, data-control, foreign toplevel, layer shell, ...) | registry rule: refuse privileged or unknown globals unless `full_wayland`; `PRIVILEGED` and `RATIONALE` tables | `wayland.privileged` | `test_wayland.py` (replayed registries) | `--allow full_wayland`, refusal messages | measured on twelve compositors; KWin refused |
+| **Privileged Wayland protocols** (screencopy, virtual input, data-control, foreign toplevel, layer shell, ...) | the filtering proxy hides privileged or unknown globals unless `full_wayland`, caps the sensitive versions, drops the focus requests; `PRIVILEGED`, `RATIONALE` and `REVIEWED` tables | `wayland.privileged`, `wayland.policy`, `wayland.FilteringProxy`, `wlproxy.py` | `test_wayland.py` (replayed registries), `test_wlproxy.py` (streams, fuzzing, a real compositor) | `--allow full_wayland`, `run --verbose`, `run --unfiltered-wayland` | measured on twelve compositors |
 | **`wp_security_context_v1`** | restricted socket per app with engine `appjail` and app id | `wayland.RestrictedSocket` | `test_wayland.py` | | not sufficient alone (KWin, Hyprland 0.53) |
 | **Compositor assessment** | measured registries and real clients; saved results drive tests | `tests/compositors/` | `test_assessment.py` | Wayland compositors page | headless only |
 | **X11 and its lack of isolation** | host X socket never bound; private `/tmp` | `runtimejail.runtime_args` | `test_runner_jail.py` | | Flatpak-style X socket rejected |
@@ -138,9 +138,9 @@ Decisions in [Project](../decisions/project/index.md).
   user namespace is why the ids are restored; `--die-with-parent` not reaching past pasta is why the lifeline exists.
 - **`network_host`** = host namespace → host abstract sockets reachable → Landlock abstract scope required → refused
   without ABI 6. Landlock is not applied behind pasta because pasta refuses `no_new_privs`.
-- **Display**: Wayland socket → registry rule (privileged and unknown globals) → `full_wayland`; Xwayland runs *on* that
-  socket, so the rule protects X11-only apps too; Landlock or the private network namespace keeps the host X server
-  unreachable.
+- **Display**: Wayland socket → filtering proxy (privileged and unknown globals hidden) → `full_wayland` shows
+  them; Xwayland runs *on* the proxy's socket, so the filter protects X11-only apps too; Landlock or the private
+  network namespace keeps the host X server unreachable.
 - **Desktop privilege moves to D-Bus where Wayland hides it**: GNOME and Cinnamon expose capture and input on the bus,
   so the refused D-Bus names are part of the display defence; one granted name reaches its whole connection, hence
   confined services and the owner check.

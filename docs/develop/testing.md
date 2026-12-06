@@ -194,6 +194,36 @@ window's look changes, take them again and replace those in `docs/assets/screens
 - **Tampering:** a changed pin, stored AppImage or extracted tree makes `run` refuse; a changed digest on `update` is a
   new candidate; a granted file, folder or parent folder swapped for a symbolic link just before the jail starts does
   not reach its target, with and without `pasta`.
+- **The Wayland proxy, both implementations** (`wlproxy.py` and the C++ prototype in `native/wlfilter/`, built when
+  `g++` is installed):
+    - `tests/test_wlproxy.py` runs the filter on byte streams, hostile and fuzzed ones included. It also runs both
+      implementations over the same streams and checks that they agree.
+    - `tests/test_wlproxy_synth.py` puts each implementation between synthetic peers (`tests/wlsynth.py`): a server
+      that speaks the wire protocol and takes commands, and clients that check what comes out. It checks:
+        - **consistency:** the registry against the policy, for random globals announced and removed, and every
+          outcome of a bind;
+        - **coherence:** bytes and file descriptors pass exactly and in order, cut anywhere; the focus requests are
+          dropped only on their own objects; an id freed by `delete_id` is forgotten;
+        - **robustness:**
+            - the largest message and the most descriptors pass, and one more closes;
+            - a client or a compositor that does not read is held back alone, with bounded memory, bounded
+              descriptors (one with every small message) and small writes that do not cost many times their bytes;
+            - a proxy out of file descriptors (`prlimit`) refuses connections, says so, does not spin, and serves again
+              when some end;
+            - peers that close, hang up or are refused stall no one, and a compositor's error still reaches its client;
+            - the close pipe ends the proxy at once;
+            - 1800 connections leave no descriptor behind;
+            - fuzzed sessions over real sockets end alike in both implementations (of one that ends, only that: which
+              messages before the offending one were forwarded depends on where the kernel cut the reads);
+            - the same in the jail `run` gives the proxy.
+    - In the `*-compositors` guests:
+        - `tests/compositors/proxy.py` runs both implementations, jailed, in front of every compositor. It checks the
+          registry, real clients (GTK 3, Qt 6, Xwayland), a guessed bind, the focus requests, and capture, typing and
+          the clipboard.
+        - `tests/compositors/synth.py` runs Python clients that speak the protocol, straight and through each
+          implementation. They draw windows in shm buffers, reuse freed ids (a `gtk_surface1` id as a `wl_surface`),
+          receive the compositor's own errors, and open many connections, malformed ones among them.
+        - Results: `docs/compositor-assessment/proxy-*.json` and `proxy-synth-*.json`.
 - **Policy:** the compositor registries measured on real compositors are replayed against the Wayland rule; the seccomp
   table is checked against the kernel's header; the documentation is checked against the parser (every command and
   option documented), for lines over 120 columns, and against the policy lists ([policy lists](../reference/policy.md)).
@@ -204,8 +234,8 @@ window's look changes, take them again and replace those in `docs/assets/screens
   ([the PulseAudio decision](../decisions/desktop/pulseaudio.md)). `tests/hostview/` is the same for the
   [host-view evidence](host-view-evidence.md): real apps traced
   in appjail's jail with four variants of the system view. `tests/bench/bench.py` (`APPJAIL_BENCH=1`) times the checks
-  before every run, a launch, the terminal filter, the catalog and a pass-through Wayland proxy, for the
-  [performance evidence](performance-evidence.md).
+  before every run, a launch, the terminal filter, the catalog, a pass-through Wayland proxy and both implementations
+  of the filtering one (`synth`), for the [performance evidence](performance-evidence.md).
 - What is not verified yet is listed in [Deferred and planned work](../decisions/deferred.md#not-yet-verified).
 
 ## Test conventions

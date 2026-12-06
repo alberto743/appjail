@@ -10,8 +10,10 @@ Run by hand in a test guest, never on the host and never in the suite:
 Sections: prepare (the hashes checked before every run, on the apps installed in the guest), launch (the phases of
 `run` until the jail would start, under a headless weston), termfilter (the cleaning of an app's terminal output),
 catalog (parsing and searching a catalog the size of appjail-db's), wlproxy (a pass-through Wayland proxy in pure
-Python, the price of a filtering proxy written in the standard library). `--cold` drops the page cache before each
-repetition of `prepare` (sudo inside the guest).
+Python, the price of a filtering proxy written in the standard library), wlfilter (the filtering proxy itself,
+src/appjail/wlproxy.py, against that pass-through; `--native PROGRAM` adds the C++ prototype), synth (both proxies
+between the synthetic peers of tests/wlsynth.py: start, latency, throughput, CPU and memory, as a table). `--cold` drops the
+page cache before each repetition of `prepare` (sudo inside the guest).
 """
 
 import argparse
@@ -503,6 +505,293 @@ def bench_wlproxy(seconds, n_sync):
                   f"CPU {res['cpu'] / seconds:.1%} of one core")
 
 
+# -- wlfilter ----------------------------------------------------------------------------------------------------------
+
+WLPROXY = Path(__file__).resolve().parents[2] / "src" / "appjail" / "wlproxy.py"
+
+
+def proc_cpu(pid):
+    """Seconds of CPU a process used so far (utime + stime of /proc/PID/stat)."""
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+@contextlib.contextmanager
+def filter_proxy(rt, upstream_name, name, command=None):
+    """The real filtering proxy, wlproxy.py (or `command`, a program with the same arguments: the C++ prototype), outside
+    a jail: the jail costs nothing per message. Yields a dict that gets its CPU seconds when it stops."""
+    from appjail import wayland
+    path = rt / name
+    with contextlib.suppress(FileNotFoundError):
+        path.unlink()
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(path))
+    listener.listen(64)
+    close_r, close_w = os.pipe()
+    ready_r, ready_w = os.pipe()
+    argv = [*(command or [sys.executable, "-I", "-S", str(WLPROXY)]), json.dumps(wayland.policy()),
+            str(listener.fileno()), str(rt / upstream_name), str(close_r), str(ready_w)]
+    proc = subprocess.Popen(argv, pass_fds=(listener.fileno(), close_r, ready_w), stderr=subprocess.DEVNULL)
+    listener.close()
+    os.close(close_r)
+    os.close(ready_w)
+    if os.read(ready_r, 1) != b"1":
+        raise SystemExit(f"the proxy did not start: {argv[0]}")
+    os.close(ready_r)
+    result = {}
+    try:
+        yield result
+    finally:
+        result["cpu"] = proc_cpu(proc.pid)
+        os.close(close_w)
+        proc.wait(timeout=10)
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+
+
+def bench_wlfilter(seconds, n_sync, command=None, label="wlproxy.py"):
+    """The filter itself against the pass-through of `wlproxy`: what deciding per message adds."""
+    print(f"\n== wlfilter: the filtering proxy ({label}) against the pass-through (headless weston, gl renderer, llvmpipe)")
+    with weston("bench-wl", renderer="gl") as rt:
+        with proxy(rt, "bench-wl", "bench-wl-pass"):
+            row("sync round trip, pass-through", sync_roundtrips(rt / "bench-wl-pass", n_sync), "ms")
+        with filter_proxy(rt, "bench-wl", "bench-wl-filter", command):
+            row("sync round trip, filter", sync_roundtrips(rt / "bench-wl-filter", n_sync), "ms")
+
+        direct = egl_fps(rt, "bench-wl", seconds)
+        with proxy(rt, "bench-wl", "bench-wl-pass") as res:
+            passed = egl_fps(rt, "bench-wl-pass", seconds)
+        with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
+            filtered = egl_fps(rt, "bench-wl-filter", seconds)
+        print(f"  weston-simple-egl -b (no vsync)  direct {direct:7.0f} fps   pass-through {passed:7.0f} fps "
+              f"({passed / direct:.0%}, CPU {res['cpu'] / seconds:.0%})   filter {filtered:7.0f} fps "
+              f"({filtered / direct:.0%}, CPU {fres['cpu'] / seconds:.0%})")
+
+        for name, cmd in (("weston-simple-shm (vsync)", ["weston-simple-shm"]),
+                          ("weston-simple-egl (vsync)", ["weston-simple-egl"])):
+            with proxy(rt, "bench-wl", "bench-wl-pass") as res:
+                client_cpu(cmd, rt, "bench-wl-pass", seconds)
+            with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
+                client_cpu(cmd, rt, "bench-wl-filter", seconds)
+            print(f"  {name:32s} pass-through CPU {res['cpu'] / seconds:.1%}   filter CPU "
+                  f"{fres['cpu'] / seconds:.1%} of one core")
+
+
+# -- synth: both proxies between synthetic peers -------------------------------------------------------------------------
+
+SYNTH_GLOBALS = [(1, "wl_compositor", 6), (2, "wl_shm", 2), (3, "xdg_wm_base", 7), (4, "zwlr_screencopy_manager_v1", 3),
+                 (5, "gtk_shell1", 6), (6, "wl_seat", 9), (7, "wl_data_device_manager", 3), (8, "wl_output", 4)]
+
+
+def synth_server(path):
+    """tests/wlsynth.py's server in a process of its own (so the client and the server do not share a GIL)."""
+    root = Path(__file__).resolve().parents[2]
+    proc = subprocess.Popen([sys.executable, "-m", "tests.wlsynth", "serve", str(path), json.dumps(SYNTH_GLOBALS)], cwd=root,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    if proc.stdout.readline().strip() != "ready":
+        raise SystemExit("the synthetic server did not start")
+    return proc
+
+
+def synth_workloads(path, proxy, ws, quick=False):
+    """{workload: {"time": seconds or samples, "cpu": proxy CPU seconds, ...}} of one socket (the server's or a proxy's)."""
+    out = {}
+    cpu = proxy.cpu if proxy else (lambda: 0.0)
+    scale = 4 if quick else 1
+
+    def measure(name, fn, **extra):
+        c0, t0 = cpu(), time.perf_counter()
+        value = fn()
+        out[name] = {"wall": time.perf_counter() - t0, "cpu": cpu() - c0, "value": value, **extra}
+
+    def connections():
+        samples = []
+        for _ in range(300 // scale):
+            t = time.perf_counter()
+            with ws.Peer(path) as c:
+                c.send(ws.get_registry(2))
+                assert c.roundtrip() is not None
+            samples.append(time.perf_counter() - t)
+        return samples
+    measure("connect", connections, count=300 // scale)
+
+    def roundtrips():
+        samples = []
+        with ws.Peer(path) as c:
+            for i in range(5000 // scale):
+                t = time.perf_counter()
+                c.send(ws.sync(10 + i % 1000))
+                c.until(lambda m, cb=10 + i % 1000: any(o == 1 and op == 1 and struct.unpack_from("=I", b)[0] == cb for o, op, b in m))
+                samples.append(time.perf_counter() - t)
+        return samples
+    measure("sync", roundtrips, count=5000 // scale)
+
+    def requests(count, size):
+        one = ws.message(ws.SINK_BASE, 0, bytes(size - 8))
+        data = one * count
+        with ws.Peer(path, timeout=120) as c:
+            c.send(ws.get_registry(2))
+            c.roundtrip()
+            t = time.perf_counter()
+            c.sock.sendall(data)
+            assert c.roundtrip(timeout=120) is not None
+            return time.perf_counter() - t
+    measure("small requests", lambda: requests(2000000 // scale, 16), count=2000000 // scale, bytes=16 * 2000000 // scale)
+    measure("bulk requests", lambda: requests(65536 // scale, 4096), count=65536 // scale, bytes=4096 * 65536 // scale)
+
+    def events(count, size):
+        with ws.Peer(path, timeout=120) as c:
+            t = time.perf_counter()
+            c.send(ws.flood(ws.COMMAND_BASE, count, size))
+            want, got, buf = count * size, 0, bytearray(1 << 20)
+            while got < want:
+                n = c.sock.recv_into(buf)
+                if not n:
+                    raise SystemExit("the flood ended early")
+                got += n
+            return time.perf_counter() - t
+    measure("bulk events", lambda: events(65536 // scale, 4096), count=65536 // scale, bytes=4096 * 65536 // scale)
+
+    def fd_echoes(count, window=200):
+        r, w = os.pipe()
+        try:
+            with ws.Peer(path, timeout=60) as c:
+                t = time.perf_counter()
+                done = 0
+                while done < count:
+                    for _ in range(window):
+                        c.send(ws.echo(ws.COMMAND_BASE, 1), (r,))
+                    got = c.until(lambda m: len(m) >= window)
+                    assert got is not None and len(got) == window
+                    for _pos, fd in c.fds:
+                        os.close(fd)
+                    c.fds = []
+                    done += window
+                return time.perf_counter() - t
+        finally:
+            os.close(r)
+            os.close(w)
+    measure("fd passing", lambda: fd_echoes(20000 // scale), count=20000 // scale)
+
+    def parallel(clients=16, count=200000 // scale):
+        data = ws.message(ws.SINK_BASE, 0, bytes(8)) * count
+        peers = [ws.Peer(path, timeout=120) for _ in range(clients)]
+
+        def one(c):
+            c.sock.sendall(data)
+            assert c.roundtrip(timeout=120) is not None
+        t = time.perf_counter()
+        with ThreadPoolExecutor(clients) as pool:
+            list(pool.map(one, peers))
+        took = time.perf_counter() - t
+        for c in peers:
+            c.close()
+        return took
+    measure("16 clients at once", parallel, count=16 * 200000 // scale, bytes=16 * 16 * 200000 // scale)
+    return out
+
+
+def bench_synth(native, quick=False, out_path=None):
+    """Both proxies (unjailed: the jail costs nothing per message) against the synthetic server, and their start in
+    the jail `run` gives them. Prints a table; with out_path, the numbers as JSON."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from appjail import wayland
+    from tests import wlsynth as ws
+    print("\n== synth: the filtering proxy between synthetic peers (tests/wlsynth.py)")
+    impls = {"direct": None, "python": ws.command("python")}
+    if native:
+        impls["c++"] = [str(Path(native).resolve())]
+    results = {}
+    d = Path(tempfile.mkdtemp(prefix="wlb", dir="/tmp"))
+    server = synth_server(d / "server")
+    try:
+        for name, argv in impls.items():
+            r = results[name] = {}
+            if argv is None:
+                r["work"] = synth_workloads(d / "server", None, ws, quick)
+                continue
+            starts = []
+            for _ in range(10):
+                with ws.ProxyProcess(argv, d / "server", d) as p:
+                    starts.append(p.started_in)
+            r["start"] = statistics.median(starts)
+            rt = d / f"rt-{name}"
+            rt.mkdir(mode=0o700)
+            jailed = []
+            for _ in range(5):
+                t = time.perf_counter()
+                with wayland.FilteringProxy(d / "server", str(rt), warn=lambda *_: None,
+                                            program=None if name == "python" else argv[0]) as path:
+                    jailed.append(time.perf_counter() - t)
+                    with ws.Peer(path) as c:
+                        c.send(ws.get_registry(2))
+                        assert c.roundtrip() is not None
+            r["start_jailed"] = statistics.median(jailed)
+            with ws.ProxyProcess(argv, d / "server", d) as p:
+                r["rss_idle"] = p.status("VmRSS")
+                r["work"] = synth_workloads(p.path, p, ws, quick)
+                r["rss_peak"] = p.status("VmHWM")
+            print(f"  {name}: measured", flush=True)
+    finally:
+        server.stdin.close()
+        server.wait(10)
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+    print_synth_table(results)
+    if out_path:
+        Path(out_path).write_text(json.dumps(results, indent=1, default=float) + "\n")
+
+
+def print_synth_table(results):
+    names = list(results)
+
+    def cell(name, fn):
+        try:
+            return fn(results[name])
+        except (KeyError, ZeroDivisionError, TypeError):
+            return "–"
+
+    def work(key, fn):
+        return [cell(n, lambda r: fn(r["work"][key])) for n in names]
+
+    def med(samples, scale=1000, digits=2):
+        return f"{statistics.median(samples) * scale:.{digits}f}"
+
+    def p99(samples, scale=1e6):
+        s = sorted(samples)
+        return f"{s[min(len(s) - 1, round(0.99 * (len(s) - 1)))] * scale:.0f}"
+
+    def load(w):
+        return f"{w['cpu'] / w['wall']:.0%}" if w["cpu"] else "–"
+
+    rows = [("**Time**", [""] * len(names)),
+            ("start, to ready (ms)", [cell(n, lambda r: f"{r['start'] * 1000:.1f}") for n in names]),
+            ("start in the jail, to ready (ms)", [cell(n, lambda r: f"{r['start_jailed'] * 1000:.1f}") for n in names]),
+            ("connect + registry round trip, median (ms)", work("connect", lambda w: med(w["value"]))),
+            ("sync round trip, median (µs)", work("sync", lambda w: med(w["value"], 1e6, 0))),
+            ("sync round trip, p99 (µs)", work("sync", lambda w: p99(w["value"]))),
+            ("small requests, 16 B (thousand/s)", work("small requests", lambda w: f"{w['count'] / w['value'] / 1000:.0f}")),
+            ("bulk requests, 4 KiB (MiB/s)", work("bulk requests", lambda w: f"{w['bytes'] / w['value'] / MB:.0f}")),
+            ("bulk events, 4 KiB (MiB/s)", work("bulk events", lambda w: f"{w['bytes'] / w['value'] / MB:.0f}")),
+            ("messages with an fd (thousand/s)", work("fd passing", lambda w: f"{w['count'] / w['value'] / 1000:.1f}")),
+            ("16 clients at once, 16 B (thousand/s)", work("16 clients at once", lambda w: f"{w['count'] / w['value'] / 1000:.0f}")),
+            ("**Load of the proxy**", [""] * len(names)),
+            ("CPU per small request (µs)", work("small requests", lambda w: f"{w['cpu'] / w['count'] * 1e6:.2f}" if w["cpu"] else "–")),
+            ("CPU per GiB of bulk requests (s)", work("bulk requests", lambda w: f"{w['cpu'] / (w['bytes'] / 1024 / MB):.2f}" if w["cpu"] else "–")),
+            ("CPU per GiB of bulk events (s)", work("bulk events", lambda w: f"{w['cpu'] / (w['bytes'] / 1024 / MB):.2f}" if w["cpu"] else "–")),
+            ("CPU per message with an fd (µs)", work("fd passing", lambda w: f"{w['cpu'] / w['count'] * 1e6:.1f}" if w["cpu"] else "–")),
+            ("CPU during small requests (% of one core)", work("small requests", load)),
+            ("CPU during bulk events (% of one core)", work("bulk events", load)),
+            ("CPU during 16 clients (% of one core)", work("16 clients at once", load)),
+            ("CPU during sync round trips (% of one core)", work("sync", load)),
+            ("memory idle, RSS (MiB)", [cell(n, lambda r: f"{r['rss_idle'] / 1024:.1f}") for n in names]),
+            ("memory peak, RSS (MiB)", [cell(n, lambda r: f"{r['rss_peak'] / 1024:.1f}") for n in names])]
+    print("\n| | " + " | ".join(names) + " |")
+    print("|---|" + "---:|" * len(names))
+    for label, cells in rows:
+        print(f"| {label} | " + " | ".join(cells) + " |")
+
+
 # -- window ------------------------------------------------------------------------------------------------------------
 
 LAUNCHER = """
@@ -598,7 +887,11 @@ def main():
         raise SystemExit("set APPJAIL_BENCH=1 and run this in a test guest (docs/develop/testing.md)")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sections", nargs="+", choices=["all", "prepare", "launch", "termfilter", "catalog", "wlproxy",
-                                                    "window", "metadata"])
+                                                    "wlfilter", "synth", "window", "metadata"])
+    ap.add_argument("--quick", action="store_true", help="synth: a quarter of each workload")
+    ap.add_argument("--out", help="synth: also write the numbers as JSON to this file")
+    ap.add_argument("--native", metavar="PROGRAM",
+                    help="wlfilter: also measure this program as the filter (the C++ prototype, native/wlfilter/)")
     ap.add_argument("--small-files", type=int, default=20000, help="size of the synthetic tree of `metadata`")
     ap.add_argument("--apps", default="lagrange,obsidian,joplin")
     ap.add_argument("--reps", type=int, default=5)
@@ -627,6 +920,12 @@ def main():
         bench_window(apps, a.reps, a.cold)
     if every or "wlproxy" in s:
         bench_wlproxy(a.seconds, a.sync)
+    if every or "wlfilter" in s:
+        bench_wlfilter(a.seconds, a.sync)
+        if a.native:
+            bench_wlfilter(a.seconds, a.sync, [a.native], label=a.native)
+    if every or "synth" in s:
+        bench_synth(a.native, a.quick, a.out)
 
 
 if __name__ == "__main__":

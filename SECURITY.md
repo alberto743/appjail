@@ -23,7 +23,9 @@ they prefer not to be.
 ## In scope
 
 - An app getting more than its manifest grants: files, D-Bus names, portals, the accessibility bus, sockets, network,
-  devices; or running without a resource limit it was given.
+  devices, a Wayland interface or version the filtering proxy should hide, a request it should drop; or running without
+  a resource limit it was given.
+- A way to crash, hang or get past the Wayland proxy from an app (it parses the app's bytes).
 - A way around the hash, attestation, quarantine, tier-downgrade or owner-change checks of `add` and `update`.
 - Unsafe handling of untrusted data: catalogs, manifests, release metadata, AppImage contents (path traversal, symlinks,
   terminal escape sequences), an app's terminal output without `raw_terminal`, links handed to an app.
@@ -33,10 +35,10 @@ they prefer not to be.
 
 - What the documentation states as limits (the Limits section of each page, and [the
   problem](https://alberto743.github.io/appjail/understand/problem/#what-appjail-does-not-do)): for example an app
-  granted `full_wayland` running although its Wayland socket lists privileged or unknown interfaces, the Wayland
-  interfaces allowed after a decision (such as idle notification, the unprivileged GPU file descriptor GNOME sends to
-  every window, or the keyboard focus any window can take on GNOME and Cinnamon 6.4; see [Unknown Wayland interfaces are
-  refused](https://alberto743.github.io/appjail/decisions/desktop/wayland-allowlist/)), or reaching the LAN with
+  granted `full_wayland` seeing privileged or unknown Wayland interfaces, an app run with `--unfiltered-wayland`, the
+  Wayland interfaces allowed after a decision (such as idle notification, or the D-Bus names `gtk_shell1` hands to
+  GNOME Shell; see [Unknown Wayland interfaces are
+  hidden](https://alberto743.github.io/appjail/decisions/desktop/wayland-allowlist/)), or reaching the LAN with
   `network`. An interface in appjail's allowed list that lets an app act on other apps is in scope. A granted D-Bus name
   outside appjail's confined services reaching the other objects of a process that took it over after the app started is
   a documented limit; reaching another process's objects, a confined service's other objects, or a refused name's owner

@@ -13,6 +13,9 @@ libglx-mesa0          mesa-libGL
 libgl1-mesa-dri       mesa-dri-drivers
 libxkbcommon0         libxkbcommon
 libwayland-client0    libwayland-client
+libwayland-dev        wayland-devel
+wayland-protocols     wayland-protocols-devel
+g++                   gcc-c++
 linux-libc-dev        kernel-headers
 linux-perf            perf
 dbus-bin              dbus-tools dbus-daemon

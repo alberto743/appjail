@@ -6,7 +6,8 @@ the network, and the menu. How it works is explained in [Desktop access](../../u
 | Decision | Covers |
 |---|---|
 | [The Wayland socket is judged by what it lists](wayland-registry.md) | the rule that refuses privileged Wayland interfaces, and KWin |
-| [Unknown Wayland interfaces are refused](wayland-allowlist.md) | the allow list, and the interfaces allowed after a decision |
+| [Unknown Wayland interfaces are hidden](wayland-allowlist.md) | the allow list, and the interfaces allowed after a decision |
+| [Wayland goes through a filtering proxy](wayland-proxy.md) | hide what the app may not have instead of refusing the app; versions capped, focus requests dropped |
 | [X11-only apps on GNOME: rootful Xwayland](xwayland-rootful.md) | a private X server in one window, with openbox |
 | [D-Bus names that are always refused](dbus-refused.md) | the names that hand over the desktop |
 | [One granted name reaches its whole connection](dbus-connection.md) | confined services and the owner check |

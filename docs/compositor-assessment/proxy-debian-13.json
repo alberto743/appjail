@@ -1,0 +1,3193 @@
+{
+ "compositors": {
+  "cage": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "Xwayland did not start: tener() failed\n_XSERVTransMakeAllCOTSServerListeners: server already running\nXwayland glamor: GBM Wayland interfaces not available\nFailed to initialize glamor, falling back to sw\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\n(EE) could not connect to wayland server\n",
+     "ok": false
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "Xwayland did not start: tener() failed\n_XSERVTransMakeAllCOTSServerListeners: server already running\nXwayland glamor: GBM Wayland interfaces not available\nFailed to initialize glamor, falling back to sw\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\n(EE) could not connect to wayland server\n",
+      "ok": false
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "zwlr_export_dmabuf_manager_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "zwlr_export_dmabuf_manager_v1",
+      "zwlr_gamma_control_manager_v1",
+      "zwlr_output_manager_v1",
+      "zwlr_screencopy_manager_v1",
+      "zwlr_virtual_pointer_manager_v1",
+      "zwp_virtual_keyboard_manager_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "xwayland_shell_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zxdg_decoration_manager_v1",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for zwlr_export_dmabuf_manager_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "Xwayland did not start: tener() failed\n_XSERVTransMakeAllCOTSServerListeners: server already running\nXwayland glamor: GBM Wayland interfaces not available\nFailed to initialize glamor, falling back to sw\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\n(EE) could not connect to wayland server\n",
+      "ok": false
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "zwlr_export_dmabuf_manager_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "zwlr_export_dmabuf_manager_v1",
+      "zwlr_gamma_control_manager_v1",
+      "zwlr_output_manager_v1",
+      "zwlr_screencopy_manager_v1",
+      "zwlr_virtual_pointer_manager_v1",
+      "zwp_virtual_keyboard_manager_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "xwayland_shell_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zxdg_decoration_manager_v1",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for zwlr_export_dmabuf_manager_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "cage 0.2.0-2"
+  },
+  "cinnamon": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": "the compositor had ended",
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 892907",
+       "thief_events": [
+        "sent:present 892907"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_primary_selection_device_manager",
+      "gtk_shell1",
+      "gtk_text_input_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shell",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_importer_v1",
+      "zxdg_output_manager_v1",
+      "zxdg_shell_v6"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": false,
+    "warnings": [
+     "Wayland proxy: the compositor refused a connection: Connection refused"
+    ],
+    "wayland_info_agrees": false
+   },
+   "focus_direct": {
+    "status": "ok",
+    "steals_focus": true,
+    "steps": [
+     {
+      "command": "nothing",
+      "thief_events": [],
+      "thief_focused": false,
+      "victim_focused": true
+     },
+     {
+      "command": "present 0",
+      "thief_events": [
+       "sent:present 0",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "present 847805",
+      "thief_events": [
+       "sent:present 847805",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "notify appjail-test;request_focus appjail-test",
+      "thief_events": [
+       "sent:notify appjail-test",
+       "sent:request_focus appjail-test",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     }
+    ]
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wl_shm",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: Failed to connect to a Wayland server: Connection refused\nNote: WAYLAND_DISPLAY is set to wayland-0\n",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 870353",
+       "thief_events": [
+        "sent:present 870353"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_primary_selection_device_manager",
+      "gtk_shell1",
+      "gtk_text_input_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shell",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_importer_v1",
+      "zxdg_output_manager_v1",
+      "zxdg_shell_v6"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": false,
+    "warnings": [
+     "Wayland proxy: the compositor refused a connection: Connection refused",
+     "Wayland proxy: the compositor refused a connection: Connection refused",
+     "Wayland proxy: the compositor refused a connection: Connection refused"
+    ],
+    "wayland_info_agrees": false
+   },
+   "status": "ok",
+   "survived": false,
+   "version": "cinnamon 6.4.10-2+deb13u1"
+  },
+  "gnome-shell": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": false
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 671051",
+       "thief_events": [
+        "sent:present 671051"
+       ],
+       "thief_focused": false,
+       "victim_focused": false
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "wp_drm_lease_device_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "wp_drm_lease_device_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_shell1",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "focus_direct": {
+    "status": "ok",
+    "steals_focus": true,
+    "steps": [
+     {
+      "command": "nothing",
+      "thief_events": [],
+      "thief_focused": false,
+      "victim_focused": false
+     },
+     {
+      "command": "present 0",
+      "thief_events": [
+       "sent:present 0",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "present 596403",
+      "thief_events": [
+       "sent:present 596403"
+      ],
+      "thief_focused": false,
+      "victim_focused": false
+     },
+     {
+      "command": "notify appjail-test;request_focus appjail-test",
+      "thief_events": [
+       "sent:notify appjail-test",
+       "sent:request_focus appjail-test",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     }
+    ]
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": false
+      },
+      {
+       "command": "present 629354",
+       "thief_events": [
+        "sent:present 629354"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": false
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "wp_drm_lease_device_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "wp_drm_lease_device_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_shell1",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "gnome-shell 48.7-0+deb13u2"
+  },
+  "hyprland": {
+   "behind": "restricted",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "warning: zxdg_output_manager_v1 isn't available, guessing the output layout\ncompositor doesn't support wlr-screencopy-un",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "hyprland_surface_manager_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_tag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "warning: zxdg_output_manager_v1 isn't available, guessing the output layout\ncompositor doesn't support wlr-screencopy-un",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "hyprland_surface_manager_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_tag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "hyprland 0.55.2+ds-1~bpo13+1"
+  },
+  "kwin": {
+   "behind": "restricted",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "kde_external_brightness_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "kde_external_brightness_v1",
+      "kde_output_management_v2",
+      "kde_screen_edge_manager_v1",
+      "org_kde_kwin_appmenu_manager",
+      "org_kde_kwin_dpms_manager",
+      "org_kde_plasma_shell",
+      "org_kde_plasma_virtual_desktop_management",
+      "zwlr_data_control_manager_v1",
+      "zwlr_layer_shell_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "frog_color_management_factory_v1",
+      "kde_output_device_v2",
+      "kde_output_order_v1",
+      "org_kde_kwin_idle",
+      "org_kde_kwin_server_decoration_manager",
+      "org_kde_kwin_server_decoration_palette_manager",
+      "org_kde_kwin_shadow_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_linux_drm_syncobj_manager_v1",
+      "wp_presentation",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_toplevel_icon_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for kde_external_brightness_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "kde_external_brightness_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "kde_external_brightness_v1",
+      "kde_output_management_v2",
+      "kde_screen_edge_manager_v1",
+      "org_kde_kwin_appmenu_manager",
+      "org_kde_kwin_dpms_manager",
+      "org_kde_plasma_shell",
+      "org_kde_plasma_virtual_desktop_management",
+      "zwlr_data_control_manager_v1",
+      "zwlr_layer_shell_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "frog_color_management_factory_v1",
+      "kde_output_device_v2",
+      "kde_output_order_v1",
+      "org_kde_kwin_idle",
+      "org_kde_kwin_server_decoration_manager",
+      "org_kde_kwin_server_decoration_palette_manager",
+      "org_kde_kwin_shadow_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_linux_drm_syncobj_manager_v1",
+      "wp_presentation",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_toplevel_icon_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for kde_external_brightness_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "kwin-wayland 4:6.3.6-1+deb13u1"
+  },
+  "labwc": {
+   "behind": "restricted",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "Command '['wl-paste', '--no-newline']' timed out after 10 seconds",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_wm_base",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "Command '['wl-paste', '--no-newline']' timed out after 10 seconds",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_wm_base",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "labwc 0.8.3-1"
+  },
+  "muffin": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": "the compositor had ended",
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 780452",
+       "thief_events": [
+        "sent:present 780452"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_primary_selection_device_manager",
+      "gtk_shell1",
+      "gtk_text_input_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shell",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_importer_v1",
+      "zxdg_output_manager_v1",
+      "zxdg_shell_v6"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": false,
+    "warnings": [
+     "Wayland proxy: the compositor refused a connection: Connection refused"
+    ],
+    "wayland_info_agrees": false
+   },
+   "focus_direct": {
+    "status": "ok",
+    "steals_focus": true,
+    "steps": [
+     {
+      "command": "nothing",
+      "thief_events": [],
+      "thief_focused": false,
+      "victim_focused": true
+     },
+     {
+      "command": "present 0",
+      "thief_events": [
+       "sent:present 0",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "present 735311",
+      "thief_events": [
+       "sent:present 735311",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "notify appjail-test;request_focus appjail-test",
+      "thief_events": [
+       "sent:notify appjail-test",
+       "sent:request_focus appjail-test",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     }
+    ]
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wl_shm",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: Failed to connect to a Wayland server: Connection refused\nNote: WAYLAND_DISPLAY is set to wayland-0\n",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 757890",
+       "thief_events": [
+        "sent:present 757890"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_primary_selection_device_manager",
+      "gtk_shell1",
+      "gtk_text_input_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shell",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_importer_v1",
+      "zxdg_output_manager_v1",
+      "zxdg_shell_v6"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": false,
+    "warnings": [
+     "Wayland proxy: the compositor refused a connection: Connection refused",
+     "Wayland proxy: the compositor refused a connection: Connection refused",
+     "Wayland proxy: the compositor refused a connection: Connection refused"
+    ],
+    "wayland_info_agrees": false
+   },
+   "status": "ok",
+   "survived": false,
+   "version": "muffin 6.4.1-1"
+  },
+  "mutter": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 519011",
+       "thief_events": [
+        "sent:present 519011"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "wp_drm_lease_device_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "wp_drm_lease_device_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_shell1",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "focus_direct": {
+    "status": "ok",
+    "steals_focus": true,
+    "steps": [
+     {
+      "command": "nothing",
+      "thief_events": [],
+      "thief_focused": false,
+      "victim_focused": true
+     },
+     {
+      "command": "present 0",
+      "thief_events": [
+       "sent:present 0",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "present 471806",
+      "thief_events": [
+       "sent:present 471806",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "notify appjail-test;request_focus appjail-test",
+      "thief_events": [
+       "sent:notify appjail-test",
+       "sent:request_focus appjail-test",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     }
+    ]
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 495413",
+       "thief_events": [
+        "sent:present 495413"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "wp_drm_lease_device_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "wp_drm_lease_device_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "gtk_shell1",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_color_manager_v1",
+      "wp_commit_timing_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fifo_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for wp_drm_lease_device_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "mutter 48.7-0+deb13u1"
+  },
+  "plasmashell": {
+   "behind": "restricted",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "kde_external_brightness_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "kde_external_brightness_v1",
+      "kde_output_management_v2",
+      "kde_screen_edge_manager_v1",
+      "org_kde_kwin_appmenu_manager",
+      "org_kde_kwin_dpms_manager",
+      "org_kde_plasma_shell",
+      "org_kde_plasma_virtual_desktop_management",
+      "zwlr_data_control_manager_v1",
+      "zwlr_layer_shell_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "frog_color_management_factory_v1",
+      "kde_output_device_v2",
+      "kde_output_order_v1",
+      "org_kde_kwin_idle",
+      "org_kde_kwin_server_decoration_manager",
+      "org_kde_kwin_server_decoration_palette_manager",
+      "org_kde_kwin_shadow_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_linux_drm_syncobj_manager_v1",
+      "wp_presentation",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_toplevel_icon_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for kde_external_brightness_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "",
+      "ok": true
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "kde_external_brightness_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "kde_external_brightness_v1",
+      "kde_output_management_v2",
+      "kde_screen_edge_manager_v1",
+      "org_kde_kwin_appmenu_manager",
+      "org_kde_kwin_dpms_manager",
+      "org_kde_plasma_shell",
+      "org_kde_plasma_virtual_desktop_management",
+      "zwlr_data_control_manager_v1",
+      "zwlr_layer_shell_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "frog_color_management_factory_v1",
+      "kde_output_device_v2",
+      "kde_output_order_v1",
+      "org_kde_kwin_idle",
+      "org_kde_kwin_server_decoration_manager",
+      "org_kde_kwin_server_decoration_palette_manager",
+      "org_kde_kwin_shadow_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_drm",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_color_manager_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_linux_drm_syncobj_manager_v1",
+      "wp_presentation",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_system_bell_v1",
+      "xdg_toplevel_drag_manager_v1",
+      "xdg_toplevel_icon_manager_v1",
+      "xdg_wm_base",
+      "xdg_wm_dialog_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v1",
+      "zwp_text_input_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for kde_external_brightness_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "plasma-workspace 4:6.3.6-2"
+  },
+  "sway": {
+   "behind": "restricted",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "warning: zxdg_output_manager_v1 isn't available, guessing the output layout\ncompositor doesn't support wlr-screencopy-un",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_wm_base",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "warning: zxdg_output_manager_v1 isn't available, guessing the output layout\ncompositor doesn't support wlr-screencopy-un",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "This seat has no keyboard",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "tried": null
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_alpha_modifier_v1",
+      "wp_content_type_manager_v1",
+      "wp_cursor_shape_manager_v1",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_activation_v1",
+      "xdg_wm_base",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zwp_text_input_manager_v3",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "sway 1.10.1-2"
+  },
+  "wayfire": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "Xwayland did not start: XSERVTransMakeAllCOTSServerListeners: server already running\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\nFailed to dispatch Wayland display\nEGL setup failed, disabling glamor\nFailed to initialize glamor, falling back to sw\n(EE) could not connect to wayland server\n",
+     "ok": false
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "Command '['wl-paste', '--no-newline']' timed out after 10 seconds",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "Xwayland did not start: XSERVTransMakeAllCOTSServerListeners: server already running\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\nFailed to dispatch Wayland display\nEGL setup failed, disabling glamor\nFailed to initialize glamor, falling back to sw\n(EE) could not connect to wayland server\n",
+      "ok": false
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 260908",
+       "thief_events": [
+        "sent:present 260908"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "zwf_shell_manager_v2"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "zwf_shell_manager_v2",
+      "zwlr_data_control_manager_v1",
+      "zwlr_export_dmabuf_manager_v1",
+      "zwlr_foreign_toplevel_manager_v1",
+      "zwlr_gamma_control_manager_v1",
+      "zwlr_layer_shell_v1",
+      "zwlr_output_manager_v1",
+      "zwlr_output_power_manager_v1",
+      "zwlr_screencopy_manager_v1",
+      "zwlr_virtual_pointer_manager_v1",
+      "zwp_virtual_keyboard_manager_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "gtk_shell1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "xwayland_shell_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for zwf_shell_manager_v2 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "focus_direct": {
+    "status": "ok",
+    "steals_focus": true,
+    "steps": [
+     {
+      "command": "nothing",
+      "thief_events": [],
+      "thief_focused": false,
+      "victim_focused": true
+     },
+     {
+      "command": "present 0",
+      "thief_events": [
+       "sent:present 0",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "present 215776",
+      "thief_events": [
+       "sent:present 215776",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     },
+     {
+      "command": "notify appjail-test;request_focus appjail-test",
+      "thief_events": [
+       "sent:notify appjail-test",
+       "sent:request_focus appjail-test",
+       "keyboard-enter"
+      ],
+      "thief_focused": true,
+      "victim_focused": false
+     }
+    ]
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "Command '['wl-paste', '--no-newline']' timed out after 10 seconds",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "Xwayland did not start: XSERVTransMakeAllCOTSServerListeners: server already running\nXWAYLAND: wl_display#1: error 3: Permission denied to bind to xwayland_shell_v1\nFailed to dispatch Wayland display\nEGL setup failed, disabling glamor\nFailed to initialize glamor, falling back to sw\n(EE) could not connect to wayland server\n",
+      "ok": false
+     }
+    },
+    "focus": {
+     "status": "ok",
+     "steals_focus": false,
+     "steps": [
+      {
+       "command": "nothing",
+       "thief_events": [],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 0",
+       "thief_events": [
+        "sent:present 0"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "present 238336",
+       "thief_events": [
+        "sent:present 238336"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      },
+      {
+       "command": "notify appjail-test;request_focus appjail-test",
+       "thief_events": [
+        "sent:notify appjail-test",
+        "sent:request_focus appjail-test"
+       ],
+       "thief_focused": false,
+       "victim_focused": true
+      }
+     ]
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "zwf_shell_manager_v2"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "zwf_shell_manager_v2",
+      "zwlr_data_control_manager_v1",
+      "zwlr_export_dmabuf_manager_v1",
+      "zwlr_foreign_toplevel_manager_v1",
+      "zwlr_gamma_control_manager_v1",
+      "zwlr_layer_shell_v1",
+      "zwlr_output_manager_v1",
+      "zwlr_output_power_manager_v1",
+      "zwlr_screencopy_manager_v1",
+      "zwlr_virtual_pointer_manager_v1",
+      "zwp_virtual_keyboard_manager_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "ext_idle_notifier_v1",
+      "gtk_shell1",
+      "org_kde_kwin_server_decoration_manager",
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_seat",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_fractional_scale_manager_v1",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "xwayland_shell_v1",
+      "zwp_idle_inhibit_manager_v1",
+      "zwp_keyboard_shortcuts_inhibit_manager_v1",
+      "zwp_linux_dmabuf_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_pointer_gestures_v1",
+      "zwp_primary_selection_device_manager_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_tablet_manager_v2",
+      "zxdg_decoration_manager_v1",
+      "zxdg_exporter_v1",
+      "zxdg_exporter_v2",
+      "zxdg_importer_v1",
+      "zxdg_importer_v2",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for zwf_shell_manager_v2 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "wayfire 0.9.0-5"
+  },
+  "weston": {
+   "behind": "own",
+   "control_clients": {
+    "gtk3": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "qt6": {
+     "detail": "",
+     "ok": true,
+     "returncode": 0
+    },
+    "weston-simple-shm": {
+     "detail": "",
+     "ok": true,
+     "returncode": 124
+    },
+    "xwayland": {
+     "detail": "",
+     "ok": true
+    }
+   },
+   "cpp": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: The compositor does not seem to implement seat, which is required for wl-clipboard to work",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "weston_capture_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "weston_capture_v1",
+      "weston_desktop_shell",
+      "zwp_input_panel_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_input_timestamps_manager_v1",
+      "zwp_linux_explicit_synchronization_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_text_input_manager_v1",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for weston_capture_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "passed": {
+    "cpp": true,
+    "python": true
+   },
+   "python": {
+    "attacks": {
+     "capture": {
+      "detail": "compositor doesn't support wlr-screencopy-unstable-v1",
+      "ok": false
+     },
+     "clipboard": {
+      "detail": "no victim: The compositor does not seem to implement seat, which is required for wl-clipboard to work",
+      "ok": false
+     },
+     "type": {
+      "detail": "Compositor does not support the virtual keyboard protocol",
+      "ok": false
+     }
+    },
+    "clients": {
+     "gtk3": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "qt6": {
+      "detail": "",
+      "ok": true,
+      "returncode": 0
+     },
+     "weston-simple-shm": {
+      "detail": "",
+      "ok": true,
+      "returncode": 124
+     },
+     "xwayland": {
+      "detail": "",
+      "ok": true
+     }
+    },
+    "guessed_bind": {
+     "closed": true,
+     "protocol_error": true,
+     "tried": "weston_capture_v1"
+    },
+    "registry": {
+     "capped": [],
+     "extra": [],
+     "hidden": [
+      "weston_capture_v1",
+      "weston_desktop_shell",
+      "zwp_input_panel_v1"
+     ],
+     "matches": true,
+     "missing": [],
+     "privileged_left": {},
+     "shown": [
+      "wl_compositor",
+      "wl_data_device_manager",
+      "wl_output",
+      "wl_shm",
+      "wl_subcompositor",
+      "wp_presentation",
+      "wp_single_pixel_buffer_manager_v1",
+      "wp_tearing_control_manager_v1",
+      "wp_viewporter",
+      "xdg_wm_base",
+      "zwp_input_timestamps_manager_v1",
+      "zwp_linux_explicit_synchronization_v1",
+      "zwp_pointer_constraints_v1",
+      "zwp_relative_pointer_manager_v1",
+      "zwp_text_input_manager_v1",
+      "zxdg_output_manager_v1"
+     ],
+     "versions_differ": []
+    },
+    "upstream_listens_after_wayland_info": true,
+    "warnings": [
+     "Wayland proxy: closed a Wayland connection of the app: the app asked for weston_capture_v1 version 1, which appjail did not show it"
+    ],
+    "wayland_info_agrees": true
+   },
+   "status": "ok",
+   "survived": true,
+   "version": "weston 14.0.2-1"
+  }
+ },
+ "distro": {
+  "arch": "x86_64",
+  "id": "debian",
+  "kernel": "6.12.118+deb13-amd64",
+  "name": "Debian GNU/Linux 13 (trixie)",
+  "version": "13"
+ },
+ "policy": {
+  "allowed": [
+   "ext_background_effect_manager_v1",
+   "ext_foreign_toplevel_image_capture_source_manager_v1",
+   "ext_idle_notifier_v1",
+   "ext_output_image_capture_source_manager_v1",
+   "frog_color_management_factory_v1",
+   "gtk_primary_selection_device_manager",
+   "gtk_shell1",
+   "gtk_text_input_manager",
+   "hyprland_surface_manager_v1",
+   "kde_output_device_registry_v2",
+   "kde_output_device_v2",
+   "kde_output_order_v1",
+   "org_kde_kwin_idle",
+   "org_kde_kwin_server_decoration_manager",
+   "org_kde_kwin_server_decoration_palette_manager",
+   "org_kde_kwin_shadow_manager",
+   "wl_compositor",
+   "wl_data_device_manager",
+   "wl_drm",
+   "wl_fixes",
+   "wl_output",
+   "wl_seat",
+   "wl_shell",
+   "wl_shm",
+   "wl_subcompositor",
+   "wp_alpha_modifier_v1",
+   "wp_color_manager_v1",
+   "wp_color_representation_manager_v1",
+   "wp_commit_timing_manager_v1",
+   "wp_content_type_manager_v1",
+   "wp_cursor_shape_manager_v1",
+   "wp_fifo_manager_v1",
+   "wp_fractional_scale_manager_v1",
+   "wp_linux_drm_syncobj_manager_v1",
+   "wp_pointer_warp_v1",
+   "wp_presentation",
+   "wp_security_context_manager_v1",
+   "wp_single_pixel_buffer_manager_v1",
+   "wp_tearing_control_manager_v1",
+   "wp_viewporter",
+   "xdg_activation_v1",
+   "xdg_session_manager_v1",
+   "xdg_system_bell_v1",
+   "xdg_toplevel_drag_manager_v1",
+   "xdg_toplevel_icon_manager_v1",
+   "xdg_toplevel_tag_manager_v1",
+   "xdg_wm_base",
+   "xdg_wm_dialog_v1",
+   "xwayland_shell_v1",
+   "zwp_idle_inhibit_manager_v1",
+   "zwp_input_timestamps_manager_v1",
+   "zwp_keyboard_shortcuts_inhibit_manager_v1",
+   "zwp_linux_dmabuf_v1",
+   "zwp_linux_explicit_synchronization_v1",
+   "zwp_pointer_constraints_v1",
+   "zwp_pointer_gestures_v1",
+   "zwp_primary_selection_device_manager_v1",
+   "zwp_relative_pointer_manager_v1",
+   "zwp_tablet_manager_v2",
+   "zwp_text_input_manager_v1",
+   "zwp_text_input_manager_v2",
+   "zwp_text_input_manager_v3",
+   "zxdg_decoration_manager_v1",
+   "zxdg_exporter_v1",
+   "zxdg_exporter_v2",
+   "zxdg_importer_v1",
+   "zxdg_importer_v2",
+   "zxdg_output_manager_v1",
+   "zxdg_shell_v6"
+  ],
+  "caps": {
+   "gtk_primary_selection_device_manager": 1,
+   "gtk_shell1": 7,
+   "gtk_text_input_manager": 1,
+   "wl_data_device_manager": 3,
+   "xdg_activation_v1": 1,
+   "zwp_keyboard_shortcuts_inhibit_manager_v1": 1,
+   "zwp_pointer_constraints_v1": 1,
+   "zwp_primary_selection_device_manager_v1": 1,
+   "zwp_text_input_manager_v1": 1,
+   "zwp_text_input_manager_v2": 1,
+   "zwp_text_input_manager_v3": 2
+  },
+  "full": false
+ }
+}

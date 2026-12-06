@@ -78,11 +78,15 @@ def render():
             ""]
 
     out += ["## Wayland interfaces", "",
-            "Explained in [Wayland](../understand/desktop/wayland.md). A socket that lists a privileged interface, or one",
-            "in neither table, refuses a windowed app without `full_wayland`.", "",
+            "Explained in [Wayland](../understand/desktop/wayland.md). The filtering proxy hides a privileged interface, and",
+            "one in neither table, from an app without `full_wayland`.", "",
             "| Privileged kind | Lets a client | Interfaces |", "|---|---|---|"]
     for kind, names in wayland.PRIVILEGED.items():
         out.append(f"| {kind} | {wayland.CAPABILITY[kind]} | {_codes(names)} |")
+    out += ["", "Shown up to a reviewed version only (`wayland.REVIEWED`), with or without `full_wayland`:", "",
+            "| Interface | Highest version shown | Read |", "|---|---|---|"]
+    for name, (cap, read) in sorted(wayland.REVIEWED.items()):
+        out.append(f"| `{name}` | {cap} | {read} |")
     out += ["", "Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: " +
             "; ".join(f"**{b}**: {text}" for b, text in wayland.BASIS.items()) + ". *Read* says where the protocol was read.", "",
             "| Interface | Basis | Read | Why |", "|---|---|---|---|"]
