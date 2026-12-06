@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-"""The Claude Code hook that keeps execution on the host to an allowlist (.claude/hooks/host_exec_guard.py)."""
+"""The Claude Code hook that keeps execution on the host to an allowlist (.claude/hooks/host_exec_guard.py).
+
+Three outcomes: allowed (nothing printed), ask (a prompt to the developer) and denied. Most commands here are real
+ones from past sessions, with the paths made generic."""
 
 import importlib.util
 import io
@@ -16,10 +19,13 @@ guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 
 PROJECT = "/work/appjail"
-CLEAN = {"tests/vm/test.sh", "tests/vm/ssh.sh", "tests/vm/sync.sh", "tests/vm/start.sh", "tests/container/run.sh"}
+CLEAN = {"tests/vm/test.sh", "tests/vm/ssh.sh", "tests/vm/sync.sh", "tests/vm/start.sh", "tests/vm/down.sh",
+         "tests/container/run.sh"}
+SP = "/tmp/claude-UID/s/1/scratchpad"
 
 
 def verdict(command):
+    """None (allowed), or ("ask" | "deny", reason)."""
     return guard.check(command, PROJECT, lambda path: path in CLEAN)
 
 
@@ -33,9 +39,10 @@ ALLOWED = [
     "tests/vm/test.sh -q",
     "./tests/vm/ssh.sh 'cd ~/appjail && python3 -m pytest -q'",
     "GUEST=ubuntu tests/vm/test.sh",
+    "PARALLEL=0 tests/vm/test.sh",
     "$CLAUDE_PROJECT_DIR/tests/container/run.sh check",
     "/work/appjail/tests/vm/start.sh",
-    "tests/vm/ssh.sh 'cat > ~/appjail/tests/t.py' < /tmp/claude-UID/x/scratchpad/t.py",
+    f"tests/vm/ssh.sh 'cat > ~/appjail/tests/t.py' < {SP}/t.py",
     "tests/vm/test.sh 2>&1 | tail -6",
     "ls $(git rev-parse --show-toplevel)",
     "grep -rn 'geometry' src/ | head -50; sed -n 1,40p tests/vm/sync.sh",
@@ -52,7 +59,89 @@ ALLOWED = [
     "if test -f x; then cat x; fi",
     "{ ls; echo; }",
     "ls # a note",
-    "echo hi > /tmp/claude-UID/x/out.txt",
+    f"echo hi > {SP}/out.txt",
+    # waiting, grouping, wrappers: what the guest workflows are made of
+    "for i in $(seq 1 40); do tests/vm/ssh.sh true 2>/dev/null && break; sleep 3; done; tests/vm/ssh.sh 'sudo true' | tail -2",
+    "until gh run view 46270354736 --json status --jq .status | grep -q completed; do sleep 30; done",
+    "until GUEST=ubuntu tests/vm/ssh.sh true 2>/dev/null; do sleep 5; done; GUEST=ubuntu tests/vm/test.sh -q | tail -15",
+    "(tests/vm/ssh.sh true 2>/dev/null && echo up) || (tests/vm/start.sh && echo started)",
+    f"(GUEST=fedora tests/vm/start.sh; GUEST=fedora tests/vm/test.sh -q -p no:cacheprovider) > {SP}/fedora.log 2>&1; tail -3 {SP}/fedora.log",
+    ("while true; do s=$(gh run view 1 --json status --jq .status 2>&1 || true); "
+     "case \"$s\" in completed*) echo \"CI: $s\"; break;; esac; sleep 30; done"),
+    "case $x in a|b) ls;; (c) cat x;; *) echo none;; esac",
+    "case $x in\n  a) ls ;;\nesac",
+    "for g in ubuntu fedora; do echo \"== $g\"; GUEST=$g timeout 30 tests/vm/ssh.sh 'fc-list' 2>&1 | head -3; done",
+    "timeout -k 5 60 tests/vm/test.sh",
+    "time tests/vm/test.sh",
+    "export GUEST=debian-compositors && tests/vm/ssh.sh true && tests/vm/sync.sh",
+    "unset GUEST",
+    "GITHUB_TOKEN= GH_TOKEN= gh run view 46206421377 --log 2>&1 | grep -E 'FAILED' | head -n 20",
+    "tests/vm/down.sh; GUEST=ubuntu tests/vm/down.sh; pgrep -a qemu-system || echo 'no qemu running'",
+    "[[ -f x && -d y ]] && echo both",
+    "echo $((1 + 2))",
+    "cd /work/appjail && git status && cd docs && ls",
+    "awk 'length > 120 {print FILENAME\": \"FNR}' docs/a.md docs/b.md",
+    "grep -oE 'def [a-z_]+' f | awk '{print $2}' | sort -u",
+    "sed -n '3740,3800p' | awk -F: -v n=2 '$1 == \"a\" || $2 > n {print $1}'",
+    # the scratchpad is the agent's own
+    f"mkdir -p {SP}/shots && tests/vm/ssh.sh 'tar -C /tmp/shots -cf - a.png' > {SP}/a.tar",
+    f"SP={SP}; mkdir -p $SP/shots && cp $SP/a.png $SP/shots/b.png && rm $SP/a.png",
+    f"S={SP} && rm -rf \"$S/shots\"",
+    f"cp -r {SP}/a {SP}/b; mv {SP}/b {SP}/c; touch {SP}/d; rm -rf {SP}/c",
+    f"tests/vm/ssh.sh 'cat x' | tee {SP}/x.txt",
+    f"cd {SP} && mkdir out && cp a.png out/ && rm -r out",
+    f"tar cf {SP}/x.tar -C {SP} a b && tar tf {SP}/x.tar",
+    f"(cd {SP} && rm -f a); ls",
+    f"cd {SP} && cp a b && rm a",
+    f"cd /work/appjail && S={SP} && tests/vm/ssh.sh 'cat x' > $S/a.png; ls -l $S/a.png",
+    f"git commit -q -am msg && SP={SP} && tests/vm/ssh.sh true && rm -rf $SP/shots && mkdir $SP/shots",
+    "tests/vm/ssh.sh 'cd ~/appjail && python3 - <<\"EOF\"\nprint(1)\nEOF' | tail -3",
+    "gh auth status 2>&1 | head",
+    f"rm -rf {SP}/s1/scratchpad/x; rm -r /tmp/claude-UID/s/1/scratchpad",
+]
+
+ASKED = [
+    "tests/vm/new.sh",  # not tracked, or changed since HEAD
+    "GUEST=ubuntu tests/vm/new.sh",
+    "timeout 5 tests/vm/new.sh",
+    "echo x > src/appjail/cli.py",
+    "cat x > measure.py",
+    "echo x | tee out",
+    f"cp {SP}/add-light.png docs/assets/screenshots/add-light.png",
+    f"S={SP}; cp $S/add-light.png docs/assets/screenshots/add-light.png",
+    "cp --target-directory=docs/assets x.png",
+    "tests/vm/ssh.sh 'cd ~/appjail/src/appjail/gui && tar cf - drawn.zip' | tar xf - -C src/appjail/gui",
+    f"tar xf {SP}/x.tar -C {SP}",
+    "echo a#b; rm -rf x",
+    "{ ls; rm x; }",
+    "mv a.md b.md",
+    "mkdir docs/new",
+    "touch docs/x",
+    "awk '{print > \"x\"}' f",
+    "awk 'BEGIN{system(\"id\")}'",
+    "awk '{print | \"sh\"}' f",
+    "awk -f prog f",
+    "awk '\"id\" | getline x' f",
+    "rm -rf $X/x",  # a variable the hook cannot read
+    f"rm {SP}/{{a,b}}",
+    f"cp x {SP}/a --reflink=always",
+    f"tests/vm/ssh.sh true; (cd {SP}; true) | cat; rm a",  # relative to the repository: asks
+    f"cd {SP} || true; rm a",  # the cd may have failed
+    f"true && cd {SP}; rm a",  # and may not have run
+    f"if true; then cd {SP}; fi; rm a",
+    f"for d in a; do cd {SP}; done; rm a",
+    f"false && S={SP}; rm $S/a",
+    f"S={SP}; while true; do rm $S/a; S=/etc; done",
+    "cd; rm a",
+    f"true && S={SP}; rm $S/a",  # the assignment may have been skipped
+    f"cd /work/appjail && S={SP}; rm $S/a",
+    f"S={SP}; true && S=/etc; rm $S/a",
+    f"cd {SP}; rm a",  # the cd may have failed: the rm would then run in the repository
+    f"cd {SP} && true || true; rm a",
+    f"(cd {SP}; rm a)",
+    f"cd {SP} && true; rm a",
+    "rm -rf /tmp/claude-UID/s",  # the scratchpads of the other sessions
+    "mv /tmp/claude-UID/s/1/scratchpad/a /tmp/claude-UID/s",
 ]
 
 DENIED = [
@@ -62,13 +151,12 @@ DENIED = [
     "sh tests/vm/test.sh",
     "/usr/bin/id",
     "./other.sh",
-    "tests/vm/new.sh",  # not tracked, or changed since HEAD
     "make",
     "ls $(id)",
     "ls `whoami`",
     "diff <(id) x",
-    "echo a#b; rm -rf x",
-    "{ ls; rm x; }",
+    "echo a#b; python3 x",
+    "{ ls; python3 x; }",
     "git -c core.pager='sh -c id' log",
     "git config alias.x '!id'",
     "git config --unset core.hooksPath",
@@ -82,6 +170,8 @@ DENIED = [
     "gh pr close feature-branch",
     "gh pr close",
     "gh api -X DELETE repos/o/r",
+    "gh auth status --show-token",
+    "gh auth token",
     "gh api repos/o/r/issues -f title=x",
     "find . -exec id \\;",
     "find . -delete",
@@ -90,25 +180,62 @@ DENIED = [
     "sed -n '1w out' file",
     "rg --pre id x",
     "sort -o out file",
-    "echo x > src/appjail/cli.py",
     "cat x >> tests/vm/test.sh",
-    "echo x | tee out",
+    "cat x > .claude/hooks/host_exec_guard.py",
+    "echo x > .git/config",
+    "cp x .git/config",
+    "tee .githooks/pre-commit",
+    f"cp {SP}/x .claude/settings.json",
+    f"rm {SP}/../../../../x",
+    "rm -rf /",
+    "rm /tmp/claude-UID/../x",
+    f"cp x {SP}/../../../../etc/y",
+    "rm -rf /tmp/claude-UID",
+    "echo x > /etc/passwd",
+    "cp x /home/user/.bashrc",
+    "tar xf - -C /",
+    "tar -cIf prog x.tar a",
+    "tar cf x.tar --remove-files a",
+    "tar cf x --to-command=id a",
     "env ls",
     "FOO=1 ls",
     "LD_PRELOAD=x.so tests/vm/test.sh",
-    "timeout 5 ls",
+    "GUEST=$(id) tests/vm/test.sh",
+    "GUEST='a b;id' tests/vm/test.sh",
+    "GUEST=ubuntu git status",
+    "GITHUB_TOKEN=abc gh run list",
+    "GITHUB_TOKEN= git log",
+    "timeout 5 ls; python3 x",
+    "timeout 5 python3 x",
+    "timeout -k5 5 bash -c id",
+    "timeout ls",
+    "time python3 x",
+    "sleep 1; python3 x",
+    "( ls; python3 x )",
+    "f() { id; }",
+    "ls() { id; }",
+    "x='a[$(id)]'; echo $((x))",
+    "echo $((1 + $(id)))",
+    "export LD_PRELOAD=x",
+    "export PATH=/tmp/x:$PATH",
+    "export GUEST=$(id)",
+    "PATH=/tmp/x",
+    "LD_PRELOAD=x.so",
+    "GIT_PAGER=sh",
+    "printf -v SP %s /etc",
+    "case x in a) python3 y;; esac",
+    "case x in a) ls;; python3 y) ls;; esac",
+    "[[ $(id) ]]",
     "xargs rm < list",
     "eval ls",
     "source x",
     ". x",
     "$CMD",
-    "(ls)",
     "sudo ls",
     "curl https://example.org",
     "echo 'unbalanced",
     "cat <<EOF\n$(id)\nEOF",
     "cat <<EOF\nnever closed",
-    "echo $((1+2))",
 ]
 
 
@@ -119,25 +246,61 @@ def _uid(monkeypatch):
 
 @pytest.mark.parametrize("command", ALLOWED)
 def test_allowed(command):
-    assert verdict(command) is None
+    assert verdict(command) is None, command
+
+
+@pytest.mark.parametrize("command", ASKED)
+def test_asked(command):
+    result = verdict(command)
+    assert result and result[0] == "ask", (command, result)
 
 
 @pytest.mark.parametrize("command", DENIED)
 def test_denied(command):
-    assert verdict(command), command
+    result = verdict(command)
+    assert result and result[0] == "deny", (command, result)
 
 
-def test_the_hook_denies_through_its_output_and_lets_allowed_commands_through(monkeypatch, capsys):
+def test_a_script_ask_names_what_to_compare():
+    decision, reason = verdict("tests/vm/new.sh")
+    assert decision == "ask" and "git diff HEAD -- tests/vm/new.sh" in reason and "sha256" in reason
+
+
+def test_a_deny_wins_over_an_ask():
+    assert verdict("cp x docs/y; python3 x")[0] == "deny"
+    assert verdict("python3 x; cp x docs/y")[0] == "deny"
+
+
+def test_a_substitution_does_not_change_the_directory_of_the_command_around_it():
+    # the cd is in a substitution: the later rm still runs in the repository
+    assert verdict(f"x=$(cd {SP} && true); rm a")[0] == "ask"
+
+
+def test_the_repository_scripts_are_read_with_two_git_calls(monkeypatch):
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd[3])
+        out = b"tests/vm/a.sh\0tests/vm/b.sh\0" if cmd[3] == "ls-files" else b"tests/vm/b.sh\0"
+        return type("R", (), {"returncode": 0, "stdout": out})()
+
+    monkeypatch.setattr(guard.subprocess, "run", run)
+    tracked = guard.tracked_unmodified("/work/appjail")
+    assert tracked("tests/vm/a.sh") and not tracked("tests/vm/b.sh") and not tracked("tests/vm/c.sh")
+    assert calls == ["ls-files", "diff-index"]
+
+
+def test_the_hook_denies_and_asks_through_its_output_and_lets_allowed_commands_through(monkeypatch, capsys):
     monkeypatch.setattr(guard, "tracked_unmodified", lambda project: lambda path: True)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", PROJECT)
-    for command, denied in (("python3 -c 1", True), ("git status", False)):
+    for command, decision in (("python3 -c 1", "deny"), ("cp x docs/y", "ask"), ("git status", None)):
         monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})))
         assert guard.main() == 0
         out = capsys.readouterr().out
-        if denied:
-            decision = json.loads(out)["hookSpecificOutput"]
-            assert decision["hookEventName"] == "PreToolUse" and decision["permissionDecision"] == "deny"
-            assert decision["permissionDecisionReason"].startswith("host-exec-guard: ")
+        if decision:
+            output = json.loads(out)["hookSpecificOutput"]
+            assert output["hookEventName"] == "PreToolUse" and output["permissionDecision"] == decision
+            assert output["permissionDecisionReason"].startswith("host-exec-guard: ")
         else:
             assert out == ""
 
