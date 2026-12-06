@@ -83,13 +83,37 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
 - `permissions.blockReadsOutsideWorkingDirectories` refuses file reads outside the repository. Claude asks for another
   directory with `/add-dir`; the agent's own directories (its memory, its plans, its temporary files) belong in the
   untracked `.claude/settings.local.json` under `permissions.additionalDirectories`, since their paths name the user.
-- A `PreToolUse` hook on `Bash`, `.claude/hooks/host_exec_guard.py`, lets only an allowlist run on the host:
-  `git` without the options and subcommands that run other programs (`-c`, `rebase --exec`, `config` writes and
-  similar), the tracked and unmodified `tests/vm/*.sh` and `tests/container/run.sh` (with `GUEST=` before them),
-  read-only `gh` commands (plus `gh pr close N` and `gh pr reopen N`, which restart a pull request's CI) and read-only
-  text tools. Interpreters, shells, absolute paths, wrappers, environment
-  assignments and writes through redirection (except to `/dev/null` and the agent's temporary directory) are denied
-  with the reason. Substitutions such as `$(...)` are checked as commands of their own; the body of a heredoc is data.
+- A `PreToolUse` hook on `Bash`, `.claude/hooks/host_exec_guard.py`, decides each command in one of three ways:
+    - **allowed** (it prints nothing): `git` without the options and subcommands that run other programs (`-c`,
+      `rebase --exec`, `config` writes and similar), the tracked and unmodified `tests/vm/*.sh` and
+      `tests/container/run.sh` (with `GUEST=` or `PARALLEL=` before them), read-only `gh` commands (plus `gh pr close N`
+      and `gh pr reopen N`, which restart a pull request's CI), read-only text tools, `sleep`, `awk` programs that
+      only read and print, `timeout` and `time` around any of these, and the shell's own structure: `&&`, `||`, pipes,
+      `if`, `for`, `while`, `case`, `{ }` and `( )` groups. `export` and `unset` take only `GUEST`, `PARALLEL` and the
+      two token variables (`GITHUB_TOKEN=` and `GH_TOKEN=` emptied, before `gh`, so that the keyring login answers).
+      `mkdir`, `rm`, `cp`, `mv`, `touch`, `tee` and `tar` to create or list pass when every path they write or remove
+      is in the agent's temporary directory (`/tmp/claude-UID/`; removing needs a path inside a session's own
+      directory, not the directories sessions share). A path is read only when the hook can tell where it points: a
+      literal, or a variable set by a plain assignment that runs once, in order, and a `cd` is believed only for the
+      commands joined to it by `&&` (it may have failed).
+    - **ask** (the permission prompt, with the reason): what the hook cannot prove safe and a person can judge. A
+      repository script that is not tracked or differs from `HEAD` (the reason gives its checksum and the
+      `git diff HEAD -- FILE` for a tracked script that changed; read the file itself when it is new); a script named
+      relative to a directory the hook cannot establish (after a `cd` that may have failed); a redirection, `cp`,
+      `mv`, `rm` or `tar x` whose target is inside the repository (a binary the Write tool cannot make, a file
+      extracted from the guest) or not known to the hook; an `awk` program that could run or write something;
+      `sed -i` on a repository file; arithmetic on a variable (`$((n+1))`); a `gh` command that changes something on
+      GitHub (`pr create`, `pr merge`, `api -X`). Approve an ask only for what you have read: it is the one place
+      where the hook hands a decision to you.
+    - **denied**, in every permission mode, with the reason: interpreters, shells, absolute paths, `env`, `xargs` and
+      other wrappers, an environment set before a command or on a line of its own where it changes how programs run
+      (`PATH`, `LD_*`, `GIT_*`), arithmetic with a subscript or a substitution, function definitions, `gh` commands
+      that print a token or run a program (`auth` except `status`, `alias`, `extension`), `sed` scripts that run or
+      write, and writes outside the repository and the temporary directory or to `.claude/`, `.git/`, `.githooks/`
+      and the repository scripts.
+
+  Substitutions such as `$(...)` are checked as commands of their own; the body of a heredoc is data. When one
+  command has several outcomes the worst wins (deny, then ask).
 - `permissions.disableBypassPermissionsMode` removes the mode where hooks are not documented to hold, and deny rules
   for `Edit(./.claude/**)`, `Edit(./.git/**)` (where `core.fsmonitor` or an alias would run a program) and
   `Edit(./.githooks/**)` keep the agent from changing its own rails: the developer edits those files.
