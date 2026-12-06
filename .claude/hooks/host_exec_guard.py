@@ -27,7 +27,6 @@ import json
 import os
 import re
 import shlex
-import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -59,10 +58,10 @@ SAFE_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 PROTECTED_DIRS = {".claude", ".git", ".githooks"}
 # what a path pattern or a recursive operation must not reach: the directories, and the scripts in the repository
 PROTECTED_ROOTS = (".claude", ".git", ".githooks", "tests/vm", "tests/container")
-PROTECTED_PATHS = PROTECTED_ROOTS + ("tests/vm/test.sh", "tests/container/run.sh", ".claude/settings.json")
 SUBST = "\x00subst\x00"  # stands for a checked substitution's output
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 CWD = "\x00cwd"  # the taint name of the working directory
+LITERAL = "\x01"  # stands for a `$` that is text: single-quoted or escaped
 
 # options and subcommands through which these tools run another program
 GIT_GLOBAL_DENY = ("-c", "--config-env", "--exec-path", "--upload-pack", "--receive-pack")
@@ -156,7 +155,8 @@ class Context:
             self.cwd, self.chain_cwd = None, False
         else:
             new = os.path.normpath(path if path.startswith("/") else os.path.join(self.cwd, path))
-            self.chain_cwd = new != self.cwd  # a cd to where the command already runs cannot change anything
+            # a cd to where the command already runs changes nothing, but must not hide an earlier cd of the chain
+            self.chain_cwd = self.chain_cwd or new != self.cwd
             self.cwd = new
 
 
@@ -258,8 +258,35 @@ def _substitutions(text, check, ask):
     return "".join(out)
 
 
+class Word(str):
+    """A word with a `$` the shell reads as text (in single quotes, or escaped): `raw` keeps those apart."""
+    raw = ""
+
+
+def _raw(word):
+    return getattr(word, "raw", word)
+
+
+def _mark_literal(text):
+    """Stand LITERAL for each `$` that bash does not expand, as the tokenizer drops the quotes that say so."""
+    out, quote, i = [], None, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'" and i + 1 < len(text):
+            out.append(LITERAL if text[i + 1] == "$" else text[i:i + 2])
+            i += 2
+            continue
+        if c == "'" and quote != '"':
+            quote = None if quote == "'" else "'"
+        elif c == '"' and quote != "'":
+            quote = None if quote == '"' else '"'
+        out.append(LITERAL if c == "$" and quote == "'" else c)
+        i += 1
+    return "".join(out)
+
+
 def _tokens(text):
-    lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+    lexer = shlex.shlex(_mark_literal(text), posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     lexer.commenters = ""  # shlex would end a word at a '#' inside it; bash would not, and runs what follows
@@ -271,6 +298,10 @@ def _tokens(text):
     for tok in tokens:  # shlex joins neighbouring punctuation: ")||" is ")" and "||"
         if tok and all(c in "();<>|&\n" for c in tok):
             out.extend(PUNCTUATION.findall(tok))
+        elif LITERAL in tok:
+            word = Word(tok.replace(LITERAL, "$"))
+            word.raw = tok
+            out.append(word)
         else:
             out.append(tok)
     return out
@@ -349,6 +380,8 @@ def _commands(tokens, ctx):
         i += 1
     if _head(words)[:1] == ["esac"]:
         ctx.depth = max(0, ctx.depth - 1) if cases else ctx.depth
+        if redirs:
+            yield ("cmd", [], before, None, redirs)
     elif words or redirs:
         yield ("cmd", words, before, None, redirs)
 
@@ -356,6 +389,7 @@ def _commands(tokens, ctx):
 def _expand(word, ctx):
     """The word with the variables it names replaced by their known literal values, or None when it holds
     anything else the hook cannot read: another expansion, a tilde, a brace."""
+    word = _raw(word)
     if SUBST in word or "`" in word or word.startswith("~"):
         return None
     unknown = []
@@ -365,7 +399,7 @@ def _expand(word, ctx):
         if name == "CLAUDE_PROJECT_DIR":
             return ctx.project
         known = None if name in ctx.taint else ctx.vars.get(name)
-        if known is None:
+        if known is None or re.search(r"[\s*?\[{}$\x01]", known):  # one that splits or globs is several words
             unknown.append(name)
             return ""
         return known
@@ -373,7 +407,7 @@ def _expand(word, ctx):
     out = VARIABLE.sub(value, word)
     if unknown or "$" in out or SUBST in out or "{" in out or "}" in out:
         return None
-    return out
+    return out.replace(LITERAL, "$")
 
 
 def _classify(word, ctx, recursive=False):
@@ -411,12 +445,24 @@ def _kind(path, ctx, recursive):
             rel = os.path.relpath(path, project)
             if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
                 return "protected"
-            if any(c in rel for c in "*?[") and any(fnmatch.fnmatch(p, rel) for p in PROTECTED_PATHS):
+            if any(c in rel for c in "*?[") and _glob_reaches(rel, recursive):
                 return "protected"  # a pattern that can match a protected path
             if recursive and (rel == "." or any(p == rel or p.startswith(rel + "/") for p in PROTECTED_ROOTS)):
                 return "protected"  # a directory that holds protected paths
             return "repo"
     return "outside"
+
+
+def _glob_reaches(rel, recursive):
+    """Whether a pattern, read a component at a time, can name a protected root, something inside one (every
+    script is), or, for a recursive operation, a directory above one."""
+    parts = rel.split("/")
+    for root in PROTECTED_ROOTS:
+        names = root.split("/")
+        if all(fnmatch.fnmatchcase(name, part) for name, part in zip(names, parts)) and (
+                len(parts) >= len(names) or recursive):
+            return True
+    return False
 
 
 def _writes(targets, ctx, verb, removing=False, recursive=False):
@@ -483,7 +529,7 @@ def _check_words(words, ctx, env=(), wrapped=False):
         return
     env = list(env)
     while not wrapped and words and ASSIGNMENT.match(words[0]):
-        name, _, value = words[0].partition("=")
+        name, _, value = _raw(words[0]).partition("=")
         env.append((name, value))
         words = words[1:]
     if not words:  # a plain assignment
@@ -574,12 +620,14 @@ def _script(name, ctx):
 
 def _untracked(script, project):
     """The ask for a script that is not tracked, differs from HEAD or could not be compared with it."""
-    path, digest = Path(project) / script, "unavailable"
+    directory, _, name = script.rpartition("/")
+    digest = "unavailable"
     try:
-        info = path.lstat()
-        if stat.S_ISREG(info.st_mode):  # a FIFO or a link is not opened: opening a FIFO would wait for a writer
-            with path.open("rb") as f:
-                digest = hashlib.sha256(f.read(1 << 20)).hexdigest()[:16]
+        # the file is found among the entries of its directory, never by a path built from the command
+        for entry in os.scandir(os.path.join(project, "tests", "container" if "container" in directory else "vm")):
+            if entry.name == name and entry.is_file(follow_symlinks=False):  # a FIFO would wait for a writer
+                with open(entry.path, "rb") as f:
+                    digest = hashlib.sha256(f.read(1 << 20)).hexdigest()[:16]
     except OSError:
         pass
     return (f"{script} is not tracked, differs from HEAD or could not be compared with it (sha256 {digest}): "
@@ -594,7 +642,7 @@ def _cd(args, ctx):
 
 def _export(name, args, ctx, certain):
     for a in args:
-        var, eq, value = a.partition("=")
+        var, eq, value = _raw(a).partition("=")
         if name == "unset" or not eq:
             ok = var in SCRIPT_ENV | TOKEN_ENV and not (name == "unset" and eq)
         else:
@@ -679,7 +727,12 @@ def _files(name, args, ctx):
         if not (allowed.fullmatch(a) or (name == "cp" and a.startswith("--target-directory="))):
             ctx.ask(f"{name} {a}: an option the hook does not know")
     if name == "cp":  # the last operand is written; the others are read
-        targets = [target_dir] if target_dir else operands[-1:]
+        sources, dest = (operands, target_dir) if target_dir else (operands[:-1], operands[-1] if operands else None)
+        targets = [dest] if dest else []
+        if dest and (target_dir or len(sources) > 1 or _raw(dest).endswith("/")
+                     or os.path.isdir(_expand(dest, ctx) or "")):
+            # into a directory: what is written is the directory and each source's name in it
+            targets += [_raw(dest).rstrip("/") + "/" + os.path.basename(_raw(s).rstrip("/")) for s in sources]
     else:
         targets = operands
     recursive = name == "mv" or (name == "rm" and any(
@@ -731,7 +784,11 @@ def _sed(args, ctx):
         a = args[i]
         i += 1
         if a == "--":
-            files += args[i:]
+            rest = args[i:]
+            if positional_script and rest:  # the first operand is the program, as it is without `--`
+                scripts.append(rest[0])
+                rest = rest[1:]
+            files += rest
             break
         if a.startswith("--"):
             name, eq, value = a.partition("=")

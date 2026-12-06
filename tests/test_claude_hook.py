@@ -102,6 +102,10 @@ ALLOWED = [
     "case x in (x) echo matched;; esac",
     "case x in\n (a|b) ls;;\n *) echo none;;\nesac",
     "sed -n -e 1,3p file | head",
+    "sed -n -- 1,3p file",
+    f"S={SP}; echo x > \"$S/a\"; echo '$S' > /dev/null; echo \\$S >/dev/null",
+    f"cp {SP}/a {SP}/dir/",
+    f"cp -t {SP}/dir {SP}/a {SP}/b",
     f"rm -r {SP}/x/y",
     f"rm -rf {SP}/s1/scratchpad/x; rm -r /tmp/claude-UID/s/1/scratchpad",
 ]
@@ -147,6 +151,11 @@ ASKED = [
     "tar --create -f x.tar a",
     "tar --create a",
     "rm -r docs",
+    "cp x docs/",
+    f"cd {SP} && cd . && printf ok; printf '' > .claude/hooks/host_exec_guard.py",  # the first cd may have failed
+    f"S='{SP}/f .git/config'; echo x | tee $S",  # an unquoted variable splits into two files
+    f"S={SP}; mkdir -p '$S'",  # a single-quoted $S is a directory of that name, here
+    f"S={SP}; mkdir -p \\$S",
     "sed -i --expression=s/a/b/ docs/a.md",
     "sed -es/a/b/ -i docs/a.md",
     "sed -i.bak s/a/b/ docs/a.md",
@@ -200,6 +209,18 @@ DENIED = [
     "gh auth status -at",
     "gh auth token",
     # a recursive operation or a pattern reaches protected paths
+    "sed -- 'e id' README.md",
+    "sed -n -- 'w out' README.md",
+    "case x in x) printf ok;; esac > .claude/hooks/host_exec_guard.py",
+    "{ ls; } > .git/config",
+    f"S={SP}; echo x > '$S/../.git/config'",  # the single-quoted $S is text: this is .git/config
+    "tee .g[i]t/config",
+    "rm .cl*/hooks/host_exec_guard.py",
+    "tee tests/vm/[s]sh.sh",
+    "rm -r t*",
+    f"cp {SP}/test.sh tests/vm/",
+    f"cp -t tests/vm {SP}/test.sh",
+    f"cp {SP}/run.sh {SP}/b tests/container",
     "rm -r tests",
     "rm -rf .",
     "rm -r tests/vm",
