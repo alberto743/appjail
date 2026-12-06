@@ -1,6 +1,8 @@
 # The Wayland socket is judged by what it lists
 
-*Decision on [desktop access](index.md).*
+*Decision on [desktop access](index.md). Replaced in December 2026 by [Wayland goes through a filtering
+proxy](wayland-proxy.md): the registry is still what decides, but the proxy hides what the app may not have instead of
+refusing the app. Kept as the record of how the rule was reached.*
 
 **Context.** Wayland clients reach everything through interfaces (globals) that the compositor lists on its socket. Some
 are privileged: screen capture, virtual keyboards and pointers, reading the clipboard without focus, controlling other
@@ -36,5 +38,8 @@ input, screen casting and clipboard reading ([watched](../deferred.md#open-work)
 affected anywhere: it uses the core clipboard, which needs keyboard focus (measured on every compositor, in both
 directions). The measurements are of headless compositors, not of full desktop sessions.
 
-**Revisit when** KWin stops offering restricted sockets, the filtering Wayland proxy is built, or a narrower grant for
-the clipboard alone is wanted.
+**Revisited** when the filtering Wayland proxy was built ([the decision](wayland-proxy.md)). What still holds: the app
+gets the restricted socket wherever the compositor makes one, and `full_wayland` remains a permission, not a run option.
+Should KWin stop offering `wp_security_context_v1`, the proxy would still hide fake input, screen casting and
+data-control from an app without `full_wayland`, but an app with it would see them
+([watched](../deferred.md#open-work)).

@@ -99,8 +99,9 @@ appjail remove lagrange          # delete the app and its private home
 
 - **Not audited.** bubblewrap and the Linux kernel do the isolation; appjail configures them conservatively but has had
   no external review.
-- **The Wayland socket is only as restricted as the compositor makes it.** appjail refuses an app whose socket offers
-  privileged interfaces, unless you accept that per app; on KDE Plasma and Cinnamon 6.8 that is every app for now.
+- **Wayland goes through a filter appjail wrote.** A proxy in its own jail hides the privileged interfaces the
+  compositor offers (screen capture, input, other windows) and drops the requests that take the keyboard focus. An app
+  that needs one of them loses that feature unless you accept it per app; an app drawing without vsync is slowed.
 - **Evidence proves "unchanged", not "safe".** A publisher who ships malware from the start passes every check;
   containment is what limits it.
 - **An app sees your system's programs and libraries.** The host's `/usr` and `/lib*` are bound read-only: an app can

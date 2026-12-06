@@ -86,7 +86,7 @@ class Permissions:
     portal_interfaces: tuple = ()  # opt-in portal interfaces beyond the safe set (see PORTAL_OPT_IN)
     userns: bool = False  # nested user namespaces and mounts (Electron/Chromium sandboxes, nested bwrap)
     linger: bool = False  # keep the jail until every process in it has exited (launchers that detach the real app)
-    full_wayland: bool = False  # run although the app's Wayland socket lists privileged or unknown globals (wayland.privileged)
+    full_wayland: bool = False  # the proxy shows the privileged and unknown globals too (wayland.privileged, wlproxy.py)
     raw_terminal: bool = False  # the app's output reaches your terminal as it is (otherwise cleaned of control sequences when it is a terminal)
     accessibility: bool = False  # the accessibility bus (AT-SPI) behind its own proxy: screen readers, magnifiers, on-screen keyboards (dbusproxy.A11Y_RULES)
     devel: bool = False  # debuggers and tracers: ptrace and one personality value are allowed (seccomp.DEVEL)

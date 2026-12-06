@@ -109,6 +109,7 @@ nav = [
       "decisions/desktop/index.md",
       "decisions/desktop/wayland-registry.md",
       "decisions/desktop/wayland-allowlist.md",
+      "decisions/desktop/wayland-proxy.md",
       "decisions/desktop/xwayland-rootful.md",
       "decisions/desktop/dbus-refused.md",
       "decisions/desktop/dbus-connection.md",

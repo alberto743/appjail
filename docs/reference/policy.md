@@ -67,8 +67,8 @@ Explained in [portals](../understand/desktop/portals.md). Names are the part aft
 
 ## Wayland interfaces
 
-Explained in [Wayland](../understand/desktop/wayland.md). A socket that lists a privileged interface, or one
-in neither table, refuses a windowed app without `full_wayland`.
+Explained in [Wayland](../understand/desktop/wayland.md). The filtering proxy hides a privileged interface, and
+one in neither table, from an app without `full_wayland`.
 
 | Privileged kind | Lets a client | Interfaces |
 |---|---|---|
@@ -77,6 +77,23 @@ in neither table, refuses a windowed app without `full_wayland`.
 | clipboard | read and replace the clipboard without having the focus | `zwlr_data_control_manager_v1`, `ext_data_control_manager_v1` |
 | windows | see or control other apps' windows, see which apps start, change the screen layout or the lock screen, or make the shell call a D-Bus service or open an icon file of the app's choosing | `zwlr_foreign_toplevel_manager_v1`, `ext_foreign_toplevel_list_v1`, `org_kde_plasma_window_management`, `zwlr_layer_shell_v1`, `org_kde_plasma_shell`, `weston_desktop_shell`, `zwlr_output_manager_v1`, `zwlr_output_power_manager_v1`, `zwlr_gamma_control_manager_v1`, `kde_output_management_v2`, `kde_output_management_v1`, `ext_session_lock_manager_v1`, `ext_workspace_manager_v1`, `zcosmic_workspace_manager_v1`, `hyprland_toplevel_mapping_manager_v1`, `hyprland_ctm_control_manager_v1`, `hyprland_lock_notifier_v1`, `kde_lockscreen_overlay_v1`, `org_kde_plasma_activation_feedback`, `org_kde_kwin_appmenu_manager`, `xapp_shell_v1` |
 | desktop | switch the screens off, change their brightness, the virtual desktops or the screen edges, or read the lock keys | `org_kde_kwin_dpms_manager`, `kde_external_brightness_v1`, `org_kde_plasma_virtual_desktop_management`, `kde_screen_edge_manager_v1`, `org_kde_kwin_keystate` |
+| devices | receive a GPU device's file descriptor (a render node on GNOME) without the gpu permission | `wp_drm_lease_device_v1` |
+
+Shown up to a reviewed version only (`wayland.REVIEWED`), with or without `full_wayland`:
+
+| Interface | Highest version shown | Read |
+|---|---|---|
+| `gtk_primary_selection_device_manager` | 1 | gtk-shell.xml, gtk-primary-selection.xml, gtk-text-input.xml (Mutter 48.7, Muffin 6.4.1 sources) |
+| `gtk_shell1` | 7 | gtk-shell.xml (Mutter, main branch, December 2026): v4 release, v5 titlebar_gesture on a serial, v7 set_a11y_properties |
+| `gtk_text_input_manager` | 1 | gtk-shell.xml, gtk-primary-selection.xml, gtk-text-input.xml (Mutter 48.7, Muffin 6.4.1 sources) |
+| `wl_data_device_manager` | 3 | core |
+| `xdg_activation_v1` | 1 | wayland-protocols |
+| `zwp_keyboard_shortcuts_inhibit_manager_v1` | 1 | wayland-protocols |
+| `zwp_pointer_constraints_v1` | 1 | wayland-protocols |
+| `zwp_primary_selection_device_manager_v1` | 1 | wayland-protocols |
+| `zwp_text_input_manager_v1` | 1 | wayland-protocols |
+| `zwp_text_input_manager_v2` | 1 | plasma-wayland-protocols |
+| `zwp_text_input_manager_v3` | 2 | text-input-unstable-v3.xml (wayland-protocols 1.50, Fedora 45): v2 set_available_actions, show_input_panel, hide_input_panel, the action, language and preedit_hint events, all on the focused client's own text input |
 
 Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: acts only on the client's own surfaces, buffers or settings; **focus**: acts only while the client has the focus, or on an input serial it was given; **token**: needs a token or handle that another client or the compositor handed over; **facts**: describes the hardware, the outputs or the settings; changes nothing; **limit**: accepted limit, decided (docs/decisions/desktop/wayland-allowlist.md). *Read* says where the protocol was read.
 
@@ -113,7 +130,6 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `wp_commit_timing_manager_v1` | own | wayland-protocols | timing of the client's own commits |
 | `wp_content_type_manager_v1` | own | wayland-protocols | a hint about the client's own surface |
 | `wp_cursor_shape_manager_v1` | focus | wayland-protocols | the cursor shape while the client has the pointer |
-| `wp_drm_lease_device_v1` | limit | wayland-protocols | sends the client an unprivileged DRM file descriptor (a render node on GNOME) without the gpu permission; leasing a display needs an output the desktop does not use |
 | `wp_fifo_manager_v1` | own | wayland-protocols | presentation order of the client's own commits |
 | `wp_fractional_scale_manager_v1` | facts | wayland-protocols | the preferred scale of the client's own surface |
 | `wp_linux_drm_syncobj_manager_v1` | own | wayland-protocols | synchronisation of the client's own buffers |

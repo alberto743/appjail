@@ -19,7 +19,7 @@ Flatpak remains the mature route.
 |---|---|---|
 | Who chooses the permissions | the packager, in the app's metadata (`finish-args`), applied at install; overrides are the user's to add | the user, one grant at a time; `add` grants only the window ([default grants](../isolation/default-grants.md)) |
 | X11 | `x11` binds the host's X socket and a filtered `Xauthority`: the app is an ordinary X client of the session | the host's X socket is never bound; a private Xwayland runs inside the jail ([X11 inside the jail](../desktop/xwayland-rootful.md)) |
-| Wayland | `security-context-v1` (engine `org.flatpak`); what a client may do is left to the compositor | the same protocol, plus a check of the socket's globals before launch: a privileged one refuses the app unless `full_wayland` ([Wayland](../../understand/desktop/wayland.md)) |
+| Wayland | `security-context-v1` (engine `org.flatpak`); what a client may do is left to the compositor | the same protocol, plus a filtering proxy in a jail of its own: privileged and unknown globals hidden unless `full_wayland`, sensitive versions capped, `gtk_shell1`'s focus requests dropped ([Wayland](../../understand/desktop/wayland.md)) |
 | Sound and microphone | `pulseaudio` binds the host's Pulse socket and `/dev/snd`: playback, capture and MIDI together | a private PipeWire graph whose capture node exists only with `mic`; the host's `pipewire-0` is never bound ([audio](../../understand/desktop/audio.md)) |
 | Network | `network` shares the host's network namespace: services on the host's loopback and abstract sockets are reachable, as Flatpak's documentation states | `network` goes through `pasta`, outbound only, without the host's loopback; Landlock blocks abstract sockets, and `network_host` requires it ([network](../../understand/desktop/network.md)) |
 | Session bus | filtered by default, with every portal reachable; `socket=session-bus` removes the filter | no bus unless granted; a safe set of portals, the others one by one; the names that control the desktop and the `Flatpak` and `DynamicLauncher` portals are refused ([D-Bus](../../understand/desktop/dbus.md)) |
@@ -71,7 +71,7 @@ Flatpak remains the mature route.
 Some exist in both under another shape: `flatpak override` and `perms`, `--filesystem` and `dirs`, `--talk-name` and
 `dbus_filter`, `flatpak history` and the manifest history. appjail's own additions have no Flatpak equivalent: evidence
 tiers, build attestations, owner pinning, quarantine, the check of the image and the extracted tree before every start,
-the Wayland check, refused credential paths, a network without the host's loopback, a microphone granted apart from
+the Wayland proxy, refused credential paths, a network without the host's loopback, a microphone granted apart from
 sound, and AppImages run as published.
 
 **Consequences.** The gaps that fit appjail's scope were built: the accessibility bus (opt-in, `accessibility`),

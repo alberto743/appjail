@@ -222,6 +222,11 @@ def build_parser():
     run.add_argument("--raw", action="store_true",
                      help="for this run only, give the app your terminal as it is (like the raw_terminal permission): "
                           "its output is not cleaned of control sequences")
+    run.add_argument("--unfiltered-wayland", action="store_true",
+                     help="for this run only, give the app the compositor's Wayland socket without appjail's filter "
+                          "(for debugging: every global the socket lists is visible to the app)")
+    run.add_argument("--verbose", action="store_true",
+                     help="also print what this run sets up: the Wayland globals hidden from the app, the requests dropped")
     return p
 
 
@@ -255,7 +260,8 @@ def _index(args, client, console, app_args):
 
 def _run(args, client, console, app_args):
     return runner.launch(args.name, app_args, say=console.out, warn=console.warn, extra_dirs=dirs_from_args(args.dir),
-                         extra_files=files_from_args(args.file), raw=args.raw)
+                         extra_files=files_from_args(args.file), raw=args.raw,
+                         unfiltered_wayland=args.unfiltered_wayland, verbose=args.verbose)
 
 
 # command -> handler(args, client, console, app_args); the return value, if any, is the exit status

@@ -56,8 +56,8 @@ enforced; what appjail cannot enforce, it refuses, and never ignores.
 it fails, the damage must be limited to what was granted.
 
 **In practice.** A grant that cannot be honoured stops the app with a message instead of starting it with less
-protection than promised: `network` without the `pasta` tool, `network_host` without Landlock, a Wayland socket that
-offers screen capture to an app without `full_wayland`. When the private audio graph cannot start, an app without the
+protection than promised: `network` without the `pasta` tool, `network_host` without Landlock, a Wayland proxy that
+does not start. When the private audio graph cannot start, an app without the
 `mic` permission gets no sound rather than the host's audio socket, which would also open the microphone. Without
 `pasta` the download, attestation and catalog jails are refused too, since they would share the host network and reach
 services on your own machine; `APPJAIL_ALLOW_HOST_NETWORK=1` accepts that for one command, with a warning, and an app's

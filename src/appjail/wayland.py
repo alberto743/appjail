@@ -18,15 +18,21 @@ the privileged operations on D-Bus). docs/compositor-assessment has the measurem
 """
 
 import array
+import json
 import os
+import select
 import shutil
 import socket
 import struct
+import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
+from . import jail, landlock, seccomp
 from .errors import RunError
+from .textsafe import clean
 
 MANAGER = "wp_security_context_manager_v1"
 SANDBOX_ENGINE = "appjail"
@@ -36,13 +42,13 @@ TIMEOUT = 5.0
 # what it gives the app, not by whether refusing it would refuse a common desktop (docs/decisions/desktop/wayland-allowlist.md):
 #
 # 1. Can it act on, or observe, other apps, the screen, input in general or the user's activity beyond the app's own focus?
-#    PRIVILEGED. An app whose socket lists one is refused unless it has full_wayland.
+#    PRIVILEGED. The proxy (wlproxy.py) hides it from an app without full_wayland.
 # 2. Does it hand over a host resource that a permission gates, or reach a service the app could not otherwise reach?
 #    Allowed only as an accepted limit (basis LIMIT in RATIONALE), when the cost is bounded, with what ends the exception.
 # 3. Otherwise it acts on the app's own surfaces, buffers or settings, on input while it has the focus, behind a token, or
 #    only describes the hardware: ALLOWED, with the reason in RATIONALE.
 #
-# Anything else is unknown (a compositor that was not measured, or a new protocol in one that was) and is refused like a
+# Anything else is unknown (a compositor that was not measured, or a new protocol in one that was) and is hidden like a
 #   privileged global: appjail cannot say what it allows. tests/test_wayland.py checks that every measured name is in one
 #   of the tables, so new measurements have to be classified.
 PRIVILEGED = {
@@ -62,6 +68,7 @@ PRIVILEGED = {
                 "org_kde_kwin_appmenu_manager", "xapp_shell_v1"),
     "desktop": ("org_kde_kwin_dpms_manager", "kde_external_brightness_v1", "org_kde_plasma_virtual_desktop_management",
                 "kde_screen_edge_manager_v1", "org_kde_kwin_keystate"),
+    "devices": ("wp_drm_lease_device_v1",),
 }
 OWN, FOCUS, TOKEN, FACTS, LIMIT = "own", "focus", "token", "facts", "limit"
 BASIS = {
@@ -121,8 +128,6 @@ RATIONALE = {
     "wp_color_representation_manager_v1": (OWN, READ_WP, "how the client's own buffer is interpreted"),
     "wp_linux_drm_syncobj_manager_v1": (OWN, READ_WP, "synchronisation of the client's own buffers"),
     "wp_pointer_warp_v1": (FOCUS, READ_WP, "moves the pointer within the client's focused surface, on a serial"),
-    "wp_drm_lease_device_v1": (LIMIT, READ_WP, ("sends the client an unprivileged DRM file descriptor (a render node on GNOME) without the "
-                                                "gpu permission; leasing a display needs an output the desktop does not use")),
     "wp_security_context_manager_v1": (OWN, READ_WP, "can only make another socket that is more restricted"),
     "zwp_linux_dmabuf_v1": (OWN, READ_WP, "the client's own GPU buffers; feedback names the device, it does not open it"),
     "zwp_linux_explicit_synchronization_v1": (OWN, READ_WP, "synchronisation of the client's own buffers"),
@@ -171,7 +176,29 @@ CAPABILITY = {
                "shell call a D-Bus service or open an icon file of the app's choosing",
     "desktop": "switch the screens off, change their brightness, the virtual desktops or the screen edges, or read the "
                "lock keys",
+    "devices": "receive a GPU device's file descriptor (a render node on GNOME) without the gpu permission",
     UNKNOWN: "do something appjail has not checked: these interfaces are not known to it",
+}
+# The sensitive interfaces are shown up to the version whose protocol was reviewed, and no further: a newer version may add a
+# request that acts beyond the client's own surfaces. Raising a cap means reading the diff of the protocol XML, putting the
+# three questions above to each new request and event, reading the compositor's source where the XML is vague, and saying
+# here what was read (docs/decisions/desktop/wayland-proxy.md). tests/test_wayland.py fails when a saved registry lists a
+# higher version. The other interfaces are judged by name only.
+READ_GTK_SHELL = "gtk-shell.xml (Mutter, main branch, December 2026): v4 release, v5 titlebar_gesture on a serial, v7 set_a11y_properties"
+READ_TEXT_INPUT = ("text-input-unstable-v3.xml (wayland-protocols 1.50, Fedora 45): v2 set_available_actions, show_input_panel, "
+                   "hide_input_panel, the action, language and preedit_hint events, all on the focused client's own text input")
+REVIEWED = {
+    "gtk_shell1": (7, READ_GTK_SHELL),
+    "xdg_activation_v1": (1, READ_WP),
+    "wl_data_device_manager": (3, READ_CORE),
+    "zwp_primary_selection_device_manager_v1": (1, READ_WP),
+    "gtk_primary_selection_device_manager": (1, READ_GTK),
+    "zwp_text_input_manager_v1": (1, READ_WP),
+    "zwp_text_input_manager_v2": (1, READ_PLASMA),
+    "zwp_text_input_manager_v3": (2, READ_TEXT_INPUT),
+    "gtk_text_input_manager": (1, READ_GTK),
+    "zwp_keyboard_shortcuts_inhibit_manager_v1": (1, READ_WP),
+    "zwp_pointer_constraints_v1": (1, READ_WP),
 }
 PRIVILEGED_BY_NAME = {name: kind for kind, names in PRIVILEGED.items() for name in names}
 CONNECT_ATTEMPTS = 6  # a compositor may start serving a socket it was just given a moment after it accepted it
@@ -318,6 +345,13 @@ def privileged(names):
     return found
 
 
+def policy(full=False):
+    """What the filtering proxy (wlproxy.py) shows, as the JSON-ready dict it takes: the allowed names, the version caps, and
+    whether every other name is shown too (full_wayland)."""
+    return {"allowed": sorted(ALLOWED), "caps": {name: cap for name, (cap, _read) in sorted(REVIEWED.items())},
+            "full": bool(full)}
+
+
 def describe(found):
     """What the privileged globals of `privileged()` would let an app do, as one sentence fragment."""
     return "; ".join(f"{', '.join(names)} (could {CAPABILITY[kind]})"
@@ -375,6 +409,135 @@ class RestrictedSocket:
         if self.conn is not None:
             self.conn.close()
             self.conn = None
+        if self.dir is not None:
+            shutil.rmtree(self.dir, ignore_errors=True)
+            self.dir = None
+
+
+PROXY_SCRIPT = Path(__file__).with_name("wlproxy.py")
+JAIL_SCRIPT = "/run/appjail-wlproxy.py"
+PYTHON = "/usr/bin/python3"
+PROXY_READY_TIMEOUT = 5.0
+PROXY_STOP_TIMEOUT = 3.0
+PROXY_LOG_LINES = 50  # lines of the proxy's own output shown in one run; the rest is dropped
+
+
+JAIL_PROGRAM = "/run/appjail-wlfilter"
+
+
+def proxy_args(upstream, policy_json, seccomp_fd, listen_fd, close_fd, ready_fd, program=None):
+    """bwrap argv (after the binary) of the filtering proxy: no network, no home, the compositor's socket and the script.
+    program: another program with the script's arguments, bound in its place (the unshipped C++ prototype, in tests)."""
+    run = [JAIL_PROGRAM] if program else [PYTHON, "-I", "-S", JAIL_SCRIPT]
+    return (["--seccomp", str(seccomp_fd)] + jail.common_args()
+            + ["--ro-bind", str(program or PROXY_SCRIPT), JAIL_PROGRAM if program else JAIL_SCRIPT,
+               "--ro-bind", upstream, upstream, "--remount-ro", "/", "--",
+               *run, policy_json, str(listen_fd), upstream, str(close_fd), str(ready_fd)])
+
+
+def _close(fd):
+    if isinstance(fd, socket.socket):
+        fd.close()
+    else:
+        os.close(fd)
+
+
+class FilteringProxy:
+    """Context manager: serves the app's Wayland socket through wlproxy.py, in a jail of its own; yields the socket's path.
+
+    upstream: the socket the proxy connects to for each client (the restricted one when the compositor made one).
+    full: full_wayland: privileged and unknown globals are shown too; the version caps and the dropped requests stay.
+    warn, debug: where the proxy's `warning:` and `debug:` lines go (debug None: dropped).
+    program: run this program instead of wlproxy.py, in the same jail (the C++ prototype, native/wlfilter/, in tests only).
+    The listening socket is made here, in a private directory under the runtime directory, and handed to the proxy, so the
+    proxy's jail needs no directory of the host. The proxy ends when this exits: the close pipe hangs up.
+    """
+
+    def __init__(self, upstream, runtime_dir, full=False, warn=print, debug=None, popen=subprocess.Popen, program=None):
+        self.upstream, self.runtime_dir, self.full = str(upstream), runtime_dir, full
+        self.warn, self.debug, self._popen, self.program = warn, debug, popen, program
+        self.dir = self.proc = self._close_w = self._reader = None
+
+    def __enter__(self):
+        if not self.program and not os.access(PYTHON, os.X_OK):
+            raise RunError(f"the Wayland proxy needs {PYTHON}")
+        self.dir = Path(tempfile.mkdtemp(prefix="appjail-wlp-", dir=self.runtime_dir))
+        fds = []
+        try:
+            path = self.dir / "wayland-0"
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            fds.append(listener)
+            listener.bind(str(path))
+            listener.listen(64)
+            close_r, self._close_w = os.pipe()
+            fds.append(close_r)
+            ready_r, ready_w = os.pipe()
+            fds.append(ready_w)
+            seccomp_fd = seccomp.open_fd(False)
+            fds.append(seccomp_fd)
+            for fd in (listener.fileno(), close_r, ready_w):
+                os.set_inheritable(fd, True)
+            argv = [jail.find_bwrap(), *proxy_args(self.upstream, json.dumps(policy(self.full)), seccomp_fd,
+                                                     listener.fileno(), close_r, ready_w, self.program)]
+            if landlock.available():
+                argv = landlock.wrap(argv)
+            try:
+                self.proc = self._popen(argv, pass_fds=(listener.fileno(), close_r, ready_w, seccomp_fd),
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                        env={"PATH": "/usr/bin:/bin"}, start_new_session=True)
+            finally:
+                for fd in fds:
+                    _close(fd)
+                fds = []
+            try:
+                ready, _, _ = select.select([ready_r], [], [], PROXY_READY_TIMEOUT)
+                started = bool(ready) and os.read(ready_r, 1) == b"1"
+            finally:
+                os.close(ready_r)
+            if not started:
+                detail = ""
+                if self.proc.poll() is not None and self.proc.stderr:
+                    detail = ": " + clean(self.proc.stderr.read().decode("utf-8", "replace").strip()[-300:])
+                raise RunError("the Wayland proxy did not start" + detail)
+            self._reader = threading.Thread(target=self._relay, daemon=True)
+            self._reader.start()
+        except BaseException:
+            for fd in fds:
+                _close(fd)
+            self.__exit__()
+            raise
+        return str(path)
+
+    def _relay(self):
+        """The proxy's lines, cleaned, to warn or debug; anything else it prints (a crash) is a warning."""
+        shown = 0
+        for raw in self.proc.stderr:
+            line = clean(raw.decode("utf-8", "replace").rstrip("\n"), max_len=300)
+            level, sep, text = line.partition(": ")
+            if sep and level == "debug":
+                if self.debug:
+                    self.debug(f"Wayland proxy: {text}")
+                continue
+            if shown < PROXY_LOG_LINES:
+                shown += 1
+                self.warn(f"Wayland proxy: {text if sep and level == 'warning' else line}")
+
+    def __exit__(self, *exc):
+        if self._close_w is not None:
+            os.close(self._close_w)
+            self._close_w = None
+        if self.proc is not None:
+            try:
+                self.proc.wait(timeout=PROXY_STOP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+            if self._reader is not None:
+                self._reader.join(timeout=PROXY_STOP_TIMEOUT)
+                self._reader = None
+            if self.proc.stderr:
+                self.proc.stderr.close()
+            self.proc = None
         if self.dir is not None:
             shutil.rmtree(self.dir, ignore_errors=True)
             self.dir = None

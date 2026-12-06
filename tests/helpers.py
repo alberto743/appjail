@@ -284,7 +284,13 @@ def NO_PRIVILEGED(env, path):
 
 # What a test of `runner.launch` passes to stand in for the compositor: `runner.launch(..., **COMPOSITOR)`. A test of the
 # Wayland rule itself picks its own stand-ins instead.
-COMPOSITOR = {"restricted": RESTRICTED, "registry": NO_PRIVILEGED}
+@contextlib.contextmanager
+def PASS_THROUGH(upstream, runtime_dir, full=False, warn=None, debug=None):
+    """Stands in for the filtering Wayland proxy (wayland.FilteringProxy): the app gets the socket the proxy would filter."""
+    yield upstream
+
+
+COMPOSITOR = {"restricted": RESTRICTED, "registry": NO_PRIVILEGED, "wl_proxy": PASS_THROUGH}
 
 
 def build(sandbox, runtime, **perms):

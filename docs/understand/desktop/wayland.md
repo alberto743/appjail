@@ -42,28 +42,44 @@ they have.
 
 ## How appjail uses it
 
-- **The socket.** Where the compositor offers `wp_security_context_v1`, `run` creates a restricted socket for the app
-  (tagged `appjail` and the app's name) and gives it that one; otherwise the compositor's own. Either way the app sees
-  it as `$XDG_RUNTIME_DIR/wayland-0`, and nothing else of the runtime directory except what other grants bind. appjail
-  speaks the few Wayland messages this needs itself, in Python.
-- **The registry rule.** Before starting anything, `run` reads the registry of the socket the app will get. If it lists
-  a privileged interface, or one appjail has not classified, the app is refused, with the names of the interfaces and
-  what they would allow. The permission `full_wayland` accepts that risk for one app: it then runs, with a warning.
+- **The restricted socket.** Where the compositor offers `wp_security_context_v1`, `run` creates a restricted socket for
+  the app (tagged `appjail` and the app's name); otherwise it uses the compositor's own. appjail speaks the few Wayland
+  messages this needs itself, in Python.
+- **The filtering proxy.** The app does not get that socket directly. `run` starts `wlproxy.py` in a jail of its own (no
+  network, no home, the seccomp filter, Landlock), in front of it, and gives the app the proxy's socket as
+  `$XDG_RUNTIME_DIR/wayland-0`; nothing else of the runtime directory is visible except what other grants bind. The
+  proxy reads only the few messages it needs:
+    - it **hides** each privileged or unclassified global as the compositor announces it, at start or later;
+    - it **caps the version** of the sensitive interfaces (text input, the clipboards, activation, `gtk_shell1`, pointer
+      constraints, shortcuts inhibit) at the one whose protocol was reviewed;
+    - it **ends the connection** of a client that binds a name it was not shown, with a protocol error and a warning;
+    - it **drops** the three `gtk_shell1` requests that take the keyboard focus;
+    - it **fails closed**: anything malformed ends that connection, never the app's others.
+
+    The app starts on every compositor; it simply does not see what it may not have. `run --verbose` lists what was
+    hidden. The decision: [Wayland goes through a filtering proxy](../../decisions/desktop/wayland-proxy.md).
 - **Two tables.** `wayland.py` holds the privileged interfaces by kind and, for every allowed interface, the reason
   (`RATIONALE`): it acts only on the app's own windows or buffers, on input while it has the focus, behind a token
   another client handed over, or it only describes the hardware. Anything in neither table is *unknown* and treated as
-  privileged. An interface is judged by what it gives the app, not by whether refusing it would refuse a common desktop
-  ([the three questions](../../decisions/desktop/wayland-allowlist.md)). A few are allowed as *accepted limits*, with
-  the cost written down: idle notification and inhibition, the colour profile and EDID of the outputs (a hardware
-  fingerprint), on GNOME the unprivileged GPU render-node descriptor that `wp_drm_lease_device_v1` sends, and
-  `gtk_shell1`, through which an app can take the keyboard focus (see Limits).
-- **Apps without a window** (`display = none`) get no socket, no display variables, and no check; they also run
-  without a Wayland session, over `ssh` for instance.
+  privileged. An interface is judged by what it gives the app ([the three
+  questions](../../decisions/desktop/wayland-allowlist.md)). A few are allowed as *accepted limits*, with the cost
+  written down: idle notification and inhibition, the colour profile and EDID of the outputs (a hardware fingerprint),
+  and `gtk_shell1`'s window hints (see Limits).
+- **`full_wayland`** shows the privileged and unknown globals too, for a tool that really needs one (a screenshot tool,
+  a panel). The proxy stays: the versions stay capped and the focus requests dropped. `run --unfiltered-wayland` gives
+  one run the socket as it is, for debugging; it is never saved.
+- **Apps without a window** (`display = none`) get no socket, no proxy and no display variables; they also run without
+  a Wayland session, over `ssh` for instance.
 
-| Compositor (measured versions) | Without `full_wayland` |
+What the proxy hides, from the registries measured on Debian 13, Ubuntu 26.04 and Fedora 45 (the socket the app's
+proxy connects to):
+
+| Compositor (measured versions) | Hidden from an app without `full_wayland` |
 |---|---|
-| GNOME 48.7, 50.1, 51.1 · Cinnamon 6.4 · sway 1.10, 1.11, 1.12 · labwc 0.8, 0.9, 0.20 · Hyprland 0.55 | runs |
-| KWin 6.3, 6.6, 6.8 · Cinnamon 6.8 · Hyprland 0.53 · Wayfire · Cage · Weston | refused |
+| sway 1.10, 1.11, 1.12 · labwc 0.8, 0.9, 0.20 · Hyprland 0.55 | nothing (the restricted socket already hides it) |
+| GNOME 48.7, 50.1, 51.1 · Cinnamon 6.4 | `wp_drm_lease_device_v1` where listed; `gtk_shell1` loses its focus requests |
+| KWin 6.3, 6.6, 6.8 | the layer shell, the Plasma shell, output management, the appmenu manager, the desktop controls, and before 6.8 data-control |
+| Cinnamon 6.8 · Hyprland 0.53 · Wayfire · Cage · Weston | what each lists of the privileged kinds ([the generated table](../../reference/policy.md#wayland-interfaces)) |
 
 Ordinary copy and paste works everywhere: it uses the core clipboard, which needs keyboard focus.
 
@@ -71,35 +87,36 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 
 - On GNOME and Cinnamon the privileged operations are on D-Bus instead, so the [D-Bus name policy](dbus.md) is part of
   the display defence.
-- X11-only apps run on a private Xwayland that is itself a client of this socket, so the rule covers them too:
+- X11-only apps run on a private Xwayland that is itself a client of the proxy's socket, so the filter covers them too:
   [X11 and the private Xwayland](xwayland.md).
-- How a compositor is measured: [Assessing a compositor](../../develop/assessing-compositors.md).
-- Decisions: [The Wayland socket is judged by what it lists](../../decisions/desktop/wayland-registry.md),
-  [Unknown Wayland interfaces are refused](../../decisions/desktop/wayland-allowlist.md).
+- The proxy is built like the D-Bus one: a helper in a jail of its own that lives as long as the app ([D-Bus and the
+  filtering proxy](dbus.md)).
+- How a compositor is measured: [Assessing a compositor](../../develop/assessing-compositors.md). The design and its
+  cost: [the design](../../develop/wayland-proxy-design.md),
+  [performance](../../develop/performance-evidence.md#a-wayland-proxy-in-python).
+- Decisions: [Wayland goes through a filtering proxy](../../decisions/desktop/wayland-proxy.md),
+  [Unknown Wayland interfaces are hidden](../../decisions/desktop/wayland-allowlist.md),
+  [The Wayland socket is judged by what it lists](../../decisions/desktop/wayland-registry.md) (the earlier rule).
 
 ## Limits
 
-- KWin is refused: its restricted socket lists the layer shell, the Plasma shell, output management, the appmenu
-  manager and the desktop controls (and, before 6.8, data-control). Asked in December 2026, KDE answered that it keeps
-  them by design, so Plasma users need `full_wayland` per app. The app still gets the restricted socket: KWin 6.8
-  treats a client of it as sandboxed ([KWin `97b5274a`][kwin-sandboxed]) and hides fake input, window management,
-  screen casting, activation feedback, the lock-screen overlay and data-control from it ([KWin
-  `ac646923`][kwin-data-control]); KWin 6.3 and 6.6 hide only the security-context manager.
-- The classification is by interface name, not version.
+- An app that binds a hidden global loses what it gave: a KDE app has no global menu, and a Plasma widget or a panel
+  does not work without `full_wayland`.
+- On KWin the app still gets the restricted socket behind the proxy: KWin 6.8 treats a client of it as sandboxed ([KWin
+  `97b5274a`][kwin-sandboxed]) and hides fake input, window management, screen casting, activation feedback, the
+  lock-screen overlay and data-control from it ([KWin `ac646923`][kwin-data-control]). With `full_wayland` an app sees
+  what KWin leaves on that socket.
+- Interfaces other than the sensitive ones are judged by name, not version.
+- An app drawing as fast as it can, without vsync, loses about a quarter of its frame rate through the proxy; an app
+  drawing at the display's rate is not slowed. GTK 3 apps can no longer raise their own window with `present`.
 - An app can learn when you are idle where the compositor offers idle notification, and keep the screen from blanking or
   locking while its window is visible.
 - An app can read the hardware description of the outputs (make, model, EDID, serial numbers, colour profile), a
-  fingerprint. On GNOME it also receives an unprivileged GPU render-node descriptor without the `gpu` permission: the
-  driver's attack surface, not control of anything. A filtering proxy would remove it
-  ([deferred](../../decisions/deferred.md)).
-- On GNOME and Cinnamon 6.4 any app with a window can take the keyboard focus from another app through `gtk_shell1`,
-  with no token, and then receives the keys typed there. The window changes visibly, but it is a real exposure of what
-  you type while the app runs ([measured](../../compositor-assessment/ASSESSMENT.md), [accepted
-  limit](../../decisions/desktop/wayland-allowlist.md)).
-- The registry is read once, when the app starts. A global the compositor adds later (a plugin, a restart of the shell)
-  is not seen.
+  fingerprint.
+- On GNOME, `gtk_shell1` gives GNOME Shell a D-Bus name and object paths of the app's choosing, which the shell builds
+  proxies to on the host session bus ([accepted limit](../../decisions/desktop/wayland-allowlist.md)).
 - The measurements are of headless compositors, not of complete desktop sessions. A compositor update that adds an
-  interface refuses apps until it is classified; the message names it, and a report is welcome.
+  interface hides it from apps until it is classified; `run --verbose` names it, and a report is welcome.
 - Muffin, and so Cinnamon, crashes when some ordinary clients use the clipboard; any app with a window can end a
   Cinnamon Wayland session, and appjail cannot prevent it.
 

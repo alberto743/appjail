@@ -313,30 +313,36 @@ def _private_audio(stack, name, perms, env, warn):
     return graph, backend
 
 
-def _check_wayland_socket(name, perms, restricted_socket, offered, warn):
-    """Refuse the app (or warn, with `full_wayland`) when the socket it will get lists privileged globals or globals
-    appjail does not know (`wayland.privileged`): the restricted socket when the compositor made one, else the
-    compositor's own. What matters is what that socket lets a client do."""
+UNFILTERED_WAYLAND = ("for this run the app gets the compositor's Wayland socket without appjail's filter "
+                      "(--unfiltered-wayland): every global it lists is visible, and no request is dropped")
+
+
+def _wayland_socket(stack, name, perms, env, restricted_socket, offered, warn, note, unfiltered, wl_proxy):
+    """The socket the app gets: the filtering proxy's, in front of the restricted socket when the compositor made one,
+    else the compositor's own. The proxy hides the privileged and unknown globals (`wayland.privileged`), unless
+    `full_wayland` is granted; what it hides goes to the verbose log only (`note`). `unfiltered`: --unfiltered-wayland,
+    the escape for debugging one run, which gives the app the socket as it is."""
     found = wayland.privileged(offered)
-    if not found:
-        return
-    if restricted_socket is None:
-        which = "the compositor does not offer wp_security_context_v1, so this app would get its own Wayland socket"
-    else:
-        which = "the restricted Wayland socket this compositor makes for this app"
-    what = f"{which}, which lists {wayland.describe(found)}"
-    if not perms.full_wayland:
-        raise RunError(f"{what}. {name} is not allowed that. Run it on a compositor that hides them, or accept it with "
-                       f"`appjail perms {name} --allow full_wayland`")
-    warn(f"{what}, and full_wayland is granted, so the app runs with it")
+    upstream = restricted_socket or str(wayland.host_socket_path(env))
+    if unfiltered:
+        warn(UNFILTERED_WAYLAND)
+        return restricted_socket
+    if found and perms.full_wayland:
+        warn(f"the Wayland socket lists {wayland.describe(found)}; full_wayland is granted, so {name} sees them")
+    elif found and note:
+        note(f"Wayland globals hidden from {name}: {', '.join(n for names in found.values() for n in names)}")
+    return stack.enter_context(wl_proxy(upstream, env["XDG_RUNTIME_DIR"], full=perms.full_wayland, warn=warn, debug=note))
 
 
 def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=print, warn=None, runner=None,
            extra_dirs=(), extra_files=(), proxy=dbusproxy.Proxy, restricted=wayland.RestrictedSocket,
-           registry=wayland.interfaces, raw=False, a11y_proxy=dbusproxy.A11yProxy):
+           registry=wayland.interfaces, raw=False, a11y_proxy=dbusproxy.A11yProxy, wl_proxy=wayland.FilteringProxy,
+           unfiltered_wayland=False, verbose=False):
     """Start the app in its jail and return its exit status.
 
     raw: this run gives the app your terminal as it is, as the `raw_terminal` permission does for every run.
+    unfiltered_wayland: this run gives the app the compositor's Wayland socket without the filtering proxy (debugging).
+    verbose: also print what this run set up (the Wayland globals hidden from the app, the requests dropped).
     """
     warn = _warner(say, warn)
     env = dict(os.environ if host_env is None else host_env)
@@ -354,7 +360,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             raise RunError(landlock.NEEDED_FOR_NETWORK_HOST)
         wl_sock = stack.enter_context(restricted(env, app_id=name)) if perms.windowed else None
         if perms.windowed:
-            _check_wayland_socket(name, perms, wl_sock, registry(env, wl_sock), warn)
+            wl_sock = _wayland_socket(stack, name, perms, env, wl_sock, registry(env, wl_sock), warn,
+                                      say if verbose else None, unfiltered_wayland, wl_proxy)
         in_pasta = perms.pasta
         audio, audio_backend = _private_audio(stack, name, perms, env, warn)
         life, filter_fd, filter_file = _seccomp_filter(stack, perms, env, in_pasta)
