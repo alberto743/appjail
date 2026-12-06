@@ -85,7 +85,10 @@ SED_WRITE = re.compile(r"(^|[;{}\s!])\s*[0-9$,/]*\s*[ewWrR](\s|$)")
 SED_SUBST = re.compile(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([A-Za-z0-9]*)")
 # awk: a program that runs, reads or writes something other than its input; `||` is a comparison
 AWK_RISK = re.compile(r"system|getline|\||ENVIRON|@include|@load|\bclose\s*\(|fflush|(print|printf)\b[^;}\n]*>")
-AWK_OPTIONS = {"-F", "-v", "-b", "-n", "-P", "-r", "-c", "-O", "-s", "-S"}
+SED_LONG = ("--quiet", "--silent", "--expression", "--file", "--in-place", "--line-length", "--regexp-extended",
+            "--separate", "--unbuffered", "--null-data", "--zero-terminated", "--debug", "--posix", "--sandbox",
+            "--follow-symlinks", "--binary", "--help", "--version")
+AWK_OPTIONS ={"-F", "-v", "-b", "-n", "-P", "-r", "-c", "-O", "-s", "-S"}
 # file housekeeping: the short options each command may carry (anything else asks); the targets are checked
 FILE_OPTIONS = {
     "mkdir": re.compile(r"-[pv]+|--parents|--verbose"),
@@ -600,7 +603,7 @@ def _timeout(args, ctx, env):
 def _script(name, ctx):
     """The repository-relative path when `name` is one of the repository's scripts, else None. A relative name is
     read from where the command runs: where that is not known, the script asks."""
-    if "/" not in name:
+    if "/" not in name or LITERAL in _raw(name):  # a `$` that is text names a relative path, not the project
         return None
     for prefix in ("$CLAUDE_PROJECT_DIR/", "${CLAUDE_PROJECT_DIR}/"):
         if name.startswith(prefix):
@@ -729,10 +732,16 @@ def _files(name, args, ctx):
     if name == "cp":  # the last operand is written; the others are read
         sources, dest = (operands, target_dir) if target_dir else (operands[:-1], operands[-1] if operands else None)
         targets = [dest] if dest else []
-        if dest and (target_dir or len(sources) > 1 or _raw(dest).endswith("/")
-                     or os.path.isdir(_expand(dest, ctx) or "")):
-            # into a directory: what is written is the directory and each source's name in it
-            targets += [_raw(dest).rstrip("/") + "/" + os.path.basename(_raw(s).rstrip("/")) for s in sources]
+        into = _expand(dest, ctx) if dest else None
+        if into is not None:  # the destination may be a directory (the hook does not look): each name in it is checked
+            for s in sources:
+                source = _expand(s, ctx)
+                if source is None:
+                    ctx.ask(f"cp {_raw(s)!r}: the hook cannot tell what name it would write")
+                    continue
+                child = Word(into.rstrip("/") + "/" + os.path.basename(source.rstrip("/")))
+                child.raw = child.replace("$", LITERAL)  # already expanded: a `$` left is text
+                targets.append(child)
     else:
         targets = operands
     recursive = name == "mv" or (name == "rm" and any(
@@ -779,26 +788,29 @@ def _gh(args, ctx):
 
 
 def _sed(args, ctx):
-    scripts, files, suffixes, in_place, positional_script, i = [], [], [], False, True, 0
+    scripts, operands, suffixes, in_place, explicit, i = [], [], [], False, False, 0
     while i < len(args):
         a = args[i]
         i += 1
         if a == "--":
-            rest = args[i:]
-            if positional_script and rest:  # the first operand is the program, as it is without `--`
-                scripts.append(rest[0])
-                rest = rest[1:]
-            files += rest
+            operands += args[i:]
             break
         if a.startswith("--"):
-            name, eq, value = a.partition("=")
+            given, eq, value = a.partition("=")
+            matches = [o for o in SED_LONG if o == given or o.startswith(given)]  # getopt takes a unique prefix
+            if given in SED_LONG:
+                matches = [given]
+            if len(matches) != 1:
+                raise Denied(f"sed {given}: an option the hook does not know")
+            name = matches[0]
             if name == "--file":
                 raise Denied("sed -f reads a script from a file")
-            if name == "--expression":
+            if name in ("--expression", "--line-length"):  # these take a value, attached or the next word
                 if not eq and i < len(args):
                     value, i = args[i], i + 1
-                scripts.append(value)
-                positional_script = False
+                if name == "--expression":
+                    scripts.append(value)
+                    explicit = True
             elif name == "--in-place":
                 in_place = True
                 suffixes.append(value)
@@ -811,7 +823,7 @@ def _sed(args, ctx):
                     if ch == "f":
                         raise Denied("sed -f reads a script from a file")
                     scripts.append(value)
-                    positional_script = False
+                    explicit = True
                     break
                 if ch == "i":
                     in_place = True
@@ -820,11 +832,11 @@ def _sed(args, ctx):
                 if ch == "l" and j == len(a) - 1:
                     i += 1  # -l N
             continue
-        if positional_script:
-            scripts.append(a)
-            positional_script = False
-        else:
-            files.append(a)
+        operands.append(a)
+    if not explicit and operands:  # without -e, the first operand is the program, with or without `--`
+        scripts.append(operands[0])
+        operands = operands[1:]
+    files = operands
     for s in scripts:
         if SED_WRITE.search(s) or any(set(m.group(2)) & {"e", "w"} for m in SED_SUBST.finditer(s)):
             raise Denied("a sed script that runs a command or writes a file")
@@ -859,10 +871,10 @@ def _check(command, ctx):
     text = _substitutions(text, lambda inner: _check(inner, ctx.fork()), ctx.ask)
     for item in _commands(_tokens(text), ctx):
         if item[0] == "open":
-            ctx.stack.append((ctx.cwd, dict(ctx.vars), ctx.depth))
+            ctx.stack.append((ctx.cwd, dict(ctx.vars), ctx.depth, ctx.chain_cwd, set(ctx.chain_vars)))
         elif item[0] == "close":
             if ctx.stack:
-                ctx.cwd, ctx.vars, ctx.depth = ctx.stack.pop()
+                ctx.cwd, ctx.vars, ctx.depth, ctx.chain_cwd, ctx.chain_vars = ctx.stack.pop()  # the next operator decides
         else:
             _, words, before, after, redirects = item
             continues = before in ("&&", "|", "|&")  # a pipeline belongs to the && link it follows

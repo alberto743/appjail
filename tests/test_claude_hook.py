@@ -104,6 +104,9 @@ ALLOWED = [
     "sed -n -e 1,3p file | head",
     "sed -n -- 1,3p file",
     f"S={SP}; echo x > \"$S/a\"; echo '$S' > /dev/null; echo \\$S >/dev/null",
+    f"cd {SP} && (true; true) && rm a",  # the chain goes on past a group
+    "sed --line-length=10 -n 1p file",
+    "sed --quiet --expression=1p file",
     f"cp {SP}/a {SP}/dir/",
     f"cp -t {SP}/dir {SP}/a {SP}/b",
     f"rm -r {SP}/x/y",
@@ -152,7 +155,11 @@ ASKED = [
     "tar --create a",
     "rm -r docs",
     "cp x docs/",
-    f"cd {SP} && cd . && printf ok; printf '' > .claude/hooks/host_exec_guard.py",  # the first cd may have failed
+    f"cd {SP} && (true; true); printf '' > .claude/hooks/host_exec_guard.py",  # the group does not end the doubt
+    "S=; cp \"$S\" docs/",
+    "cd tests/vm && S=../../.git/config && cp \"$S\" ./",  # writes tests/vm/config
+    "sed -i -e s/a/b/ docs/a.md",
+    f"cd {SP} && cd .&& printf ok; printf '' > .claude/hooks/host_exec_guard.py",  # the first cd may have failed
     f"S='{SP}/f .git/config'; echo x | tee $S",  # an unquoted variable splits into two files
     f"S={SP}; mkdir -p '$S'",  # a single-quoted $S is a directory of that name, here
     f"S={SP}; mkdir -p \\$S",
@@ -210,6 +217,14 @@ DENIED = [
     "gh auth token",
     # a recursive operation or a pattern reaches protected paths
     "sed -- 'e id' README.md",
+    "sed --line-length 10 -- 'e id' README.md",
+    "sed --line-l 10 -- 'e id' README.md",
+    "sed --bogus p file",
+    "sed --s p file",  # ambiguous: --separate, --silent, --sandbox
+    "sed -i .claude/settings.json -e s/old/new/",
+    "S=/test.sh; cp \"$S\" tests/vm/",
+    "'$CLAUDE_PROJECT_DIR/tests/vm/test.sh'",
+    "\\$CLAUDE_PROJECT_DIR/tests/vm/test.sh",
     "sed -n -- 'w out' README.md",
     "case x in x) printf ok;; esac > .claude/hooks/host_exec_guard.py",
     "{ ls; } > .git/config",
@@ -219,6 +234,7 @@ DENIED = [
     "tee tests/vm/[s]sh.sh",
     "rm -r t*",
     f"cp {SP}/test.sh tests/vm/",
+    f"cp {SP}/test.sh tests/vm",  # a directory, which the hook does not look at
     f"cp -t tests/vm {SP}/test.sh",
     f"cp {SP}/run.sh {SP}/b tests/container",
     "rm -r tests",
