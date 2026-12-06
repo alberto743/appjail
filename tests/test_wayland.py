@@ -236,6 +236,13 @@ def test_the_drm_lease_device_is_hidden_since_the_proxy_can_hide_it():
     assert wayland.privileged({"wp_drm_lease_device_v1"}) == {"devices": ["wp_drm_lease_device_v1"]}
 
 
+def test_kdes_old_idle_global_is_hidden_and_the_standard_one_is_not():
+    """`org_kde_kwin_idle` can reset the idle timer with no window (simulate_user_activity); `ext_idle_notifier_v1`, which
+    replaced it, only reports idleness (docs/decisions/desktop/wayland-allowlist.md)."""
+    assert wayland.privileged({"org_kde_kwin_idle"}) == {"desktop": ["org_kde_kwin_idle"]}
+    assert wayland.privileged({"ext_idle_notifier_v1", "zwp_idle_inhibit_manager_v1"}) == {}
+
+
 def test_the_version_caps_name_a_reviewed_version_and_where_it_was_read():
     for name, (cap, read) in wayland.REVIEWED.items():
         assert name in wayland.ALLOWED, name

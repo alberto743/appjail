@@ -41,6 +41,39 @@ streams ([measured](../../develop/performance-evidence.md#terminal-output)). It 
 18 MB/s on a terminal, and a program on untrusted bytes would have to run in a jail of its own, as the Wayland proxy
 does. It is there to resume if an app is shown to be held back by the pump.
 
+**What the prototype says about a pty proxy.** The pty proxy of the [deferred work](../deferred.md) is not this filter
+made faster; the prototype settles four things about it.
+
+- *It is a different program.* The filter above removes every sequence and works in lines: it cuts at `\n`, `\r\n` and
+  `\r`, and at 65536 characters. A pty proxy must keep what drawing needs, so it cannot turn `\r` into a line end (a
+  carriage return moves the cursor), cannot hold bytes until a line is complete (a prompt has no end), and has to
+  recognise a sequence's class as it arrives: a byte-level state machine (ground, escape, CSI, OSC, DCS and the string
+  states) with an allow-list on top. Only the UTF-8 decoding, which has to survive a cut at any byte, carries over.
+- *What carries over is the way of building it.* The prototype's test is the template: the reference in Python, the
+  native program run on the same bytes in pieces from one byte up, built streams and fuzzed ones, and the same bytes
+  out. A state machine on untrusted input needs exactly that, with the cuts that matter most for it: a sequence split
+  across reads, and a multibyte character split across reads.
+- *Speed is not the question it was.* 18 MB/s in Python is far more than anyone reads, so the terminal filter has no
+  reason to be native. A pty proxy sits on the path of every keystroke and every redraw, and what it has to keep small
+  is latency, not throughput: the echo of a key crosses it twice (in, then out), with a read, a state machine and a
+  write each way. **That latency was not measured** and has no figure here. For scale only, the Wayland proxy adds 13 µs
+  in C++ and 24 µs in Python to a round trip that takes 19–27 µs
+  ([measured](../../develop/performance-evidence.md#the-filtering-proxy-python-and-c)); a terminal is not perceived at
+  anything near that, so Python may do. The question to measure is a burst, such as `cat` on a large file or a full
+  redraw of a text editor, not a keystroke.
+- *The jail, not the language, is the cost.* A filter on untrusted bytes belongs in a jail of its own (no network, no
+  home, the seccomp filter, Landlock), as the Wayland proxy runs. The prototype is built outside the wheel and has no
+  jail; a shipped one needs the build, the packaging, the runner changes (one program per pipe or pty, the app's
+  terminal on its standard input) and the tests of all of it. That is most of the work, and it is the same work
+  whichever filter runs inside.
+
+What is known of what such an app prints: htop sends none of the dropped classes (OSC, DCS, APC, PM, SOS, C1 controls
+or queries). One app is not a survey. What is missing before the work is worth starting is a list, from the terminal
+apps people install (the catalog has many), of what each one emits at startup, while drawing and on exit, sorted by
+class; it would give the allow-list its first version and say how often `raw_terminal` is needed at all. The plan, if
+the work is taken up: the survey, a design page with the allow-list, a Python reference with the fuzz harness, then the
+jailed native program built on the prototype's tests. Nothing of it is scheduled.
+
 **Consequences.** A terminal app, or a command-line tool that asks questions, needs `raw_terminal` or `--raw`. Colours
 and progress bars that depend on a terminal are lost, and output can arrive late because a pipe is buffered. appjail
 says after the run that sequences were removed, and how to give the terminal. An app with a window behaves as before.

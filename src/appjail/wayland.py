@@ -67,7 +67,7 @@ PRIVILEGED = {
                 "hyprland_lock_notifier_v1", "kde_lockscreen_overlay_v1", "org_kde_plasma_activation_feedback",
                 "org_kde_kwin_appmenu_manager", "xapp_shell_v1"),
     "desktop": ("org_kde_kwin_dpms_manager", "kde_external_brightness_v1", "org_kde_plasma_virtual_desktop_management",
-                "kde_screen_edge_manager_v1", "org_kde_kwin_keystate"),
+                "kde_screen_edge_manager_v1", "org_kde_kwin_keystate", "org_kde_kwin_idle"),
     "devices": ("wp_drm_lease_device_v1",),
 }
 OWN, FOCUS, TOKEN, FACTS, LIMIT = "own", "focus", "token", "facts", "limit"
@@ -155,7 +155,6 @@ RATIONALE = {
     "gtk_shell1": (LIMIT, READ_GTK, "own windows, but any client can take the keyboard focus (present, or notify_launch and request_focus, with no token) and GNOME Shell calls a D-Bus name the client picks"),
     "hyprland_surface_manager_v1": (OWN, READ_HYPRLAND, "opacity and visible region of the client's own surface (set_opacity, set_visible_region)"),
     "frog_color_management_factory_v1": (OWN, READ_FROG, "colour management of the client's own surface; the preferred metadata is a fact about its output"),
-    "org_kde_kwin_idle": (LIMIT, READ_PLASMA, "idle notification; simulate_user_activity resets the idle timer, as an idle inhibitor already can"),
     "org_kde_kwin_server_decoration_manager": (OWN, READ_PLASMA, "the decoration mode of the client's own window"),
     "org_kde_kwin_server_decoration_palette_manager": (OWN, READ_PLASMA, "the title-bar colours of the client's own window"),
     "org_kde_kwin_shadow_manager": (OWN, READ_PLASMA, "the shadow of the client's own surface"),
@@ -174,8 +173,8 @@ CAPABILITY = {
     "clipboard": "read and replace the clipboard without having the focus",
     "windows": "see or control other apps' windows, see which apps start, change the screen layout or the lock screen, or make the "
                "shell call a D-Bus service or open an icon file of the app's choosing",
-    "desktop": "switch the screens off, change their brightness, the virtual desktops or the screen edges, or read the "
-               "lock keys",
+    "desktop": "switch the screens off, change their brightness, the virtual desktops or the screen edges, reset the idle "
+               "timer, or read the lock keys",
     "devices": "receive a GPU device's file descriptor (a render node on GNOME) without the gpu permission",
     UNKNOWN: "do something appjail has not checked: these interfaces are not known to it",
 }

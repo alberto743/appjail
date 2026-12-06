@@ -112,8 +112,9 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 - An app drawing as fast as it can, without vsync, loses nothing measurable on an idle machine and about a sixth of
   its frame rate when every CPU is busy; an app drawing at the display's rate is not slowed. GTK 3 apps can no longer
   raise their own window with `present`.
-- An app can learn when you are idle where the compositor offers idle notification, and keep the screen from blanking or
-  locking while its window is visible.
+- An app can learn when you are idle where the compositor offers idle notification (`ext_idle_notifier_v1`), and keep
+  the screen from blanking or locking while its window is visible. KDE's older idle global is hidden, because its
+  `simulate_user_activity` resets the idle timer without a window.
 - An app can read the hardware description of the outputs (make, model, EDID, serial numbers, colour profile), a
   fingerprint.
 - On GNOME, `gtk_shell1` gives GNOME Shell a D-Bus name and object paths of the app's choosing, which the shell builds

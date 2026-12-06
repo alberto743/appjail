@@ -33,11 +33,22 @@ from being allowed because a compositor lists it.
 | Interface | What it gives | Why it is allowed | What would end the exception |
 |---|---|---|---|
 | `ext_idle_notifier_v1` | Whether the user is idle | A privacy signal; no request acts on anything. Refusing it refuses sway and Hyprland | A permission of its own for idle notification |
-| `org_kde_kwin_idle` | The same, and `simulate_user_activity`, which resets the idle timer | An idle inhibitor (`zwp_idle_inhibit_manager_v1`, allowed) already keeps the screen from blanking or locking while the app's window is visible; this does it without the window. Until December 2026 KWin was refused for other reasons, so it did not matter in practice | Reconsider it now that KWin apps run without `full_wayland` through the [proxy](wayland-proxy.md): hide it, or give idle notification a permission of its own |
 | `zwp_idle_inhibit_manager_v1` | Keeps the screen on or unlocked while the app's window is visible | Video players and presentations need it | A permission of its own for idle notification and inhibition |
 | `wp_color_manager_v1` | The colour profile (ICC) of each output | A hardware fingerprint, like the make and model of `wl_output`, which every app gets | A permission of its own for the hardware description of the outputs |
 | `kde_output_device_v2`, `kde_output_device_registry_v2` | The outputs with their EDID and serial numbers | The same: a hardware fingerprint, no control | The same |
 | `gtk_shell1` | The window hints GTK sends (application id, startup notification, modal), and two things beyond the app's own window. **Any client can take the keyboard focus** from another app, with no token: `gtk_surface1.present(0)` (Mutter treats timestamp 0 as "now" and skips its focus-stealing check), or `gtk_shell1.notify_launch` followed by `gtk_surface1.request_focus` with the same id (the app makes the startup sequence itself). Measured on Mutter, Muffin and Cinnamon on Debian 13, Ubuntu 26.04 and Fedora 45 (`tests/compositors/focus_steal.py`): a window-only client had the focus, the other window had lost it; a client that sent nothing, or `present` with an old timestamp, did not take it. After the steal the app received the keys the user typed in what they took to be the other window. **The [proxy](wayland-proxy.md) drops these three requests** (every `present`, whatever its timestamp), so this part of the limit is closed. Second, `set_dbus_properties` (and, from version 7, `set_a11y_properties`) gives GNOME Shell a bus name and object paths that it builds `org.gtk.Actions` and `org.gtk.Application` proxies to, on the host session bus (`shell-app.c`) | Every GNOME and Cinnamon 6.4 lists it and GTK clients bind it, so hiding it would take GTK's window hints from them all. The proxies are calls the shell makes to a name it was given, read mostly and only to services that implement those interfaces | A compositor that checks the name against the client's own connection, or a reason to drop `set_dbus_properties` too |
+
+**`org_kde_kwin_idle` is hidden** (December 2026; it was an accepted limit while KWin was refused anyway). It is KDE's
+own idle protocol, which `ext-idle-notify-v1` took over: wayland.app lists it as deprecated, and KWin 6.8.2 offers both
+(measured on Fedora 45, on its own socket and on the restricted one). Its `simulate_user_activity` resets the idle timer
+with no window on screen, which an idle inhibitor (allowed) needs a visible window to do: the first question ("the
+user's activity, beyond the app's own focus") puts it under "desktop". An app that only wants to *know* about idleness
+loses nothing where it uses the standard protocol: KDE's own client library, KIdleTime, does ([its Wayland
+poller](https://github.com/KDE/kidletime/blob/master/src/plugins/wayland/poller.cpp) wraps `ext_idle_notifier_v1`). What
+it breaks is a client that binds only the KDE global; that was not searched for beyond KIdleTime. `run --verbose` names
+what was hidden, and `full_wayland` gives it back. Idle notification as a permission of its own was
+the other way out and is not built: it would add a grant, a check box and a warning for a privacy signal, while the one
+request that acts is hidden by this. It stays the way out if `ext_idle_notifier_v1` ever proves too much to allow.
 
 Two kinds of allowed interfaces needed a closer look and fall under the third question: those that act only
 while the app has the focus, `zwp_keyboard_shortcuts_inhibit_manager_v1` (an app may keep the desktop's shortcuts from
@@ -69,5 +80,5 @@ generated table](../../reference/policy.md#wayland-interfaces)); the others by n
 its scope. The proxy filters a global the compositor adds later as it is announced. The protocol of every allowed
 interface was read, and the generated table says where.
 
-**Revisit when** a commonly used compositor's new interface is reported, or idle notification gets a permission of its
-own.
+**Revisit when** a commonly used compositor's new interface is reported, an app is shown to need `org_kde_kwin_idle`, or
+idle notification gets a permission of its own.

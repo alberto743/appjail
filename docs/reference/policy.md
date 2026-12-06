@@ -76,7 +76,7 @@ one in neither table, from an app without `full_wayland`.
 | input | type or click for other apps, or take over the keyboard | `zwlr_virtual_pointer_manager_v1`, `zwp_virtual_keyboard_manager_v1`, `zwp_input_method_manager_v2`, `zwp_input_method_v1`, `zwp_input_panel_v1`, `org_kde_kwin_fake_input`, `zwlr_input_inhibit_manager_v1`, `hyprland_global_shortcuts_manager_v1`, `zwf_shell_manager_v2`, `ext_transient_seat_manager_v1`, `hyprland_focus_grab_manager_v1` |
 | clipboard | read and replace the clipboard without having the focus | `zwlr_data_control_manager_v1`, `ext_data_control_manager_v1` |
 | windows | see or control other apps' windows, see which apps start, change the screen layout or the lock screen, or make the shell call a D-Bus service or open an icon file of the app's choosing | `zwlr_foreign_toplevel_manager_v1`, `ext_foreign_toplevel_list_v1`, `org_kde_plasma_window_management`, `zwlr_layer_shell_v1`, `org_kde_plasma_shell`, `weston_desktop_shell`, `zwlr_output_manager_v1`, `zwlr_output_power_manager_v1`, `zwlr_gamma_control_manager_v1`, `kde_output_management_v2`, `kde_output_management_v1`, `ext_session_lock_manager_v1`, `ext_workspace_manager_v1`, `zcosmic_workspace_manager_v1`, `hyprland_toplevel_mapping_manager_v1`, `hyprland_ctm_control_manager_v1`, `hyprland_lock_notifier_v1`, `kde_lockscreen_overlay_v1`, `org_kde_plasma_activation_feedback`, `org_kde_kwin_appmenu_manager`, `xapp_shell_v1` |
-| desktop | switch the screens off, change their brightness, the virtual desktops or the screen edges, or read the lock keys | `org_kde_kwin_dpms_manager`, `kde_external_brightness_v1`, `org_kde_plasma_virtual_desktop_management`, `kde_screen_edge_manager_v1`, `org_kde_kwin_keystate` |
+| desktop | switch the screens off, change their brightness, the virtual desktops or the screen edges, reset the idle timer, or read the lock keys | `org_kde_kwin_dpms_manager`, `kde_external_brightness_v1`, `org_kde_plasma_virtual_desktop_management`, `kde_screen_edge_manager_v1`, `org_kde_kwin_keystate`, `org_kde_kwin_idle` |
 | devices | receive a GPU device's file descriptor (a render node on GNOME) without the gpu permission | `wp_drm_lease_device_v1` |
 
 Shown up to a reviewed version only (`wayland.REVIEWED`), with or without `full_wayland`:
@@ -111,7 +111,6 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `kde_output_device_registry_v2` | limit | plasma-wayland-protocols | the list of outputs, as kde_output_device_v2 describes them |
 | `kde_output_device_v2` | limit | plasma-wayland-protocols | describes the outputs, with their EDID and serial numbers: a hardware fingerprint |
 | `kde_output_order_v1` | facts | plasma-wayland-protocols | the order of the outputs; events only |
-| `org_kde_kwin_idle` | limit | plasma-wayland-protocols | idle notification; simulate_user_activity resets the idle timer, as an idle inhibitor already can |
 | `org_kde_kwin_server_decoration_manager` | own | plasma-wayland-protocols | the decoration mode of the client's own window |
 | `org_kde_kwin_server_decoration_palette_manager` | own | plasma-wayland-protocols | the title-bar colours of the client's own window |
 | `org_kde_kwin_shadow_manager` | own | plasma-wayland-protocols | the shadow of the client's own surface |

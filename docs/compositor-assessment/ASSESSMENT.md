@@ -184,7 +184,8 @@ What the table shows:
       privileged ("windows"). Only KDE lists it, and KWin is refused anyway.
     - **`org_kde_kwin_idle`** has `simulate_user_activity`, which resets the idle timer, as
       `zwp_idle_inhibit_manager_v1` (allowed) already does while a window is visible: kept, as an accepted limit with
-      idle notification.
+      idle notification. Hidden since December 2026, when the proxy let KWin apps run without `full_wayland`
+      ([decision](../decisions/desktop/wayland-allowlist.md)).
     - **`kde_output_device_v2`, its registry and `wp_color_manager_v1`** give EDID, serial numbers and the colour
       profile of the outputs, a hardware fingerprint without control: accepted limits.
     - The other allowed globals act on the client's own surfaces, behind a focus, a serial or a token, or describe
