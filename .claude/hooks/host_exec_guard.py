@@ -73,6 +73,8 @@ GH_READ = {
     "release": {"list", "view"}, "repo": {"view"}, "workflow": {"list", "view"}, "auth": {"status"},
 }
 GH_PR_RESTART = {"close", "reopen"}
+# gh commands that print a token or run another program (alias, extension): denied; `auth status` is read-only
+GH_DENY = {"auth", "extension", "alias", "config", "secret", "ssh-key", "gpg-key", "codespace"}
 GH_API_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 FIND_DENY = {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
 SED_WRITE = re.compile(r"(^|[;{}\s!])\s*[0-9$,/]*\s*[ewWrR](\s|$)")
@@ -195,7 +197,7 @@ def _heredocs(text):
     return "\n".join(out), expand
 
 
-def _substitutions(text, check):
+def _substitutions(text, check, ask):
     """Check each $(...), `...`, <(...) and >(...) outside single quotes as a command of its own, and stand a
     placeholder in its place. Returns the text with the placeholders."""
     out, i, quote = [], 0, None
@@ -216,8 +218,11 @@ def _substitutions(text, check):
             quote = None if quote == '"' else '"'
         if text.startswith("$((", i):
             end = text.find("))", i)
-            if end < 0 or not re.fullmatch(r"[0-9+*/% ()-]*", text[i + 3:end]):
-                raise Denied("arithmetic expansion with a name or a substitution is not checked; write the numbers")
+            inner = text[i + 3:end]
+            if end < 0 or "$(" in inner or not re.fullmatch(r"[A-Za-z0-9_+*/% ()$<>=!&|?:,-]*", inner):
+                raise Denied("arithmetic expansion with a substitution or a subscript is not checked")
+            if not re.fullmatch(r"[0-9+*/% ()-]*", inner):  # a name may hold an expression that runs a command
+                ask(f"arithmetic on a variable ($(({inner.strip()}))): its value is not known to the hook")
             out.append("0")
             i = end + 2
             continue
@@ -472,9 +477,10 @@ def _check_words(words, ctx, env=(), wrapped=False):
     _check_env(env, "gh" if name == "gh" else None)
     if "/" in name:
         raise Denied(f"{name!r}: on the host only the repository's tests/vm/*.sh and tests/container/run.sh run by path")
-    handler = {"git": _git, "gh": _gh, "sed": _sed}.get(name)
-    if handler:
-        return handler(args)
+    if name == "git":
+        return _git(args)
+    if name in ("gh", "sed"):
+        return {"gh": _gh, "sed": _sed}[name](args, ctx)
     if name == "awk":
         return _awk(args, ctx)
     if name == "cd":
@@ -650,38 +656,40 @@ def _git(args):
         raise Denied("git with an option that runs a program")
 
 
-def _gh(args):
-    if len(args) >= 2 and args[0] == "auth" and any(a in ("-t", "--show-token") for a in args):
-        raise Denied("gh auth status --show-token prints the token")
+def _gh(args, ctx):
+    status = args[:2] == ["auth", "status"] and not {"-t", "--show-token"} & set(args)
+    if args and args[0] in GH_DENY and not status:
+        raise Denied(f"gh {args[0]} can print a token or run another program")
     if len(args) >= 2 and args[1] in GH_READ.get(args[0], ()):
         return
-    if len(args) >= 3 and args[0] == "pr" and args[1] in GH_PR_RESTART and args[2].isdigit() and len(args) == 3:
+    if len(args) == 3 and args[0] == "pr" and args[1] in GH_PR_RESTART and args[2].isdigit():
         return
-    if args and args[0] == "api":
-        if any(a in GH_API_WRITE or a.startswith(tuple(w + "=" for w in GH_API_WRITE if w.startswith("--"))) for a in args):
-            raise Denied("gh api may only read (GET) here")
+    if args and args[0] == "api" and not any(
+            a in GH_API_WRITE or a.startswith(tuple(w + "=" for w in GH_API_WRITE if w.startswith("--"))) for a in args):
         return
-    raise Denied("only read-only gh commands run here (run, pr, issue, release, repo, workflow: list/view; api GET)")
+    ctx.ask("gh " + " ".join(args[:2]) + ": it changes something on GitHub, which is public and hard to undo")
 
 
-def _sed(args):
-    scripts, i = [], 0
+def _sed(args, ctx):
+    scripts, files, in_place, i = [], [], False, 0
     while i < len(args):
         a = args[i]
         if a.startswith(("-i", "--in-place")) or (a.startswith("-") and not a.startswith("--") and "i" in a[1:]):
-            raise Denied("sed -i edits files: use the Edit tool")
-        if a in ("-e", "--expression"):
+            in_place = True
+        elif a in ("-e", "--expression"):
             scripts.append(args[i + 1] if i + 1 < len(args) else "")
             i += 2
             continue
         if a in ("-f", "--file") or a.startswith("--file="):
             raise Denied("sed -f reads a script from a file")
-        if not a.startswith("-") and not scripts:
-            scripts.append(a)
+        if not a.startswith("-"):
+            (files if scripts else scripts).append(a)
         i += 1
     for s in scripts:
         if SED_WRITE.search(s) or any(set(m.group(2)) & {"e", "w"} for m in SED_SUBST.finditer(s)):
             raise Denied("a sed script that runs a command or writes a file")
+    if in_place:  # the files are written: the repository asks, the protected paths and the outside deny
+        _writes(files, ctx, "sed -i edits")
 
 
 def check(command, project, tracked):
@@ -704,8 +712,8 @@ def check(command, project, tracked):
 def _check(command, ctx):
     text, expanding = _heredocs(command)
     for body in expanding:
-        _substitutions(body, lambda inner: _check(inner, ctx.fork()))
-    text = _substitutions(text, lambda inner: _check(inner, ctx.fork()))
+        _substitutions(body, lambda inner: _check(inner, ctx.fork()), ctx.ask)
+    text = _substitutions(text, lambda inner: _check(inner, ctx.fork()), ctx.ask)
     for item in _commands(_tokens(text), ctx):
         if item[0] == "open":
             ctx.stack.append((ctx.cwd, dict(ctx.vars), ctx.depth))

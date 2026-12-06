@@ -100,12 +100,16 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
       repository script that is not tracked or differs from `HEAD` (the reason gives its checksum and the
       `git diff HEAD -- FILE` to compare it with what you reviewed); a redirection, `cp`, `mv`, `rm` or `tar x` whose
       target is inside the repository (a binary the Write tool cannot make, a file extracted from the guest) or not
-      known to the hook; an `awk` program that could run or write something. Approve an ask only for what you have
+      known to the hook; an `awk` program that could run or write something; `sed -i` on a repository file;
+      arithmetic on a variable (`$((n+1))`); a `gh` command that changes something on GitHub (`pr create`,
+      `pr merge`, `api -X`). Approve an ask only for what you have
       read: it is the one place where the hook hands a decision to you.
     - **denied**, in every permission mode, with the reason: interpreters, shells, absolute paths, `env`, `xargs` and
       other wrappers, an environment set before a command or on a line of its own where it changes how programs run
-      (`PATH`, `LD_*`, `GIT_*`), arithmetic that names a variable, function definitions, and writes outside the
-      repository and the temporary directory or to `.claude/`, `.git/`, `.githooks/` and the repository scripts.
+      (`PATH`, `LD_*`, `GIT_*`), arithmetic with a subscript or a substitution, function definitions, `gh` commands
+      that print a token or run a program (`auth` except `status`, `alias`, `extension`), `sed` scripts that run or
+      write, and writes outside the repository and the temporary directory or to `.claude/`, `.git/`, `.githooks/`
+      and the repository scripts.
 
   Substitutions such as `$(...)` are checked as commands of their own; the body of a heredoc is data. When one
   command has several outcomes the worst wins (deny, then ask).
