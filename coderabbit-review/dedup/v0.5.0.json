@@ -1,0 +1,21 @@
+{
+  "tag": "v0.5.0",
+  "sources": ["prs/v0.5.0.json"],
+  "method": "PR 17 was reviewed in two rounds (12:57 and 14:35 UTC, the second after a re-request). Findings of round 1 and round 2 were compared per file within 6 lines and then per file regardless of line, and the cross-cutting notes were compared with the inline titles; each candidate was read and classified by hand.",
+  "clusters": [
+    {"id": "v0.5.0-c01", "type": "duplicate", "topic": "D-Bus owner lookup errors let the launch check fail open", "note": "Cross-cutting note and inline comment (dbusproxy.py:151).",
+     "members": [{"pr": 17, "file": "src/appjail/dbusproxy.py", "t": "Owner lookup errors"}, {"pr": 17, "arch": "unreadable owner"}]},
+    {"id": "v0.5.0-c02", "type": "duplicate", "topic": "update can silently undo the new asset pattern", "note": "Cross-cutting note (round 2) and inline comment (cmd_update.py:145, round 1).",
+     "members": [{"pr": 17, "file": "src/appjail/cmd_update.py", "t": "Pass the changed pattern"}, {"pr": 17, "arch": "undo the operator"}]},
+    {"id": "v0.5.0-c03", "type": "duplicate", "topic": "an unidentified Pulse/PipeWire server is accepted", "note": "Two inline comments (audiomode.py:80 and the test comment) and one cross-cutting note.",
+     "members": [{"pr": 17, "file": "src/appjail/audiomode.py", "t": "cannot be identified"}, {"pr": 17, "file": "tests/test_audiojail.py", "t": "unidentified Pulse server"}, {"pr": 17, "arch": "unidentified host server"}]}
+  ],
+  "reviewed_distinct": [
+    "audiomode.py :105-108: round 1 (explicit pulse mode with no socket gives no sound) vs round 2 (--deny mic has no effect in pulse mode)",
+    "cmd_update.py :144-145: round 1 (changed pattern) vs round 2 (selected file checked before 'current')",
+    "docs/understand/acquisition/jailed-steps.md :39: round 1 (catalog redirect handling) vs round 2 (Content-Length check)",
+    "docs/understand/acquisition/manifest.md :42-48: three different documentation points",
+    "docs/understand/principles.md: five round-1 comments and one round-2 comment on different claims",
+    "docs/guide/files.md :48 and docs/understand/isolation/filesystem.md :57 both limit a protection claim to the home directory, in different documents: kept separate"
+  ]
+}

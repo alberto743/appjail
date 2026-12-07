@@ -1,0 +1,26 @@
+{
+  "tag": "v0.6.1",
+  "sources": ["prs/v0.6.1-partial-pr24.json", "prs/v0.6.1-part1.json", "prs/v0.6.1-part2.json"],
+  "method": "PR 24 (the whole release, closed after an incomplete review) was compared with the reviews of the two split PRs (25 = part 1, 26 = part 2) per file and then read pair by pair. Members are selected by pull request, file and a title fragment; 'arch' selects a cross-cutting note by a fragment of its text. PR 24's one unposted comment (flatpak-comparison.md:31, 'Qualify the owner-pinning guarantee') has no counterpart in the split reviews and is kept as a title-only finding.",
+  "clusters": [
+    {"id": "v0.6.1-c01", "type": "duplicate", "topic": "platform report: release identity must not include the target",
+     "members": [{"pr": 24, "file": ".github/scripts/check_platforms.py", "t": "release identity"}, {"pr": 25, "file": ".github/scripts/check_platforms.py", "t": "release identity"}]},
+    {"id": "v0.6.1-c02", "type": "duplicate", "topic": "platform report: duplicate-issue check stops at 200 issues", "note": "Two inline comments and one cross-cutting note (part 1).",
+     "members": [{"pr": 24, "file": ".github/scripts/check_platforms.py", "t": "200 issues"}, {"pr": 25, "file": ".github/scripts/check_platforms.py", "t": "200 issues"}, {"pr": 25, "arch": "at most 200 issues"}]},
+    {"id": "v0.6.1-c03", "type": "duplicate", "topic": "flatpak comparison: the pulse audio mode exception is missing",
+     "members": [{"pr": 24, "file": "docs/decisions/project/flatpak-comparison.md", "t": "Pulse audio mode"}, {"pr": 25, "file": "docs/decisions/project/flatpak-comparison.md", "t": "pulse-mode microphone"}]},
+    {"id": "v0.6.1-c04", "type": "duplicate", "topic": "camera decision record contradicts the later successful portal test",
+     "members": [{"pr": 24, "file": "docs/decisions/desktop/camera.md", "t": "portal measurement"}, {"pr": 26, "file": "docs/decisions/desktop/camera.md", "t": "earlier portal-test"}]},
+    {"id": "v0.6.1-c05", "type": "duplicate", "topic": "history.record fails on a non-UTF-8 .gitignore",
+     "members": [{"pr": 24, "file": "src/appjail/history.py", "t": "ignore file"}, {"pr": 26, "file": "src/appjail/history.py", "t": "UnicodeDecodeError"}]},
+    {"id": "v0.6.1-c06", "type": "duplicate", "topic": "per-app lock directory creation race",
+     "members": [{"pr": 24, "file": "src/appjail/store.py", "t": "lock directory"}, {"pr": 26, "file": "src/appjail/store.py", "t": "lock directory"}]},
+    {"id": "v0.6.1-c07", "type": "duplicate", "topic": "URL quarantine: shared pending .part file, cleanup cannot tell a crash leftover from a live copy", "note": "Cross-cutting note in both reviews.",
+     "members": [{"pr": 24, "arch": "pending.AppImage.part"}, {"pr": 26, "arch": "crash leftover"}]}
+  ],
+  "reviewed_distinct": [
+    "docs/decisions/deferred.md: PR 24 :34 (Webcamoid camera result) vs part 1 :28 (file-association status)",
+    "docs/decisions/project/flatpak-comparison.md: PR 24 :31 (quarantine does not apply) and :31 (owner pinning, not posted) vs part 1 :26 (key-file protection)",
+    "PR 24 cross-cutting note on the run lock measuring the launcher lifetime has no counterpart in part 2"
+  ]
+}

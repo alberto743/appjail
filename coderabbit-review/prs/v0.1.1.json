@@ -1,0 +1,13 @@
+{
+  "tag": "v0.1.1",
+  "pull_request": 2,
+  "part": null,
+  "url": "https://github.com/alberto743/appjail-test/pull/2",
+  "review_completed": "2026-12-06T21:45:10Z",
+  "review_status": "reviewed_no_actionable_comments",
+  "findings": [],
+  "counts": {
+    "inline": 0,
+    "architecture": 0
+  }
+}
