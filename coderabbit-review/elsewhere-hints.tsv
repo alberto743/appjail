@@ -1,0 +1,561 @@
+PR34:6	 FULL_CHECK_INTERVAL:src/appjail/treecheck.py,tests/test_treecheck.py full_check:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_verify.py
+PR34:9	 Closed:tests/test_wlproxy.py
+PR34:20	 normpath:src/appjail/cmd_open.py,src/appjail/grants.py,src/appjail/permargs.py
+PR34:22	 _check:src/appjail/cmd_desktop.py
+PR37:3	
+PR34:21	
+PR37:5	
+PR37:9	
+PR1:0	 check_tree:docs/develop/architecture.md,tests/test_appimage.py
+PR8:13	 revoke_portal_grants:src/appjail/cmd_apps.py
+PR32:5	
+PR32:6	
+PR32:7	
+PR17:6	 check_owners:docs/develop/source-tour.md,tests/test_dbus.py shared_owners:tests/compositors/shared_connection.py,tests/test_dbus.py
+PR17:1	 UnicodeDecodeError:src/appjail/cmd_index.py,src/appjail/gui/drawn.py,src/appjail/gui/geometry.py,src/appjail/wlproxy.py host_server:docs/decisions/desktop/pulseaudio.md,tests/pulseserver/measure.py,tests/test_audiojail.py,tests/test_pulseaudio.py
+PR17:7	 check_owners:docs/develop/source-tour.md,tests/test_dbus.py talk_names:tests/compositors/shared_connection.py,tests/test_dbus.py
+PR17:9	
+PR17:63	
+PR17:69	 private_host:tests/test_fetcher_url.py
+PR35:8	
+PR35:4	
+PR35:6	 MAP_SHARED:tests/test_camera.py stat_key:src/appjail/treecheck.py tree_metadata_digest:docs/develop/architecture.md,docs/develop/performance-evidence.md,src/appjail/treecheck.py,tests/bench/bench.py,tests/test_treecheck.py
+PR35:9	 FULL_CHECK_INTERVAL:src/appjail/treecheck.py,tests/test_treecheck.py
+PR1:15	
+PR1:23	 update_app:docs/develop/source-tour.md,src/appjail/cmd_update.py
+PR1:33	
+PR3:3	 cmd_portals:docs/develop/architecture.md,src/appjail/cli.py,src/appjail/gui/apps.py,tests/test_cmd_portals.py foo_bar:tests/test_cmd_portals.py,tests/test_portal.py
+PR5:5	
+PR8:10	
+PR8:12	
+PR18:8	 PHOTOS:docs/guide/files.md,tests/test_manifest.py existed:docs/decisions/desktop/audio-graph.md,docs/decisions/desktop/icons.md,docs/develop/url-handler-evidence.md,src/appjail/desktop.py
+PR6:6	
+PR4:21	 refresh_validators:src/appjail/cmd_updateimage.py
+PR4:22	
+PR4:23	
+PR6:15	
+PR6:17	
+PR6:18	 conclude:src/appjail/cmd_updateimage.py install_pending:src/appjail/cmd_updateimage.py start_quarantine:src/appjail/cmd_updateimage.py
+PR36:6	
+PR34:8	 BlockingIOError:src/appjail/relay.py,src/appjail/store.py,tests/wlsynth.py
+PR34:19	
+PR35:11	
+PR34:31	
+PR36:39	
+PR34:28	
+PR34:32	
+PR35:3	
+PR36:22	
+PR36:33	 _track:tests/bench/bench.py wl_registry:docs/compositor-assessment/results-debian-13.json,docs/compositor-assessment/results-ubuntu-26.04.json,docs/develop/wayland-proxy-design.md,tests/bench/bench.py,tests/test_wlproxy.py,tests/wlsynth.py
+PR36:35	
+PR36:43	
+PR1:10	
+PR1:29	 attested:docs/decisions/deferred.md,src/appjail/updater.py,tests/survey/signatures.py,tests/test_cli_update.py swap_in:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_addimage.py,src/appjail/cmd_updateimage.py,src/appjail/install.py
+PR1:44	
+PR8:1	
+PR8:6	
+PR8:7	 UnicodeDecodeError:src/appjail/cmd_index.py,src/appjail/gui/drawn.py,src/appjail/gui/geometry.py,src/appjail/wlproxy.py UnicodeError:src/appjail/fetcher.py
+PR8:11	
+PR12:2	 waitpid:tests/test_devel.py
+PR16:7	
+PR18:4	 etc_args:src/appjail/attest.py,src/appjail/runtimejail.py,tests/a11y/harness.py,tests/test_jail.py
+PR30:25	
+PR30:29	
+PR30:37	
+PR30:45	
+PR30:47	
+PR30:48	
+PR30:49	
+PR30:51	 O_NONBLOCK:src/appjail/relay.py,src/appjail/runtimejail.py,tests/test_camera.py,tests/test_relay_stress.py
+PR31:4	
+PR33:1	
+PR4:16	
+PR4:33	 _write:src/appjail/termfilter.py,tests/test_cmd_index.py,tests/test_fetcher_url.py
+PR4:5	
+PR4:6	
+PR4:13	
+PR17:8	
+PR17:10	 AudioUnavailable:src/appjail/audiojail.py,tests/test_audiojail.py,tests/test_private_audio.py
+PR17:12	
+PR17:47	
+PR17:48	 noreply:.github/scripts/commit_hygiene.py,.github/workflows/bump-tools.yml,tests/test_commit_hygiene.py
+PR17:50	
+PR17:55	
+PR17:56	
+PR17:91	
+PR17:106	
+PR17:113	
+PR17:114	 update_url:docs/develop/source-tour.md,src/appjail/cmd_update.py,src/appjail/cmd_updateimage.py
+PR24:3	 refuse_private:src/appjail/fetcher.py,tests/test_fetcher_url.py
+PR34:39	
+PR34:42	
+PR34:3	
+PR34:25	
+PR34:27	 FULL_CHECK_INTERVAL:tests/test_treecheck.py MAP_SHARED:tests/test_camera.py tree_metadata_digest:docs/develop/architecture.md,docs/develop/performance-evidence.md,src/appjail/appimage.py,tests/bench/bench.py,tests/test_treecheck.py
+PR34:48	
+PR1:11	
+PR1:36	 APP_ID_RE:tests/test_portal.py Instance:docs/develop/source-tour.md,src/appjail/runner.py,tests/test_portal.py doc_dir:src/appjail/runner.py,src/appjail/runtimejail.py,tests/test_portal.py foo_bar:tests/test_cmd_portals.py,tests/test_portal.py portal_docs:src/appjail/runner.py,src/appjail/runtimejail.py,tests/test_env.py,tests/test_portal.py
+PR5:1	 _string:src/appjail/wayland.py,src/appjail/wlproxy.py,tests/test_wayland.py
+PR5:2	
+PR8:4	 install_gui:src/appjail/gui/__init__.py
+PR8:8	
+PR8:14	 review_and_install:src/appjail/cmd_index.py
+PR30:1	
+PR30:28	 unquote:src/appjail/cmd_addimage.py
+PR30:30	 surrogateescape:src/appjail/appimage.py,src/appjail/grants.py,tests/test_relay_stress.py
+PR30:42	
+PR32:1	
+PR32:4	
+PR32:8	 DELETE:tests/test_claude_hook.py,tests/wlsynth.py
+PR32:9	 DENIED:tests/test_claude_hook.py
+PR32:10	 Denied:src/appjail/seccomp.py RecursionError:src/appjail/catalog.py _check:src/appjail/cmd_desktop.py
+PR33:5	
+PR33:6	 tester:docs/develop/testing.md,tests/vm/provision.sh,tests/vm/ssh.sh,tests/vm/user-data.tmpl
+PR4:15	 update_file:docs/develop/source-tour.md,src/appjail/cmd_update.py
+PR17:5	 UpdateRun:src/appjail/services.py install_release:docs/develop/source-tour.md
+PR17:2	
+PR17:89	
+PR17:96	
+PR34:0	 Closed:src/appjail/wlproxy.py,tests/test_wlproxy.py
+PR34:2	 O_NONBLOCK:src/appjail/relay.py,src/appjail/runtimejail.py,tests/test_camera.py,tests/test_relay.py,tests/test_relay_stress.py
+PR34:5	
+PR34:7	 _popen:src/appjail/dbusproxy.py ready_r:tests/bench/bench.py,tests/test_wlproxy.py,tests/wlsynth.py
+PR34:11	 RuntimeError:src/appjail/relay.py,tests/compositors/clipboard.py,tests/test_gui_smoke.py,tests/test_store.py,tests/wlsynth.py build_native:tests/wlsynth.py
+PR34:12	 st_ino:src/appjail/appimage.py,src/appjail/reopen.py,src/appjail/runtimejail.py,tests/test_grant_swap.py,tests/test_wlproxy.py,tests/wlsynth.py
+PR34:13	 HANGUP:tests/wlsynth.py
+PR34:16	
+PR34:17	
+PR34:18	
+PR34:35	
+PR34:36	
+PR34:40	
+PR34:43	 TimeoutError:docs/compositor-assessment/proxy-synth-debian-13.json,docs/compositor-assessment/proxy-synth-ubuntu-26.04.json,src/appjail/wayland.py,tests/compositors/synth.py,tests/test_github.py,tests/wlsynth.py URLError:src/appjail/fetcher.py,tests/test_fetcher_url.py,tests/test_github.py
+PR34:49	
+PR34:1	
+PR34:10	
+PR34:14	
+PR34:15	
+PR34:23	
+PR34:24	
+PR34:29	
+PR34:30	
+PR34:33	
+PR34:34	 _prepare:docs/develop/performance-evidence.md,docs/develop/tree-check-design.md,src/appjail/runner.py full_check:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_verify.py,src/appjail/runner.py
+PR34:38	
+PR34:41	 Authorization:src/appjail/github.py,tests/test_attest.py,tests/test_github.py
+PR34:44	
+PR34:47	
+PR35:0	
+PR35:1	
+PR35:2	
+PR35:5	
+PR35:7	 cmd_verify:src/appjail/cli.py,tests/test_treecheck.py
+PR35:12	 wl_region:tests/compositors/synth.py
+PR35:14	
+PR36:0	
+PR36:1	 SIGPIPE:tests/test_wlproxy_synth.py
+PR36:3	
+PR36:4	 MAX_QUEUED_FDS:src/appjail/wlproxy.py,tests/test_wlproxy.py,tests/test_wlproxy_synth.py queued_fds:src/appjail/wlproxy.py,tests/test_wlproxy.py
+PR36:5	
+PR36:7	
+PR36:14	
+PR36:17	
+PR36:23	 recvmsg:src/appjail/wlproxy.py,tests/bench/bench.py,tests/compositors/focus_client.py,tests/test_wayland.py,tests/test_wlproxy.py
+PR36:24	 sendmsg:src/appjail/wayland.py,src/appjail/wlproxy.py,tests/bench/bench.py,tests/compositors/focus_client.py,tests/test_wlproxy.py
+PR36:25	 close_w:tests/bench/bench.py,tests/test_wlproxy.py
+PR36:26	 create_pool:tests/test_wlproxy.py
+PR36:27	
+PR36:29	
+PR36:30	
+PR36:31	
+PR36:34	
+PR36:38	
+PR36:40	
+PR36:41	
+PR37:0	
+PR37:1	
+PR37:4	
+PR37:7	
+PR37:8	
+PR37:10	
+PR37:11	
+PR37:12	
+PR1:3	
+PR1:4	 note_seen:docs/develop/source-tour.md,src/appjail/updater.py,tests/gui_screenshots.py,tests/test_cli_updateimage.py,tests/test_gui_icons.py,tests/test_gui_smoke.py
+PR1:6	 swap_in:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_addimage.py,src/appjail/cmd_updateimage.py,src/appjail/install.py
+PR1:31	
+PR16:6	
+PR4:4	 swap_in:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_addimage.py,src/appjail/cmd_update.py,src/appjail/cmd_updateimage.py,src/appjail/install.py
+PR4:25	
+PR4:17	
+PR1:8	 URLError:src/appjail/fetcher.py,tests/survey/signatures.py,tests/test_fetcher_url.py,tests/test_github.py gather_evidence:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_update.py,src/appjail/install.py
+PR1:9	
+PR1:16	 mksquashfs:docs/develop/url-handler-evidence.md,tests/vm/packages.txt
+PR1:38	
+PR1:39	
+PR1:40	
+PR1:42	 ServiceUnknown:docs/guide/dbus.md,tests/test_a11y.py,tests/test_dbus.py
+PR1:43	
+PR1:46	
+PR1:47	
+PR1:48	
+PR5:4	
+PR8:2	
+PR8:3	
+PR8:9	
+PR9:1	
+PR11:1	 install_entry:src/appjail/cmd_desktop.py,src/appjail/install.py
+PR11:2	
+PR12:0	
+PR14:1	
+PR14:2	 _use_hit:src/appjail/gui/app.py,tests/test_gui_smoke.py search_hits:src/appjail/gui/app.py,tests/test_gui_icons.py,tests/test_gui_smoke.py
+PR16:0	
+PR16:1	
+PR16:2	
+PR16:9	
+PR16:10	
+PR18:5	
+PR18:6	 NotAllowed:docs/develop/camera-audio-evidence.md
+PR30:0	
+PR30:2	
+PR30:3	
+PR30:4	 deliver:docs/develop/a11y-evidence.md,docs/develop/assessing-compositors.md,src/appjail/relay.py,tests/compositors/mutter_dbus.py
+PR30:5	
+PR30:6	
+PR30:7	 EventListenerDeregistered:src/appjail/dbusproxy.py,tests/a11y/harness.py EventListenerRegistered:src/appjail/dbusproxy.py,tests/a11y/harness.py,tests/a11y/run.sh
+PR30:8	
+PR30:9	
+PR30:10	
+PR30:12	
+PR30:13	
+PR30:14	
+PR30:15	
+PR30:17	
+PR30:18	
+PR30:19	
+PR30:20	
+PR30:21	
+PR30:22	
+PR30:23	
+PR30:24	
+PR30:26	
+PR30:27	
+PR30:31	
+PR30:32	 PermissionError:tests/test_appimage.py
+PR30:33	
+PR30:34	
+PR30:35	
+PR30:38	 systemctl:tests/pulseserver/measure.py,tests/test_relay_stress.py,tests/vm/provision.sh
+PR30:39	
+PR30:40	
+PR30:41	
+PR30:43	
+PR30:44	
+PR30:46	
+PR30:50	
+PR30:52	
+PR31:1	
+PR31:2	
+PR31:3	
+PR31:5	
+PR33:0	 DesktopError:src/appjail/cli.py,src/appjail/cmd_desktop.py,src/appjail/gui/__init__.py,src/appjail/install.py,tests/test_cli_usage.py finish_add:docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_addimage.py,src/appjail/install.py install_entry:src/appjail/cmd_desktop.py,src/appjail/install.py refresh_after_update:src/appjail/cmd_desktop.py,src/appjail/install.py,tests/test_desktop.py save_icon:src/appjail/install.py,tests/test_desktop.py
+PR33:2	 check_env:src/appjail/grants.py,src/appjail/runtimejail.py check_env_table:src/appjail/grants.py,src/appjail/manifest.py
+PR33:3	
+PR33:4	
+PR4:8	 cmd_index_update:src/appjail/cli.py,tests/test_cmd_index.py
+PR4:14	
+PR4:31	
+PR4:32	 NAME_RE:src/appjail/catalog.py,src/appjail/install.py,src/appjail/manifest.py,src/appjail/updater.py,tests/test_portal.py
+PR4:2	 MAX_BYTES:.github/scripts/check_platforms.py,src/appjail/cmd_index.py,tests/test_catalog.py fetch_text:src/appjail/cmd_index.py
+PR4:19	 installed_state:src/appjail/cmd_desktop.py,tests/test_desktop.py,tests/test_e2e.py refresh_after_update:src/appjail/cmd_desktop.py,src/appjail/install.py,tests/test_desktop.py
+PR4:24	 cmd_add_file:src/appjail/cli.py,src/appjail/cmd_addimage.py,tests/helpers.py,tests/test_cli_addfile.py,tests/test_cli_updateimage.py copyfile:src/appjail/appimage.py,src/appjail/cmd_addimage.py,src/appjail/cmd_updateimage.py,tests/test_cli_updateimage.py regular_file:src/appjail/cmd_addimage.py,src/appjail/cmd_index.py,src/appjail/cmd_updateimage.py
+PR6:2	 UnicodeEncodeError:src/appjail/grants.py,src/appjail/relay.py,tests/test_relay_stress.py
+PR6:12	
+PR17:0	 AudioUnavailable:src/appjail/runner.py,tests/test_audiojail.py,tests/test_private_audio.py
+PR17:3	
+PR17:4	 any_guard:src/appjail/fetcher.py,tests/test_fetcher_url.py
+PR17:11	
+PR17:15	
+PR17:17	
+PR17:18	
+PR17:20	 subject:.github/scripts/release_notes.py,docs/decisions/project/release-notes.md,docs/understand/desktop/portals.md,src/appjail/attest.py,tests/test_attest.py,tests/test_commit_hygiene.py
+PR17:21	 merge_dirs:src/appjail/cmd_apps.py,src/appjail/grants.py,src/appjail/runner.py,tests/test_manifest.py
+PR17:22	
+PR17:23	
+PR17:24	 install_release:docs/develop/source-tour.md,src/appjail/cmd_update.py
+PR17:25	
+PR17:26	
+PR17:28	 show_diff:src/appjail/cmd_index.py
+PR17:30	
+PR17:31	
+PR17:32	
+PR17:33	
+PR17:34	
+PR17:35	
+PR17:37	
+PR17:38	 clone3:docs/reference/policy.md,src/appjail/seccomp.py,tests/policy_tables.py,tests/test_runner.py,tests/test_seccomp.py
+PR17:39	
+PR17:41	
+PR17:42	
+PR17:43	
+PR17:44	
+PR17:45	
+PR17:46	
+PR17:52	
+PR17:54	
+PR17:57	
+PR17:58	
+PR17:59	
+PR17:60	 check_tree:docs/develop/architecture.md,src/appjail/appimage.py,tests/test_appimage.py
+PR17:61	
+PR17:64	
+PR17:65	
+PR17:66	 DAEMONS:tests/test_audiojail.py
+PR17:67	 warn_new_grants:src/appjail/cmd_apps.py,src/appjail/permargs.py,tests/test_a11y.py
+PR17:68	 UpdateRun:src/appjail/services.py is_current:docs/develop/source-tour.md
+PR17:71	 attested:docs/decisions/deferred.md,src/appjail/cmd_update.py,src/appjail/updater.py,tests/survey/signatures.py,tests/test_cli_update.py
+PR17:72	
+PR17:73	
+PR17:74	
+PR17:76	
+PR17:77	 check_expected:docs/develop/architecture.md,src/appjail/cmd_addimage.py,src/appjail/cmd_updateimage.py,src/appjail/imagesrc.py
+PR17:79	
+PR17:80	 test_modified_tree_is_extracted_again:tests/test_prepare.py
+PR17:82	
+PR17:84	
+PR17:85	 exec_line:src/appjail/desktop.py,tests/test_desktop.py
+PR17:86	
+PR17:87	
+PR17:90	
+PR17:93	
+PR17:97	
+PR17:98	
+PR17:99	
+PR17:100	
+PR17:103	 show_diff:src/appjail/cmd_index.py
+PR17:104	
+PR17:107	
+PR17:108	
+PR17:112	 install_release:docs/develop/source-tour.md,src/appjail/cmd_update.py wait_in_quarantine:src/appjail/cmd_update.py
+PR17:117	
+PR17:118	 AttributeError:src/appjail/audiojail.py,src/appjail/github.py,src/appjail/termfilter.py,tests/test_private_audio.py
+PR17:119	
+PR17:120	 busctl:.github/ISSUE_TEMPLATE/permission_blocked.yml,docs/compositor-assessment/ASSESSMENT.md,docs/develop/assessing-compositors.md,docs/guide/dbus.md,tests/compositors/cinnamon_dbus.py,tests/compositors/probe.py
+PR17:121	
+PR24:0	
+PR24:1	
+PR24:6	
+PR24:11	 UnicodeDecodeError:src/appjail/cmd_index.py,src/appjail/gui/drawn.py,src/appjail/gui/geometry.py,src/appjail/wlproxy.py
+PR24:12	 FileExistsError:src/appjail/relay.py,tests/test_relay_stress.py
+PR24:2	
+PR24:4	
+PR24:9	 any_guard:src/appjail/fetcher.py,tests/test_fetcher_url.py
+PR24:10	
+PR25:4	
+PR25:6	
+PR25:7	
+PR26:1	 FileNotFoundError:src/appjail/indexstore.py,src/appjail/relay.py,tests/bench/bench.py,tests/test_relay_stress.py,tests/wlsynth.py clear_pending:src/appjail/cmd_update.py,src/appjail/install.py,src/appjail/updater.py,tests/test_gui_smoke.py swap_in:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_addimage.py,src/appjail/cmd_update.py,src/appjail/install.py
+PR26:2	 HTTPConnection:tests/test_fetcher_url.py any_guard:tests/test_fetcher_url.py private_ok:tests/test_fetcher_url.py
+PR26:4	 cmd_open:docs/develop/architecture.md,src/appjail/cli.py,src/appjail/cmd_open.py,tests/test_open.py,tests/test_relay_stress.py
+PR26:5	
+PR1:30	
+PR32:2	
+PR32:3	
+PR32:11	
+PR3:2	 cmd_remove:src/appjail/cli.py,src/appjail/cmd_apps.py,tests/test_cli_update.py,tests/test_cmd_portals.py,tests/test_desktop.py,tests/test_history.py revoke_portal_grants:src/appjail/cmd_apps.py
+PR12:1	
+PR18:0	 ENV_REFUSED_HOOKS:src/appjail/grants.py,tests/policy_tables.py JAVA_TOOL_OPTIONS:src/appjail/grants.py,tests/test_env.py
+PR30:11	 SIGPIPE:tests/test_wlproxy_synth.py
+PR17:19	 noreply:.github/workflows/bump-tools.yml,tests/test_commit_hygiene.py
+PR17:88	 check_tree:docs/develop/architecture.md,src/appjail/appimage.py,tests/test_appimage.py
+PR17:116	
+PR35:16	
+PR35:17	
+PR35:18	
+PR35:19	
+PR37:17	
+PR37:18	
+PR18:15	
+PR18:16	
+PR1:14	 FileNotFoundError:src/appjail/indexstore.py,src/appjail/relay.py,tests/bench/bench.py,tests/test_relay_stress.py,tests/wlsynth.py
+PR1:45	
+PR5:7	
+PR10:0	
+PR16:4	 cmd_list:src/appjail/cli.py,src/appjail/cmd_apps.py,tests/test_cli_update.py,tests/test_desktop.py
+PR18:3	
+PR17:92	
+PR1:1	
+PR1:2	 cmd_remove:src/appjail/cli.py,src/appjail/cmd_apps.py,tests/test_cli_update.py,tests/test_cmd_portals.py,tests/test_desktop.py,tests/test_history.py
+PR1:5	 RateLimited:src/appjail/github.py,tests/test_cli_update.py,tests/test_cmd_index.py,tests/test_github.py gather_evidence:docs/develop/architecture.md,docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/install.py
+PR1:12	 OutputTooLarge:src/appjail/appimage.py,tests/test_appimage.py
+PR1:22	 Removed:src/appjail/cmd_desktop.py,src/appjail/cmd_index.py,src/appjail/gui/__init__.py,tests/test_gui_desktop.py cmd_remove:src/appjail/cli.py,tests/test_cli_update.py,tests/test_cmd_portals.py,tests/test_desktop.py,tests/test_history.py
+PR1:28	 repo_info:docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/github.py,tests/helpers.py,tests/test_cli_update.py,tests/test_github.py
+PR1:32	 read_fd:tests/a11y/harness.py,tests/compositors/probe.py,tests/compositors/proxy.py
+PR1:34	
+PR1:37	 extract_dwarfs:src/appjail/appimage.py
+PR1:41	
+PR1:49	
+PR1:51	
+PR1:53	 update_app:docs/develop/source-tour.md,src/appjail/cmd_update.py
+PR1:54	
+PR1:55	
+PR3:0	
+PR3:1	
+PR3:4	 Lookup:tests/test_cmd_portals.py,tests/test_portal.py NotFound:src/appjail/github.py,tests/test_github.py bus_call:src/appjail/gui/theme.py,tests/conftest.py,tests/test_camera_portal.py,tests/test_cmd_portals.py,tests/test_gui_icons.py,tests/test_portal.py granted_documents:src/appjail/cmd_apps.py,src/appjail/cmd_portals.py,src/appjail/gui/apps.py,tests/test_cmd_portals.py,tests/test_gui_console.py,tests/test_portal.py
+PR5:3	
+PR7:1	
+PR7:2	 clear_pending:src/appjail/cmd_update.py,src/appjail/cmd_updateimage.py,src/appjail/install.py,src/appjail/updater.py,tests/test_gui_smoke.py
+PR7:3	
+PR7:7	
+PR8:5	 normalize_dir:src/appjail/cmd_apps.py,src/appjail/permargs.py,tests/test_manifest.py
+PR9:0	 defers_menu_entry:src/appjail/gui/app.py,src/appjail/gui/argv.py,tests/test_gui_argv.py
+PR11:0	 Offered:docs/develop/url-handler-evidence.md,tests/test_desktop.py
+PR14:0	
+PR16:5	
+PR16:8	 FileExistsError:src/appjail/relay.py,tests/test_relay_stress.py
+PR18:1	
+PR18:2	
+PR18:7	 in_jail:tests/test_pulseaudio.py node_names:tests/test_audio.py
+PR30:16	 ENV_REFUSED:docs/reference/policy.md,src/appjail/grants.py,tests/policy_tables.py,tests/test_env.py test_every_name_appjail_sets_is_refused_in_env:tests/test_env.py
+PR31:0	
+PR4:12	 refresh_after_update:src/appjail/cmd_desktop.py,src/appjail/install.py,tests/test_desktop.py
+PR4:18	
+PR4:20	 DesktopError:src/appjail/cli.py,src/appjail/cmd_desktop.py,src/appjail/gui/__init__.py,src/appjail/install.py,tests/test_cli_usage.py OutputTooLarge:src/appjail/appimage.py,src/appjail/jail.py,tests/test_appimage.py
+PR4:1	
+PR4:3	 finish_add:docs/develop/source-tour.md,src/appjail/cmd_addimage.py,src/appjail/install.py install_entry:src/appjail/cmd_desktop.py,src/appjail/install.py write_entry:src/appjail/desktop.py
+PR4:7	
+PR4:10	 cmd_open:docs/develop/architecture.md,src/appjail/cli.py,tests/test_open.py,tests/test_relay_stress.py
+PR4:11	
+PR6:1	 download_and_decide:src/appjail/cmd_updateimage.py
+PR17:27	
+PR17:29	 host_server:docs/decisions/desktop/pulseaudio.md,src/appjail/audiomode.py,tests/pulseserver/measure.py,tests/test_audiojail.py,tests/test_pulseaudio.py usable_pulse:src/appjail/audiomode.py,src/appjail/runner.py,tests/test_audiojail.py
+PR17:36	
+PR17:49	
+PR17:53	
+PR17:75	
+PR17:78	 BOOL_PERMS:src/appjail/manifest.py,src/appjail/permargs.py PERM_KEYS:src/appjail/manifest.py
+PR17:81	 _app_env:src/appjail/runtimejail.py
+PR17:94	
+PR17:95	
+PR17:105	 split_mimes:src/appjail/cmd_desktop.py,src/appjail/desktop.py,tests/test_desktop.py
+PR24:8	
+PR26:0	
+PR36:42	
+PR1:18	
+PR1:21	
+PR13:0	 clone3:docs/reference/policy.md,docs/understand/isolation/seccomp.md,src/appjail/seccomp.py,tests/policy_tables.py,tests/test_runner.py
+PR15:0	 permissions_from_args:docs/develop/source-tour.md,src/appjail/cmd_add.py,src/appjail/cmd_addimage.py,tests/test_cli_add.py
+PR30:36	 PTRACE_TRACEME:docs/decisions/isolation/debugging.md ptrace_scope:docs/decisions/isolation/debugging.md,docs/develop/url-handler-evidence.md,docs/guide/permissions.md
+PR30:55	
+PR17:51	
+PR25:5	
+PR5:8	
+PR8:15	
+PR32:14	
+PR32:15	
+PR35:20	
+PR1:7	
+PR1:25	
+PR1:52	
+PR1:56	
+PR5:0	
+PR7:0	
+PR7:4	
+PR7:6	
+PR7:8	
+PR8:0	
+PR10:1	
+PR4:0	
+PR17:14	
+PR17:40	
+PR17:62	
+PR17:102	
+PR17:109	
+PR17:110	
+PR17:115	
+PR24:5	
+PR24:7	
+PR25:2	
+PR1:13	 PERSIST_HOME_FILES:docs/reference/policy.md,src/appjail/grants.py,tests/policy_tables.py
+PR32:0	
+PR5:6	
+PR1:57	
+PR1:58	
+PR1:59	
+PR1:60	
+PR3:5	
+PR3:6	
+PR5:9	
+PR5:10	
+PR8:16	
+PR8:17	
+PR8:18	
+PR8:19	
+PR8:20	
+PR12:3	
+PR12:4	
+PR14:4	
+PR15:2	
+PR15:3	
+PR16:11	
+PR18:9	
+PR18:10	
+PR18:11	
+PR30:53	
+PR30:54	
+PR4:29	
+PR17:123	
+PR24:15	
+PR24:14	
+PR16:3	
+PR32:12	
+PR34:45	
+PR34:46	
+PR36:16	
+PR1:17	
+PR1:19	 _urllib_fetch:src/appjail/github.py
+PR1:20	
+PR14:3	
+PR31:6	
+PR4:26	
+PR4:27	
+PR17:13	 sanitize:src/appjail/desktop.py,src/appjail/gui/icons.py,src/appjail/pngclean.py,tests/test_desktop.py,tests/test_gui_icons.py
+PR24:13	 download_any:src/appjail/fetcher.py pinned_handlers:src/appjail/fetcher.py
+PR1:24	
+PR1:26	 PINNED:tests/test_index_e2e.py
+PR1:27	 PINNED:tests/test_index_e2e.py
+PR18:17	
+PR30:56	
+PR17:16	
+PR17:111	
+PR24:16	
+PR1:50	
+PR7:5	
+PR15:1	
+PR17:83	
+PR17:101	 UNKNOWN:src/appjail/wayland.py,tests/test_wayland.py
+PR1:61	
+PR5:11	
+PR8:21	
+PR9:2	
+PR11:3	
+PR11:4	
+PR11:5	
+PR11:6	
+PR12:5	
+PR12:6	
+PR12:7	
+PR14:5	
+PR14:6	
+PR16:12	
+PR18:12	
+PR18:13	
+PR18:14	
+PR31:7	
+PR31:8	
+PR33:7	
+PR33:8	
+PR25:9	
+PR32:13	
+PR6:19	 cmd_index_update:src/appjail/cli.py,src/appjail/cmd_index.py
+PR1:35	 PINNED:tests/test_index_e2e.py cmd_index_update:src/appjail/cli.py,src/appjail/cmd_index.py,tests/test_cmd_index.py

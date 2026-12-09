@@ -1,5 +1,7 @@
 # CodeRabbit review of the appjail history, ranked against HEAD ecea55a
 
+> The statuses below are the mechanical first pass. `triage.md` refines them (still relevant at HEAD, may apply elsewhere, no longer relevant) after reading the HEAD code for the uncertain ones; `findings-triaged.json` holds the result.
+
 Source: 28 PRs in a replay repo (one per release v0.1.0 to v0.7.3 plus the final range), reviews recorded in `prs/`, duplicates merged in `merged/`, per-finding verdicts in `findings-master.json`. Nothing in the appjail source was changed.
 
 ## How the status was decided

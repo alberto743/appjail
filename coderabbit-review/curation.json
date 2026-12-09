@@ -1,0 +1,127 @@
+{
+  "_doc": "Manual checks against HEAD ecea55a. verdict: relevant (confirmed in the HEAD code), fixed (the problem no longer exists), obsolete (the code or text it was about is gone), pattern_persists (the reported instance is gone or changed, the same kind of problem exists at HEAD). basis is always manual.",
+  "PR1:13": {
+    "verdict": "fixed",
+    "note": "grants.py walks PERSIST_HOME_FILES and refuses a writable directory that holds one (e.g. ~/.config/git)."
+  },
+  "PR32:0": {
+    "verdict": "relevant",
+    "note": "uniq is in READ_ONLY and host_exec_guard.py has no uniq operand check (only sort, printf, find, rg, tree): `uniq in ~/.bashrc` is not stopped."
+  },
+  "PR5:6": {
+    "verdict": "fixed",
+    "note": "indexstore.sweep now removes only .*.tmp files, no source directories."
+  },
+  "PR1:24": {
+    "verdict": "obsolete",
+    "note": "The pinned-snapshot index model (indexsync, PINNED) no longer exists."
+  },
+  "PR1:26": {
+    "verdict": "pattern_persists",
+    "note": "No pin any more, but indexstore.install is a read-modify-write of state.json with no lock: a rollback between the preview and the install is not detected."
+  },
+  "PR1:27": {
+    "verdict": "pattern_persists",
+    "note": "No prune loop any more, but indexstore.install/rollback take no lock, so two concurrent index updates can interleave state.json and previous.json."
+  },
+  "PR1:50": {
+    "verdict": "fixed",
+    "note": "tests/vm/test.sh quotes each argument."
+  },
+  "PR7:5": {
+    "verdict": "obsolete",
+    "note": "The README no longer states the passt requirement this way; the requirement is in docs/reference/permissions.md."
+  },
+  "PR15:1": {
+    "verdict": "fixed",
+    "note": "DISPLAY_SIZE_RE uses [0-9] classes."
+  },
+  "PR17:83": {
+    "verdict": "obsolete",
+    "note": "The udev example is no longer in docs/guide/files.md."
+  },
+  "PR17:101": {
+    "verdict": "obsolete",
+    "note": "The unknown-interface wording is no longer in ASSESSMENT.md."
+  },
+  "PR5:2": {
+    "verdict": "relevant",
+    "note": "cmd_index.add_hint prints `appjail add --url <target>` with the catalog's text unquoted; a catalog is untrusted and a terminal user may paste the line."
+  },
+  "PR32:1": {
+    "verdict": "fixed",
+    "note": "_tokens splits runs of punctuation with PUNCTUATION.findall."
+  },
+  "PR32:10": {
+    "verdict": "relevant",
+    "note": "main() has no try/except: an unexpected exception exits non-zero without a deny decision, and a non-blocking hook error lets the command run."
+  },
+  "PR17:96": {
+    "verdict": "fixed",
+    "note": "network.md and permissions.md now say the LAN stays reachable and loopback and the host's own addresses do not."
+  },
+  "PR30:16": {
+    "verdict": "relevant",
+    "note": "AT_SPI_BUS_ADDRESS is set by runtimejail but is not in grants.ENV_REFUSED."
+  },
+  "PR1:11": {
+    "verdict": "fixed",
+    "note": "jail.run bounds the captured output (max_output)."
+  },
+  "PR1:36": {
+    "verdict": "fixed",
+    "note": "portal.app_id escapes '_' and '-' injectively."
+  },
+  "PR17:2": {
+    "verdict": "fixed",
+    "note": "audiomode.usable_pulse refuses when the serving program cannot be identified."
+  },
+  "PR1:3": {
+    "verdict": "fixed",
+    "note": "store.app_lock serialises the per-app transaction."
+  },
+  "PR4:4": {
+    "verdict": "fixed",
+    "note": "store.app_lock serialises the per-app transaction."
+  },
+  "PR16:6": {
+    "verdict": "fixed",
+    "note": "console.json prints with max_len=None."
+  },
+  "PR4:25": {
+    "verdict": "fixed",
+    "note": "indexstore.install replaces files atomically and never moves current.json."
+  },
+  "PR3:2": {
+    "verdict": "relevant",
+    "note": "cmd_portals still aborts with `unknown app` when the manifest is gone, so grants of a removed app cannot be revoked."
+  },
+  "PR18:0": {
+    "verdict": "fixed",
+    "note": "JAVA_TOOL_OPTIONS is in grants.ENV_REFUSED_HOOKS and docs/reference/policy.md."
+  },
+  "PR5:8": {
+    "verdict": "relevant",
+    "note": "Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted."
+  },
+  "PR1:57": {
+    "verdict": "fixed",
+    "note": "portal.app_id escapes _ and - injectively, so distinct names give distinct IDs (same as PR1:36)."
+  },
+  "PR3:5": {
+    "verdict": "fixed",
+    "note": "portal.app_id escapes _ and - injectively, so distinct names give distinct IDs (same as PR1:36)."
+  },
+  "PR8:15": {
+    "verdict": "fixed",
+    "note": "The ID encoding at HEAD is injective; the old-to-new identity transition concerns installs made before v0.3.0 only."
+  },
+  "PR5:10": {
+    "verdict": "fixed",
+    "note": "indexstore.sweep removes only .*.tmp files, never a source directory."
+  },
+  "PR5:9": {
+    "verdict": "relevant",
+    "note": "indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them leaves both files holding the older catalog."
+  }
+}
