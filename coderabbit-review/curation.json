@@ -123,5 +123,237 @@
   "PR5:9": {
     "verdict": "relevant",
     "note": "indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them leaves both files holding the older catalog."
+  },
+  "PR32:4": {
+    "verdict": "fixed",
+    "note": "The hook resolves a relative script against the known cwd or asks (_script)."
+  },
+  "PR32:9": {
+    "verdict": "fixed",
+    "note": "_sed now denies the write, exec and unknown-option forms."
+  },
+  "PR4:17": {
+    "verdict": "fixed",
+    "note": "install_pending copies the pending image and re-hashes the copy before installing."
+  },
+  "PR1:31": {
+    "verdict": "fixed",
+    "note": "A run lock (store.run_lock_path) and app_lock now cover the swap; the update flow was rewritten."
+  },
+  "PR30:11": {
+    "verdict": "fixed",
+    "note": "docs/guide/gui.md now says apps run in their own session and closing the window does not close them."
+  },
+  "PR17:116": {
+    "verdict": "fixed",
+    "note": "docs/guide/gui.md now says apps run in their own session and closing the window does not close them."
+  },
+  "PR17:88": {
+    "verdict": "fixed",
+    "note": "docs/index.md Containment paragraph now describes the download, extraction and app steps."
+  },
+  "PR1:5": {
+    "verdict": "fixed",
+    "note": "cmd_update handles github.RateLimited."
+  },
+  "PR1:28": {
+    "verdict": "fixed",
+    "note": "Pinned apps return early in update_github before any repository lookup of releases."
+  },
+  "PR1:54": {
+    "verdict": "fixed",
+    "note": "Without pasta the download jails and network apps are refused (docs/understand/desktop/network.md); no host-network fallback."
+  },
+  "PR5:0": {
+    "verdict": "fixed",
+    "note": "CLAUDE.md now states one push rule."
+  },
+  "PR7:0": {
+    "verdict": "fixed",
+    "note": "CLAUDE.md now states one push rule."
+  },
+  "PR32:8": {
+    "verdict": "relevant",
+    "note": "The gh api check matches -X, -f, -F exactly and only the long options with `=`; `-XPOST` or `-fkey=value` pass."
+  },
+  "PR12:1": {
+    "verdict": "relevant",
+    "note": "cmd_perms loads the manifest with manifest.load, which validates strictly before any change, so a newly refused grant cannot be removed with perms (same for PR8:5, PR8:18, PR12:5, PR18:13, PR16:11). Read the loader, did not run it."
+  },
+  "PR8:5": {
+    "verdict": "relevant",
+    "note": "See PR12:1: strict validation on load."
+  },
+  "PR8:18": {
+    "verdict": "relevant",
+    "note": "See PR12:1: strict validation on load."
+  },
+  "PR12:5": {
+    "verdict": "relevant",
+    "note": "See PR12:1: strict validation on load."
+  },
+  "PR18:13": {
+    "verdict": "relevant",
+    "note": "See PR12:1: strict validation on load."
+  },
+  "PR16:11": {
+    "verdict": "relevant",
+    "note": "See PR12:1: strict validation on load."
+  },
+  "PR3:0": {
+    "verdict": "relevant",
+    "note": "README.md still offers `pip install --user appjail`."
+  },
+  "PR1:4": {
+    "verdict": "pattern_persists",
+    "note": "note_seen and record_hash are still two separate writes in the blocked path."
+  },
+  "PR1:6": {
+    "verdict": "pattern_persists",
+    "note": "install.swap_in restores backups in a plain loop: if one os.replace fails the rest stay unrestored."
+  },
+  "PR1:51": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR1:53": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR7:1": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR7:2": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR7:3": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR9:0": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR16:3": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR16:4": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR16:5": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR1:52": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR7:4": {
+    "verdict": "pattern_persists",
+    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+  },
+  "PR3:1": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR7:7": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR7:6": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR10:0": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR4:1": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR6:1": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR1:56": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR7:8": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR8:0": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR4:0": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR1:55": {
+    "verdict": "obsolete",
+    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+  },
+  "PR1:1": {
+    "verdict": "fixed",
+    "note": "appimage.py chmods each directory before os.walk descends."
+  },
+  "PR1:2": {
+    "verdict": "fixed",
+    "note": "appimage.py makes directories accessible before removal."
+  },
+  "PR1:14": {
+    "verdict": "fixed",
+    "note": "store.atomic_write uses a random temp name per writer."
+  },
+  "PR16:8": {
+    "verdict": "fixed",
+    "note": "store.make_private tolerates FileExistsError."
+  },
+  "PR1:22": {
+    "verdict": "fixed",
+    "note": "cmd_remove uses remove_tree(strict=True) and keeps the manifest when something is left."
+  },
+  "PR18:2": {
+    "verdict": "fixed",
+    "note": "cmd_reset uses remove_tree(strict=True)."
+  },
+  "PR1:37": {
+    "verdict": "fixed",
+    "note": "app_lock serialises extraction."
+  },
+  "PR32:3": {
+    "verdict": "fixed",
+    "note": "_export and the variable chain handle assignments; tests cover export/unset."
+  },
+  "PR32:11": {
+    "verdict": "fixed",
+    "note": "Unquoted heredoc bodies are checked as expansions (tests/test_claude_hook.py `cat <<EOF $(id)`)."
+  },
+  "PR32:2": {
+    "verdict": "fixed",
+    "note": "Heredoc recognition is covered by the table, including a heredoc inside a quoted ssh argument."
+  },
+  "PR32:14": {
+    "verdict": "relevant",
+    "note": "The hook only compares a repository script with HEAD; nothing records who reviewed that revision, and the agent can commit if permissions allow."
+  },
+  "PR32:15": {
+    "verdict": "relevant",
+    "note": "The script check is made on the command text before Bash runs; an earlier part of the same command can still change what runs (checked by reading tracked_unmodified and _script)."
+  },
+  "PR5:3": {
+    "verdict": "relevant",
+    "note": "Same defect as PR5:2: add_hint prints the catalog URL unquoted."
+  },
+  "PR1:30": {
+    "verdict": "fixed",
+    "note": "install_release compares the recorded hash for the same candidate key and blocks on a change (CHANGED DURING QUARANTINE); a new key restarts the quarantine."
   }
 }
