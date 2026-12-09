@@ -17,12 +17,14 @@
     "note": "The pinned-snapshot index model (indexsync, PINNED) no longer exists."
   },
   "PR1:26": {
-    "verdict": "pattern_persists",
-    "note": "No pin any more, but indexstore.install is a read-modify-write of state.json with no lock: a rollback between the preview and the install is not detected."
+    "verdict": "relevant",
+    "note": "indexstore has no lock at all (no flock in indexstore.py or cmd_index.py); review_and_install reads the current snapshot, asks, then install() writes, so a rollback or another update between the preview and the install is not noticed.",
+    "elsewhere": "indexstore.rollback (three separate writes: current.json, previous.json, state.json) and cmd_index.cmd_index_update over several sources"
   },
   "PR1:27": {
-    "verdict": "pattern_persists",
-    "note": "No prune loop any more, but indexstore.install/rollback take no lock, so two concurrent index updates can interleave state.json and previous.json."
+    "verdict": "relevant",
+    "note": "indexstore.install and rollback are read-modify-write sequences over current.json, previous.json and state.json with no lock, so two concurrent runs can interleave them.",
+    "elsewhere": "indexstore.rollback"
   },
   "PR1:50": {
     "verdict": "fixed",
@@ -205,12 +207,14 @@
     "note": "README.md still offers `pip install --user appjail`."
   },
   "PR1:4": {
-    "verdict": "pattern_persists",
-    "note": "note_seen and record_hash are still two separate writes in the blocked path."
+    "verdict": "relevant",
+    "note": "cmd_update.install_release still runs clear_pending, note_seen and record_hash as three separate writes in the changed-during-quarantine branch, and wait_in_quarantine writes note_seen and record_hash as two separate writes; a kill between them leaves a restarted clock with no replacement hash.",
+    "elsewhere": "cmd_update.py:76-90 and 160-170 (wait_in_quarantine and the first-seen path); cmd_updateimage.py clear_pending calls at 199, 232 and 272"
   },
   "PR1:6": {
-    "verdict": "pattern_persists",
-    "note": "install.swap_in restores backups in a plain loop: if one os.replace fails the rest stay unrestored."
+    "verdict": "relevant",
+    "note": "install._swap_in restores in a plain loop: if one os.replace fails, the remaining backups and the marker restores never run and the exception hides the original failure; the same function serves add and every update path.",
+    "elsewhere": "cmd_updateimage.py:69 and install.py add path both rely on this single restore loop"
   },
   "PR1:51": {
     "verdict": "fixed",
@@ -225,9 +229,9 @@
     "note": "principles.md rule 1 now says the downloaded programs run only inside a jail."
   },
   "PR7:2": {
-    "verdict": "pattern_persists",
-    "note": "history.md still says rollback happens when a step fails, without limiting it to handled failures.",
-    "elsewhere": "docs/understand/acquisition/manifest.md (PR17:57)"
+    "verdict": "relevant",
+    "note": "docs/understand/updates/history.md line 8 and manifest.md still say rollback happens when a step fails; install.finish_update calls clear_pending after _swap_in has committed, so a failure there reports an error and keeps the new version.",
+    "elsewhere": "docs/understand/acquisition/manifest.md:50 (PR17:57)"
   },
   "PR7:3": {
     "verdict": "obsolete",
@@ -242,8 +246,9 @@
     "note": "reference/manifest.md now says channel is for github: sources and URL and file apps accept only stable."
   },
   "PR16:4": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now a pointer; the permissions field wording was not found again, check docs/reference/manifest.md and permissions.md."
+    "verdict": "fixed",
+    "note": "reference/output.md now says list --json always includes the permissions and an unreadable manifest gives an object with error.",
+    "elsewhere": "reference/commands.md:90 still says list --json prints permissions included, without the unreadable-manifest case"
   },
   "PR16:5": {
     "verdict": "fixed",
@@ -274,24 +279,23 @@
     "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
   },
   "PR4:1": {
-    "verdict": "pattern_persists",
-    "note": "README no longer has it; the hash needed to finish a waiting URL update is in guide/updates.md (PR17:87).",
-    "elsewhere": "docs/guide/updates.md"
+    "verdict": "relevant",
+    "note": "cmd_updateimage blocks a tier 4 URL app with DOWNGRADE at the first sight of a change (line 207) and again at the end of the quarantine (line 236) whenever --sha256 is missing, so the hash must be given on every retry; url-and-file.md says only that a tier 4 app stays tier 4 when each version comes with its hash, and guide/updates.md does not say the retry needs it again.",
+    "elsewhere": "docs/guide/updates.md options table and docs/understand/updates/url-and-file.md Evidence bullet"
   },
   "PR6:1": {
-    "verdict": "pattern_persists",
-    "note": "The full-download fallback is described in url-and-file.md with no condition (PR17:46).",
-    "elsewhere": "docs/understand/updates/url-and-file.md"
+    "verdict": "fixed",
+    "note": "url-and-file.md and url-check.md both say a server without range support means one full download in the jail, after asking; no document still says the download happens only when something changed."
   },
   "PR1:56": {
-    "verdict": "pattern_persists",
-    "note": "README no longer has it; the consent condition for the tier 4 hash is in evidence.md (PR17:24).",
-    "elsewhere": "docs/understand/acquisition/evidence.md"
+    "verdict": "fixed",
+    "note": "evidence.md now says the quarantine hash check does not apply if you decline the first download.",
+    "elsewhere": "decisions/updates/quarantine.md:15-17 (PR17:112) and understand/updates/blocks.md:25 (the tier 4 candidate row) assume a recorded hash"
   },
   "PR7:8": {
-    "verdict": "pattern_persists",
-    "note": "README no longer mentions history; manifest.md must say it is best effort (PR17:26).",
-    "elsewhere": "docs/understand/acquisition/manifest.md"
+    "verdict": "fixed",
+    "note": "understand/updates/history.md and decisions/updates/history.md now say history is best effort: without git or inside another repository there is no history and no error.",
+    "elsewhere": "problem.md:88, acquisition/manifest.md:52 and develop/source-tour.md:82 still say run warns when a manifest was changed outside appjail, without that condition"
   },
   "PR8:0": {
     "verdict": "relevant",
@@ -673,8 +677,9 @@
     "note": "permissions_from_args calls display_size(args.display_size, \"--display-size\") before any download."
   },
   "PR5:4": {
-    "verdict": "pattern_persists",
-    "note": "The work-* directories are gone, but sweep removes every .*.tmp file in the index tree, which includes the temporary file of a concurrent writer."
+    "verdict": "relevant",
+    "note": "indexstore.sweep, called at the start of every cmd_index_update, unlinks every .*.tmp under the index tree, which is also the temporary name store.atomic_write gives a concurrent writer before os.replace.",
+    "elsewhere": "store.atomic_write names its temp file .NAME.HEX.tmp in the target directory, so any future sweep of another tree would have the same effect"
   },
   "PR8:2": {
     "verdict": "obsolete",
@@ -1219,8 +1224,9 @@
     "note": "commit_hygiene.main splits git log output on the \\x01 byte, which a commit body may contain."
   },
   "PR16:0": {
-    "verdict": "pattern_persists",
-    "note": "open_pr now deletes the pushed branch when gh pr create fails, but a failure of git push or gh label create after the branch exists (run() raises) still leaves a branch without a pull request."
+    "verdict": "relevant",
+    "note": "bump_tools.bump runs git commit, git push and gh label create through run(check=True) before open_pr; a failure after the push leaves a pushed branch with no pull request, and the next run skips that release because ls-remote finds the branch. It also never switches back from the new local branch on a failure.",
+    "elsewhere": "the same ls-remote check in bump() for every tool in SPECS"
   },
   "PR16:1": {
     "verdict": "relevant",
@@ -1733,16 +1739,16 @@
   },
   "PR17:123": {
     "verdict": "relevant",
-    "note": "The manifest keeps schema 1 while writing keys (mic, camera, full_wayland, audio_mode) a binary of the merge base rejects.",
-    "elsewhere": "PR12:6, PR18:14 (linger and env keys, same schema issue)"
+    "note": "manifest.SCHEMA_VERSION has been 1 since the project's first commit, the unknown-key check (_unknown) rejects any key a reader does not know, and the writer emits mic, camera, audio_mode and linger when set; git log shows each added later with no schema bump, and no document tells users how to go back.",
+    "elsewhere": "PR12:6, PR18:14 same schema issue"
   },
   "PR12:6": {
     "verdict": "relevant",
-    "note": "The manifest keeps schema 1 for linger, and a manifest reader without it rejects the key."
+    "note": "Same verified cause: linger was added after schema 1 was fixed, the writer emits linger = true, and an older reader rejects the unknown key."
   },
   "PR18:14": {
     "verdict": "relevant",
-    "note": "The manifest keeps schema 1 for the env table, which an older reader rejects."
+    "note": "Same verified cause: the [env] table was added to schema 1 without a bump, and an older reader rejects the key."
   },
   "PR14:6": {
     "verdict": "fixed",
@@ -1862,9 +1868,8 @@
     "elsewhere": "docs/decisions/project/commit-hygiene.md"
   },
   "PR17:50": {
-    "verdict": "pattern_persists",
-    "note": "ci-release.md no longer shows the beta tag, but build-dist.yml still compares the literal tag version with the sdist name (PR4:31).",
-    "elsewhere": ".github/workflows/build-dist.yml"
+    "verdict": "fixed",
+    "note": "ci-release.md no longer shows the beta tag. The workflow problem is real and is tracked as PR4:31: release.yml line 48 flags pre-release tags, but build-dist.yml compares the literal tag version with the sdist name."
   },
   "PR17:91": {
     "verdict": "relevant",
@@ -2049,8 +2054,8 @@
     "note": "reference/files.md now lists DBUS_SESSION_BUS_ADDRESS with its unix:path rule and the fallback to XDG_RUNTIME_DIR/bus."
   },
   "PR17:87": {
-    "verdict": "fixed",
-    "note": "guide/updates.md now documents --sha256 for a URL or file app and --verify."
+    "verdict": "relevant",
+    "note": "guide/updates.md lists --sha256 but does not say that a tier 4 URL app needs it again on the retry at the end of the quarantine (cmd_updateimage.py lines 207 and 236)."
   },
   "PR30:6": {
     "verdict": "relevant",
@@ -2085,8 +2090,8 @@
     "note": "strict-data.md says an update shows every changed source, while cmd_index.show_diff prints at most 20 source changes."
   },
   "PR31:4": {
-    "verdict": "pattern_persists",
-    "note": "gui/theme.py still names the elements Vertical.Thumb.pill and Horizontal.Thumb.pill; whether Tk then starts a drag could not be tested on the host."
+    "verdict": "relevant",
+    "note": "Tk's ttk::scrollbar::Press (library/ttk/scrollbar.tcl, read from the upstream source) starts a drag only when the identified element matches the case-sensitive glob *thumb or *grip, and gui/theme.py names the layout element Vertical.Thumb.pill, so a press on the thumb sets no State(first) and Drag ignores it. Not run in Tk here."
   },
   "PR34:5": {
     "verdict": "relevant",
@@ -2114,7 +2119,7 @@
   },
   "PR17:23": {
     "verdict": "relevant",
-    "note": "appjail.css still sets --md-accent-fg-color to #0284c7 for the default scheme (the contrast ratio was not measured here)."
+    "note": "Computed from the colours in appjail.css: #0284c7 on white is 4.10:1, below 4.5:1. The theme's accent is the link colour on hover and focus. The dark scheme was not computed."
   },
   "PR17:25": {
     "verdict": "relevant",
@@ -2269,7 +2274,7 @@
     "note": "The Passes column header in the ASSESSMENT.md tables is unchanged and the page does not say what it does not judge."
   },
   "PR5:11": {
-    "verdict": "pattern_persists",
-    "note": "indexstore refuses to remove the built-in source and load() raises IndexProblem on an unreadable current snapshot; the legacy-catalog replacement path itself was not traced."
+    "verdict": "relevant",
+    "note": "cmd_index.review_and_install calls indexstore.load (catalog.parse) on the current snapshot before the confirmation, so an unreadable or legacy current catalog stops every update of that source; indexstore.loaded() re-raises for the first bad source, so search over all sources fails too; the built-in source cannot be removed."
   }
 }
