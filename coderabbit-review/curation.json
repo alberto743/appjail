@@ -29,8 +29,8 @@
     "note": "tests/vm/test.sh quotes each argument."
   },
   "PR7:5": {
-    "verdict": "obsolete",
-    "note": "The README no longer states the passt requirement this way; the requirement is in docs/reference/permissions.md."
+    "verdict": "relevant",
+    "note": "README Requirements installs passt for everyone without saying it is only needed for network and downloads."
   },
   "PR15:1": {
     "verdict": "fixed",
@@ -213,92 +213,97 @@
     "note": "install.swap_in restores backups in a plain loop: if one os.replace fails the rest stay unrestored."
   },
   "PR1:51": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "evidence.md separates the pinned owner account from the repository and says tiers 3 to 5 mean the same account."
   },
   "PR1:53": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "obsolete",
+    "note": "The sentence that the update install does not commit the manifest no longer exists."
   },
   "PR7:1": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "principles.md rule 1 now says the downloaded programs run only inside a jail."
   },
   "PR7:2": {
     "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "note": "history.md still says rollback happens when a step fails, without limiting it to handled failures.",
+    "elsewhere": "docs/understand/acquisition/manifest.md (PR17:57)"
   },
   "PR7:3": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "obsolete",
+    "note": "The ranged GET sentence no longer exists in the docs."
   },
   "PR9:0": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "obsolete",
+    "note": "The sentence about all deferring the menu entry is gone from DESIGN.md and the docs."
   },
   "PR16:3": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "reference/manifest.md now says channel is for github: sources and URL and file apps accept only stable."
   },
   "PR16:4": {
     "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "note": "DESIGN.md is now a pointer; the permissions field wording was not found again, check docs/reference/manifest.md and permissions.md."
   },
   "PR16:5": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "landlock.md states the kernel needed (6.12, ABI 6) and what runs without it."
   },
   "PR1:52": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "No document says tier 1 is deferred any more."
   },
   "PR7:4": {
-    "verdict": "pattern_persists",
-    "note": "DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there."
+    "verdict": "fixed",
+    "note": "evidence.md says a changed tree is refused or extracted again from the matching image."
   },
   "PR3:1": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "fixed",
+    "note": "guide/dbus.md distinguishes talking to a name from owning it with --add-dbus-own."
   },
   "PR7:7": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "fixed",
+    "note": "guide/dbus.md distinguishes talking to a name from owning it."
   },
   "PR7:6": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "fixed",
+    "note": "README Why now says sound, microphone, GPU, camera and network are permissions you grant."
   },
   "PR10:0": {
     "verdict": "obsolete",
     "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
   },
   "PR4:1": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "pattern_persists",
+    "note": "README no longer has it; the hash needed to finish a waiting URL update is in guide/updates.md (PR17:87).",
+    "elsewhere": "docs/guide/updates.md"
   },
   "PR6:1": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "pattern_persists",
+    "note": "The full-download fallback is described in url-and-file.md with no condition (PR17:46).",
+    "elsewhere": "docs/understand/updates/url-and-file.md"
   },
   "PR1:56": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "pattern_persists",
+    "note": "README no longer has it; the consent condition for the tier 4 hash is in evidence.md (PR17:24).",
+    "elsewhere": "docs/understand/acquisition/evidence.md"
   },
   "PR7:8": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "pattern_persists",
+    "note": "README no longer mentions history; manifest.md must say it is best effort (PR17:26).",
+    "elsewhere": "docs/understand/acquisition/manifest.md"
   },
   "PR8:0": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "relevant",
+    "note": "The README GUI caption says the commands review and ask before anything changes, while desktop NAME defaults to Yes and desktop --remove, --prune and index rollback do not ask."
   },
   "PR4:0": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "relevant",
+    "note": "README Install still gives pipx install appjail and pip install --user, and pipx is not in the package lists above it."
   },
   "PR1:55": {
-    "verdict": "obsolete",
-    "note": "README.md was rewritten; the reported sentence is no longer there (text search)."
+    "verdict": "fixed",
+    "note": "The README Limits now disclose the Wayland filter and what an app loses."
   },
   "PR1:1": {
     "verdict": "fixed",
@@ -1665,5 +1670,78 @@
   "PR17:86": {
     "verdict": "fixed",
     "note": "guide/searching.md now names --allow-private-redirects for a catalog that redirects to a local network."
+  },
+  "PR18:17": {
+    "verdict": "fixed",
+    "note": "README now says appjail-gui needs python3-tk and python3-tkinter on Fedora."
+  },
+  "PR32:13": {
+    "verdict": "relevant",
+    "note": "tests/test_claude_hook.py has no case with an attached or abbreviated option such as sed -ew, --expr=, gh api -XPOST or sort --out=."
+  },
+  "PR35:17": {
+    "verdict": "obsolete",
+    "note": "CLAUDE.md and tests/test_claude_hook.py allow gh pr close N and reopen N on purpose to restart the CI of a bump-tools pull request."
+  },
+  "PR35:20": {
+    "verdict": "relevant",
+    "note": "treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock is held."
+  },
+  "PR8:16": {
+    "verdict": "relevant",
+    "note": "cmd_apps.revoke_portal_grants runs the document and the PermissionStore steps in one try, so a failure of the first skips the second."
+  },
+  "PR3:6": {
+    "verdict": "relevant",
+    "note": "The same revoke step in cmd_apps can fail and remove still deletes the manifest."
+  },
+  "PR1:59": {
+    "verdict": "relevant",
+    "note": "install.swap_in replaces tree, image, markers and manifest in separate steps, so a kill between them leaves the old manifest with a new image."
+  },
+  "PR1:60": {
+    "verdict": "relevant",
+    "note": "indexstore register, install and rollback take no lock and update the recorded commit separately from the tree used by search."
+  },
+  "PR8:17": {
+    "verdict": "relevant",
+    "note": "indexstore replaces current.json and state.json in two writes with no lock."
+  },
+  "PR18:10": {
+    "verdict": "relevant",
+    "note": "cmd_apps perms dumps the manifest read before the edit with no lock, so a concurrent revoke can be undone."
+  },
+  "PR1:58": {
+    "verdict": "relevant",
+    "note": "The update writes the permissions of the manifest it loaded before the confirmation."
+  },
+  "PR8:19": {
+    "verdict": "relevant",
+    "note": "gui/console.py passes self.lines[-40:] as the review text of ask, confirm and choose."
+  },
+  "PR8:20": {
+    "verdict": "relevant",
+    "note": "gui/app.py and gui/worker.py run commands in daemon threads, so closing the window can end an approved command."
+  },
+  "PR18:11": {
+    "verdict": "relevant",
+    "note": "jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data."
+  },
+  "PR24:15": {
+    "verdict": "relevant",
+    "note": "updater.py unlinks the shared image .part file of an app when a new attempt starts."
+  },
+  "PR17:123": {
+    "verdict": "relevant",
+    "note": "The manifest keeps schema 1 while writing keys (mic, camera, full_wayland, audio_mode) a binary of the merge base rejects.",
+    "elsewhere": "PR12:6, PR18:14 (linger and env keys, same schema issue)"
+  },
+  "PR12:6": {
+    "verdict": "relevant",
+    "note": "The manifest keeps schema 1 for linger, and a manifest reader without it rejects the key."
+  },
+  "PR18:14": {
+    "verdict": "relevant",
+    "note": "The manifest keeps schema 1 for the env table, which an older reader rejects."
   }
 }
