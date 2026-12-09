@@ -1855,5 +1855,121 @@
   "PR25:9": {
     "verdict": "relevant",
     "note": "tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records."
+  },
+  "PR17:48": {
+    "verdict": "relevant",
+    "note": "The hook and commit_hygiene still accept any address that contains noreply (see PR17:17 and PR17:19).",
+    "elsewhere": "docs/decisions/project/commit-hygiene.md"
+  },
+  "PR17:50": {
+    "verdict": "pattern_persists",
+    "note": "ci-release.md no longer shows the beta tag, but build-dist.yml still compares the literal tag version with the sdist name (PR4:31).",
+    "elsewhere": ".github/workflows/build-dist.yml"
+  },
+  "PR17:91": {
+    "verdict": "relevant",
+    "note": "commands.md still says remove deletes the portal grants and decisions, though cmd_apps catches a failure of the cleanup and still deletes the app."
+  },
+  "PR17:106": {
+    "verdict": "relevant",
+    "note": "portal-identity.md states the cleanup of remove without saying it can fail."
+  },
+  "PR17:35": {
+    "verdict": "relevant",
+    "note": "portals.md says remove deletes the grants without the failure case."
+  },
+  "PR17:114": {
+    "verdict": "relevant",
+    "note": "url-check.md still says --verify forces a full download and comparison with no condition."
+  },
+  "PR17:113": {
+    "verdict": "relevant",
+    "note": "url-check.md describes --verify, while cmd_updateimage installs a verified pending candidate before its quarantine ends."
+  },
+  "PR34:25": {
+    "verdict": "relevant",
+    "note": "tree-check.md still says writes through a shared mapping set the change time."
+  },
+  "PR34:0": {
+    "verdict": "relevant",
+    "note": "decisions/desktop/wayland-proxy.md line 83 says an app that binds a hidden global loses the feature, not its window, while the proxy ends that connection.",
+    "elsewhere": "docs/understand/desktop/wayland.md Limits"
+  },
+  "PR36:27": {
+    "verdict": "relevant",
+    "note": "decisions/desktop/wayland-proxy.md lists Landlock among the proxy jail's layers without the condition that it is available."
+  },
+  "PR36:30": {
+    "verdict": "relevant",
+    "note": "guides/compositors.md says a warning at each start, while runner._wayland_socket warns only when the socket lists privileged or unknown globals."
+  },
+  "PR30:5": {
+    "verdict": "relevant",
+    "note": "host-view.md says Ubuntu and Fedora were measured at line 12 and lists them as not measured at line 27."
+  },
+  "PR30:18": {
+    "verdict": "relevant",
+    "note": "reference/permissions.md says the app can only register itself and send its own events and key events."
+  },
+  "PR30:4": {
+    "verdict": "relevant",
+    "note": "url-handlers.md describes the fork retry for about 15 seconds but not that the link is dropped when every fork is refused."
+  },
+  "PR30:23": {
+    "verdict": "relevant",
+    "note": "menu-entries.md says an open on a running app writes the link to the FIFO, without the case of a file and a link together."
+  },
+  "PR17:24": {
+    "verdict": "fixed",
+    "note": "evidence.md now says if you decline that download, the check does not apply."
+  },
+  "PR17:52": {
+    "verdict": "relevant",
+    "note": "acquisition/index.md still says any failed check deletes the download and writes nothing, while attestations.md says a failed verification never aborts an add."
+  },
+  "PR17:71": {
+    "verdict": "fixed",
+    "note": "attestations.md now says a failed verification blocks the update of a tier 1 app."
+  },
+  "PR17:112": {
+    "verdict": "relevant",
+    "note": "quarantine.md describes the tier 4 hash check without the case where the user declines the first download.",
+    "elsewhere": "docs/understand/acquisition/evidence.md has the condition"
+  },
+  "PR17:81": {
+    "verdict": "fixed",
+    "note": "appearance.md says no variable of yours reaches the app but the manifest env table can set them."
+  },
+  "PR17:109": {
+    "verdict": "relevant",
+    "note": "decisions/project/gui.md says the dialogs default to No, while the menu-entry command asks with default Yes."
+  },
+  "PR17:110": {
+    "verdict": "relevant",
+    "note": "decisions/project/output.md says warnings go to standard output and in the same paragraph that a pipe sees only results."
+  },
+  "PR17:115": {
+    "verdict": "relevant",
+    "note": "guide/gui.md says the dialog shows the facts printed just before, while gui/console.py passes only the last 40 lines."
+  },
+  "PR24:2": {
+    "verdict": "relevant",
+    "note": "CLAUDE.md allows no network for tests/container/run.sh except serve, while the image command builds with podman build."
+  },
+  "PR25:6": {
+    "verdict": "relevant",
+    "note": "writing-docs.md lists build and serve and has no command that builds the tooling image."
+  },
+  "PR17:51": {
+    "verdict": "relevant",
+    "note": "evidence.md cites Wikipedia for trust on first use, against the primary-sources rule of CLAUDE.md."
+  },
+  "PR25:5": {
+    "verdict": "fixed",
+    "note": "contributing.md now says an existing file gains the line of a contributor whose change is creative and non-trivial."
+  },
+  "PR18:16": {
+    "verdict": "relevant",
+    "note": "refused-paths.md states the /run/media/USER exception, which grants._removable_media judges by path only."
   }
 }

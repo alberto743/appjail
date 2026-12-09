@@ -13,12 +13,12 @@ Generated from `findings-triaged.json` by `triage.jq`. Classes:
 
 | Class | Major | Minor | Trivial | Other | Total |
 |---|---|---|---|---|---|
-| A_still_relevant | 71 | 213 | 18 | 0 | 302 |
-| B_may_apply_elsewhere | 2 | 10 | 0 | 0 | 12 |
-| C_no_longer_relevant | 31 | 80 | 1 | 3 | 115 |
-| U_unverified | 10 | 104 | 18 | 0 | 132 |
+| A_still_relevant | 75 | 239 | 34 | 0 | 348 |
+| B_may_apply_elsewhere | 3 | 10 | 0 | 0 | 13 |
+| C_no_longer_relevant | 31 | 88 | 2 | 3 | 124 |
+| U_unverified | 5 | 70 | 1 | 0 | 76 |
 
-Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 no longer relevant).
+Checked by hand: 485 findings (348 confirmed relevant, 13 pattern persists, 124 no longer relevant).
 
 ## A. Confirmed by reading HEAD
 
@@ -166,6 +166,16 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - wayland._connect calls sock.connect before _list sets the timeout, so a full compositor backlog blocks the connect.
 - **Minor** `.githooks/forbidden-patterns:10` (PR17:47, v0.5.0): Reject home paths that start with nonletters.
   - forbidden-patterns still requires a letter after /home/ and /Users/, so /home/12345/x passes both the hook and CI.
+- **Minor** `docs/decisions/project/commit-hygiene.md:11` (PR17:48, v0.5.0): The e-mail rule admits any address that contains "noreply".
+  - The hook and commit_hygiene still accept any address that contains noreply (see PR17:17 and PR17:19). Also quoted in: `.github/scripts/commit_hygiene.py`, `.github/workflows/bump-tools.yml`.
+- **Major** `docs/reference/commands.md:45` (PR17:91, v0.5.0): Describe portal revocation as best effort.
+  - commands.md still says remove deletes the portal grants and decisions, though cmd_apps catches a failure of the cleanup and still deletes the app.
+- **Major** `docs/decisions/desktop/portal-identity.md:24` (PR17:106, v0.5.0): Document that portal cleanup can fail.
+  - portal-identity.md states the cleanup of remove without saying it can fail.
+- **Major** `docs/decisions/updates/url-check.md:14` (PR17:113, v0.5.0): Do not promise quarantine for `--verify` updates.
+  - url-check.md describes --verify, while cmd_updateimage installs a verified pending candidate before its quarantine ends.
+- **Major** `docs/decisions/updates/url-check.md:15` (PR17:114, v0.5.0): Correct the `--verify` full-download claim.
+  - url-check.md still says --verify forces a full download and comparison with no condition. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`.
 - **Major** `src/appjail/cmd_portals.py:26` (PR3:2, v0.1.2): Allow grant cleanup after app removal.
   - cmd_portals still aborts with `unknown app` when the manifest is gone, so grants of a removed app cannot be revoked. Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_apps.py`.
 - **Major** `src/appjail/grants.py:91` (PR12:1, v0.3.4): Allow users to remove newly refused grants.
@@ -178,6 +188,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - survey/signatures.py sets attested True for any 200 answer without reading the attestations list.
 - **Minor** `native/wlfilter/wlfilter.cpp:687` (PR34:3, HEAD): Bind refusals can send descriptors from an incomplete upstream event.
   - Side::put moves held descriptors into the chunk of any non-empty data, including the error message queued by drop, so the app receives descriptors that the error does not define.
+- **Minor** `docs/decisions/isolation/tree-check.md:35` (PR34:25, HEAD): The change-time claim does not cover repeated writes through a shared mapping.
+  - tree-check.md still says writes through a shared mapping set the change time.
 - **Minor** `src/appjail/treecheck.py:73` (PR34:27, HEAD): Mapped writes can bypass the metadata check.
   - Same limit as PR35:6: the metadata check trusts ctime and a shared writable mapping can change content without it. Also quoted in: `docs/develop/architecture.md`, `docs/develop/performance-evidence.md`, `tests/test_camera.py`, `tests/test_treecheck.py`.
 - **Minor** `tests/vm/provision.sh:55` (PR34:48, HEAD): Record the inputs consumed by provisioning.
@@ -212,6 +224,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - The hook only compares a repository script with HEAD; nothing records who reviewed that revision, and the agent can commit if permissions allow.
 - **Major** (review summary, no file) (PR32:15, v0.7.2): The guard checks the script in the project checkout before Bash executes the request, but does not bind that c
   - The script check is made on the command text before Bash runs; an earlier part of the same command can still change what runs (checked by reading tracked_unmodified and _script).
+- **Minor** `docs/decisions/desktop/wayland-proxy.md:83` (PR34:0, HEAD): Distinguish hiding a global from rejecting its bind.
+  - decisions/desktop/wayland-proxy.md line 83 says an app that binds a hidden global loses the feature, not its window, while the proxy ends that connection. Also quoted in: `src/appjail/wlproxy.py`, `tests/test_wlproxy.py`.
 - **Minor** `native/wlfilter/wlfilter.cpp:640` (PR34:2, HEAD): Set the upstream socket to nonblocking before `connect`, or a full compositor queue stalls the relay.
   - accept_one connects the upstream socket in blocking mode (line 640) and sets O_NONBLOCK afterwards (line 646). Also quoted in: `src/appjail/relay.py`, `src/appjail/runtimejail.py`.
 - **Minor** `src/appjail/wayland.py:473` (PR34:7, HEAD): Close `ready_r` when startup fails.
@@ -290,8 +304,12 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - The wlsynth proxy context manager reads the ready byte with os.read before any cleanup and raises from __enter__ without calling __exit__. Also quoted in: `tests/bench/bench.py`, `tests/test_wlproxy.py`.
 - **Minor** `tests/wlsynth.py:832` (PR36:26, HEAD): Release the window's memfd on failure paths.
   - Window.__init__ allocates the memfd and raises on a missing configure without closing it. Also quoted in: `tests/test_wlproxy.py`.
+- **Minor** `docs/decisions/desktop/wayland-proxy.md:22` (PR36:27, HEAD): State that Landlock is conditional.
+  - decisions/desktop/wayland-proxy.md lists Landlock among the proxy jail's layers without the condition that it is available.
 - **Minor** `docs/develop/wayland-proxy-design.md:112` (PR36:29, HEAD): State the frame-rate loss, not the remaining frame rate.
   - The language table row in wayland-proxy-design.md still says a sixth of the frame rate while the measurement text says it loses about a sixth.
+- **Minor** `docs/guide/compositors.md:33` (PR36:30, HEAD): Qualify when the `full_wayland` warning appears.
+  - guides/compositors.md says a warning at each start, while runner._wayland_socket warns only when the socket lists privileged or unknown globals.
 - **Minor** `tests/compositors/proxy.py:205` (PR36:38, HEAD): Do not report skipped focus trials as blocked requests.
   - focus() returns status ok with steals_focus false even when every step was untestable.
 - **Minor** `tests/compositors/proxy.py:317` (PR36:40, HEAD): Keep unexecuted attack checks out of a positive verdict.
@@ -354,12 +372,20 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - The camera fixture binds pipewire-0 as a listening socket before the daemons start and then waits for is_socket(), which already holds. Also quoted in: `docs/develop/camera-audio-evidence.md`.
 - **Minor** `.github/scripts/check_platforms.py:82` (PR30:0, v0.7.0): The new-platform issue tells maintainers to pin the runner.
   - check_platforms still tells maintainers to pin ubuntu-NN.04, against the CLAUDE.md CI rule to keep ubuntu-latest.
+- **Minor** `docs/decisions/desktop/url-handlers.md:96` (PR30:4, v0.7.0): Links are dropped after about 15 seconds of refused forks.
+  - url-handlers.md describes the fork retry for about 15 seconds but not that the link is dropped when every fork is refused. Also quoted in: `docs/develop/a11y-evidence.md`, `docs/develop/assessing-compositors.md`.
+- **Minor** `docs/decisions/isolation/host-view.md:27` (PR30:5, v0.7.0): Correct the measured-system list.
+  - host-view.md says Ubuntu and Fedora were measured at line 12 and lists them as not measured at line 27.
 - **Minor** `docs/reference/commands.md:33` (PR30:14, v0.7.0): The `--scheme` row says every granted scheme gets registered.
   - The --scheme row in reference/commands.md says the entry registers the scheme, without the condition that the app's own entry declares it (only the desktop section has it).
 - **Minor** `docs/reference/output.md:8` (PR30:17, v0.7.0): Describe the status for relayed links.
   - The exit-status text in output.md and commands.md says only that an app which started returns its own status, with no word on a link relayed to a running app.
+- **Minor** `docs/reference/permissions.md:25` (PR30:18, v0.7.0): Describe the accessibility grant's additional effects.
+  - reference/permissions.md says the app can only register itself and send its own events and key events.
 - **Minor** `docs/understand/desktop/index.md:72` (PR30:22, v0.7.0): Include the accessibility proxy's other permitted effects.
   - The diagram label in desktop/index.md still reads the app's own window only.
+- **Minor** `docs/understand/desktop/menu-entries.md:35` (PR30:23, v0.7.0): Qualify when links use the relay.
+  - menu-entries.md says an open on a running app writes the link to the FIFO, without the case of a file and a link together.
 - **Minor** `docs/understand/isolation/resource-limits.md:35` (PR30:26, v0.7.0): Do not promise exit status 137 for every OOM kill.
   - resource-limits.md still says appjail then returns the status 137 for an OOM kill without qualification.
 - **Minor** `docs/understand/principles.md:64` (PR30:27, v0.7.0): Account for the `network_host` permission.
@@ -448,10 +474,14 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - The diagram label says outbound only, not your host, with no network_host path.
 - **Minor** `docs/understand/desktop/index.md:72` (PR17:34, v0.5.0): Qualify the diagram's restrictions for opt-in grants.
   - The diagram labels still show the default paths only.
+- **Minor** `docs/understand/desktop/portals.md:46` (PR17:35, v0.5.0): Describe removal's portal-cleanup failure case.
+  - portals.md says remove deletes the grants without the failure case.
 - **Minor** `docs/understand/principles.md:70` (PR17:42, v0.5.0): State the quarantine exceptions.
   - principles.md rule 5 still says a new version is held in quarantine without the exceptions of file sources and --quarantine 0.
 - **Minor** `docs/understand/updates/url-and-file.md:29` (PR17:46, v0.5.0): Qualify when `--verify` forces a download.
   - url-and-file.md still says --verify forces a full download and comparison with no condition.
+- **Minor** `docs/understand/acquisition/index.md:63` (PR17:52, v0.5.0): The figure caption says every failed check stops the install. Attestation failures do not.
+  - acquisition/index.md still says any failed check deletes the download and writes nothing, while attestations.md says a failed verification never aborts an add.
 - **Minor** `docs/understand/acquisition/jailed-steps.md:39` (PR17:54, v0.5.0): Describe the conditional Content-Length check.
   - principles.md still says the cap comes with an exact Content-Length.
 - **Minor** `README.md:55` (PR17:61, v0.5.0): The install step fails on a fresh supported system.
@@ -468,6 +498,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - wayland.md line 15 still says the clipboard is read only when the user pastes.
 - **Minor** `docs/understand/problem.md:60` (PR17:100, v0.5.0): Exclude file updates from the quarantine claim.
   - problem.md still says a new version waits for a quarantine period with no exception for file apps or --quarantine 0.
+- **Minor** `docs/decisions/updates/quarantine.md:17` (PR17:112, v0.5.0): Qualify the tier 4 hash comparison.
+  - quarantine.md describes the tier 4 hash check without the case where the user declines the first download. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`.
 - **Minor** `tests/compositors/clipboard.py:190` (PR17:117, v0.5.0): Report restricted-socket errors instead of testing the full socket.
   - clipboard.py suppresses OSError and RunError around the restricted socket and then runs the directions against whatever app remains.
 - **Minor** `tests/compositors/probe.py:100` (PR17:118, v0.5.0): Preserve binary output types when a subprocess fails.
@@ -486,12 +518,16 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - The sound row says the capture node exists only with mic, with no pulse-mode exception.
 - **Minor** `src/appjail/history.py:57` (PR24:11, v0.6.1): Handle an ignore file that cannot be decoded.
   - history.record reads the existing .gitignore with read_text() and catches only JailError and OSError; UnicodeDecodeError escapes. Also quoted in: `src/appjail/cmd_index.py`, `src/appjail/gui/drawn.py`.
+- **Minor** `CLAUDE.md:9` (PR24:2, v0.6.1): The network rule for the tooling container omits `image`.
+  - CLAUDE.md allows no network for tests/container/run.sh except serve, while the image command builds with podman build.
 - **Minor** `docs/understand/acquisition/jailed-steps.md:84` (PR24:9, v0.6.1): Qualify the DNS-rebinding protection.
   - jailed-steps.md Limits still states the DNS-rebinding protection unconditionally. Also quoted in: `src/appjail/fetcher.py`, `tests/test_fetcher_url.py`.
 - **Minor** `docs/understand/desktop/wayland.md:39` (PR24:10, v0.6.1): Distinguish Cinnamon 6.8 from Cinnamon 6.4.
   - wayland.md line 39 says GNOME and Cinnamon sockets list none of the privileged interfaces while its own table lists Cinnamon 6.8 with privileged kinds.
 - **Minor** `docs/decisions/project/flatpak-comparison.md:26` (PR25:4, v0.6.1): Qualify the key-file protection.
   - flatpak-comparison.md home row still says key files are refused as a blanket rule, which the filesystem Limits section contradicts.
+- **Minor** `docs/develop/writing-docs.md:10` (PR25:6, v0.6.1): Add the tooling-image setup command.
+  - writing-docs.md lists build and serve and has no command that builds the tooling image.
 - **Minor** `tests/container/run.sh:25` (PR25:7, v0.6.1): Non-root callers can fail `run.sh check` on a copied worktree.
   - tests/container/run.sh mounts /work as a tmpfs with mode=1777 and no owner option, under --userns=keep-id.
 - **Minor** `src/appjail/cmd_updateimage.py:254` (PR26:1, v0.6.1): Give each update its own temporary file.
@@ -544,8 +580,16 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - README Install still gives pipx install appjail and pip install --user, and pipx is not in the package lists above it.
 - **Minor** `SECURITY.md:10` (PR17:62, v0.5.0): Include later supported systems.
   - SECURITY.md names Debian 13, Ubuntu 26.04 and Fedora 45 without saying later releases are supported.
+- **Minor** `docs/decisions/project/gui.md:11` (PR17:109, v0.5.0): Document the menu-entry confirmation default.
+  - decisions/project/gui.md says the dialogs default to No, while the menu-entry command asks with default Yes.
+- **Minor** `docs/decisions/project/output.md:10` (PR17:110, v0.5.0): State that pipes also receive warnings.
+  - decisions/project/output.md says warnings go to standard output and in the same paragraph that a pipe sees only results.
+- **Minor** `docs/guide/gui.md:15` (PR17:115, v0.5.0): Document the limit on dialog review text.
+  - guide/gui.md says the dialog shows the facts printed just before, while gui/console.py passes only the last 40 lines.
 - **Minor** `README.md:46` (PR7:5, v0.2.2): Limit the `passt` requirement to isolated networking.
   - README Requirements installs passt for everyone without saying it is only needed for network and downloads.
+- **Minor** (review summary, no file) (PR35:18, HEAD): The new runner treats a cached cloud image’s existence as sufficient for unattended creation and boot. The exi
+  - create.sh downloads straight to the cache path and verifies only when the file is absent.
 - **Minor** (review summary, no file) (PR1:58, v0.1.0): An update writes the permissions from the manifest it loaded before the release lookup and confirmation. If th
   - The update writes the permissions of the manifest it loaded before the confirmation.
 - **Minor** (review summary, no file) (PR1:59, v0.1.0): The updater replaces the tree, image, markers, and manifest separately. If the process is forcibly terminated 
@@ -566,18 +610,32 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - gui/console.py passes self.lines[-40:] as the review text of ask, confirm and choose.
 - **Minor** (review summary, no file) (PR8:20, v0.3.0): Closing a confirmation dialog cancels safely, but closing the main window after consent can exit while a daemo
   - gui/app.py and gui/worker.py run commands in daemon threads, so closing the window can end an approved command.
+- **Minor** (review summary, no file) (PR12:3, v0.3.4): The new host-side GTK cache refresh scans the effective XDG hicolor tree, not just icons Appjail wrote. The ne
+  - desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing.
+- **Minor** (review summary, no file) (PR14:4, v0.3.6): Keep the exact validated catalog source separate from its display text. The base GUI printed search results bu
+  - gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer source is cut.
+- **Minor** (review summary, no file) (PR15:2, v0.3.7): AppJail can proceed with rootful launch without the window manager that is meant to provide focus and stacking
+  - XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
+- **Minor** (review summary, no file) (PR15:3, v0.3.7): Switching back to Wayland or rootless Xwayland does not restore manifest compatibility with the merge base. Th
+  - manifest.dumps writes display_size whenever it is not the default, whatever the display mode.
 - **Minor** (review summary, no file) (PR16:11, v0.4.0): New D-Bus rules correctly prevent launch with a forbidden grant, but also strand otherwise valid installed man
   - See PR12:1: strict validation on load.
 - **Minor** (review summary, no file) (PR18:10, v0.6.0): An environment-only edit saves a complete manifest derived from the permissions read before confirmation. If a
   - cmd_apps perms dumps the manifest read before the edit with no lock, so a concurrent revoke can be undone.
 - **Minor** (review summary, no file) (PR18:11, v0.6.0): Fedora trust-store support binds the whole host /etc/pki tree, not just the CA trust data needed for TLS. On a
   - jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data.
+- **Minor** (review summary, no file) (PR30:53, v0.7.0): When a scheme is revoked after cmd_open validates a URL but before runner loads the manifest for a fresh launc
+  - cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a revoke in between is not seen.
+- **Minor** (review summary, no file) (PR30:54, v0.7.0): When an old launch closes the last reader, another launch can replace the now-stale FIFO under the directory l
+  - relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
 - **Minor** (review summary, no file) (PR17:123, v0.5.0): A binary-only rollback cannot recover apps whose manifests now persist mic, camera, full_wayland, or a nondefa
   - The manifest keeps schema 1 while writing keys (mic, camera, full_wayland, audio_mode) a binary of the merge base rejects.
 - **Minor** (review summary, no file) (PR24:15, v0.6.1): The new pending.AppImage.part file is shared by all update attempts for an app, and cleanup can unlink it whil
   - updater.py unlinks the shared image .part file of an app when a new attempt starts.
 - **Minor** `tests/compositors/focus_steal.py:124` (PR18:15, v0.6.0): Keep untestable focus trials inconclusive.
   - focus_steal.py sets status ok and steals_focus from the steps that ran, which is false when every step was untestable.
+- **Minor** `docs/decisions/isolation/refused-paths.md:14` (PR18:16, v0.6.0): Enforce or qualify the mount-point exception.
+  - refused-paths.md states the /run/media/USER exception, which grants._removable_media judges by path only.
 - **Minor** `tests/test_wlproxy_synth.py:453` (PR36:42, HEAD): The stalled-memory check can miss a peak that has already drained.
   - The stalled-memory test samples VmRSS once after sender.join(60), not the peak (VmHWM).
 - **Minor** `tests/test_cli_update.py:60` (PR1:18, v0.1.0): Compare saved permissions with the pre-update permissions.
@@ -586,20 +644,54 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - test_every_call_flatpak_blocks_is_denied adds clone, clone3, ioctl and personality to the denied set as literal names. Also quoted in: `docs/reference/policy.md`, `docs/understand/isolation/seccomp.md`.
 - **Minor** `tests/test_devel.py:170` (PR30:36, v0.7.0): Devel tracing assertions ignore host Yama restrictions.
   - The devel tests assert traceme == 0 unconditionally, without looking at Yama ptrace_scope. Also quoted in: `docs/decisions/isolation/debugging.md`, `docs/develop/url-handler-evidence.md`.
+- **Minor** `docs/understand/acquisition/evidence.md:78` (PR17:51, v0.5.0): Use a primary source for trust on first use.
+  - evidence.md cites Wikipedia for trust on first use, against the primary-sources rule of CLAUDE.md.
 - **Minor** `docs/develop/testing.md:93` (PR32:12, v0.7.2): Qualify the claims about what the guard denies.
   - testing.md still calls the allowed tools read-only and the awk and sed programs read-only, while the guard has open write and exec forms.
 - **Minor** `tests/test_private_audio.py:359` (PR17:16, v0.5.0): The module docstring says tunnels stop following defaults after connection.
   - audiojail.py's docstring still says the tunnels follow the defaults only at connection time, while test_private_audio checks that a later default change adds a link.
 - **Trivial** (review summary, no file) (PR35:20, HEAD): The documented clock-rollback fallback can delay the full check instead of performing it promptly. When the st
   - treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock is held.
+- **Trivial** (review summary, no file) (PR1:61, v0.1.0): When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater corre
+  - updater.note_seen stamps first_seen with the now of the command start.
+- **Trivial** (review summary, no file) (PR8:21, v0.3.0): A custom source named appjail-db was valid before the upgrade. The new registry reader rejects that entry as m
+  - indexstore raises IndexProblem when any registered source entry is malformed, which blocks every source.
+- **Trivial** (review summary, no file) (PR9:2, v0.3.1): The deferred menu-entry request is not tied to the Add command that owns it. The GUI saves the app-name snapsh
+  - _add stores names_before_add before run() checks busy, so a refused second Add overwrites the first request.
+- **Trivial** (review summary, no file) (PR11:3, v0.3.3): Continuing from an untouched editor can revoke an existing handler’s writable-file access. At the merge base, 
+  - _menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked.
+- **Trivial** (review summary, no file) (PR11:4, v0.3.3): An installed app’s refused MIME declarations can make its host-side editor extend beyond the screen. The new d
+  - The refused types are joined into the hint of the dialog with no overall limit.
+- **Trivial** (review summary, no file) (PR11:5, v0.3.3): The GUI uses display text as the MIME identifier it sends back to the CLI. The shared filter accepts MIME iden
+  - gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back.
+- **Trivial** (review summary, no file) (PR11:6, v0.3.3): Launcher refresh now rereads the installed entry for data it discards after already capturing the MIME list an
+  - cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError.
 - **Trivial** (review summary, no file) (PR12:5, v0.3.4): An existing manifest with a newly refused home-relative write grant fails validation on load. This stops launc
   - See PR12:1: strict validation on load.
 - **Trivial** (review summary, no file) (PR12:6, v0.3.4): Saving linger makes that app's manifest unreadable to the merge-base version, which rejects unknown permission
   - The manifest keeps schema 1 for linger, and a manifest reader without it rejects the key.
+- **Trivial** (review summary, no file) (PR12:7, v0.3.4): A malformed nonempty saved commit in either snapshot now blocks both update and rollback for that source, even
+  - indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no repair path.
+- **Trivial** (review summary, no file) (PR14:5, v0.3.6): Make permission carryover explicit when a catalog hit replaces an Add draft, or reset the draft to defaults. T
+  - _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft.
+- **Trivial** (review summary, no file) (PR16:12, v0.4.0): The new helper-pin bot treats a remote branch as proof that it already proposed the update. If a run stops aft
+  - bump_tools treats a remote branch found by ls-remote as an existing proposal.
+- **Trivial** (review summary, no file) (PR18:12, v0.6.0): The decision permits removable-media mounts, but the launch check accepts any qualifying resolved path under t
+  - grants._removable_media judges the path only, never whether anything is mounted there.
 - **Trivial** (review summary, no file) (PR18:13, v0.6.0): Blocking the new Cinnamon names is intentional, but an existing manifest with a newly refused grant cannot be 
   - See PR12:1: strict validation on load.
 - **Trivial** (review summary, no file) (PR18:14, v0.6.0): Saving a nonempty environment table keeps the manifest at schema 1 but produces a key the merge-base reader re
   - The manifest keeps schema 1 for the env table, which an older reader rejects.
+- **Trivial** (review summary, no file) (PR31:7, v0.7.1): The portal-grant read no longer blocks Tk, but its completion opens a blocking Portals dialog inside the share
+  - The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy is set, so it is not postponed.
+- **Trivial** (review summary, no file) (PR31:8, v0.7.1): A newer search replaces the visible results but does not replace the work. Each request starts a separate work
+  - gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after the work is done.
+- **Trivial** (review summary, no file) (PR33:7, v0.7.3): The icon decision says a private-copy write failure must be a note, not an install or update failure. The firs
+  - desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catches only DesktopError.
+- **Trivial** (review summary, no file) (PR33:8, v0.7.3): An interruption after AppJail commits the new tree and manifest but before it removes the previous private ico
+  - install_icon prefers the private copy when it validates as a PNG, with no check of which version made it.
+- **Trivial** (review summary, no file) (PR25:9, v0.6.1): The documented read-write exception for live preview lets Zensical see source edits and write generated output
+  - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 - **Trivial** `tests/test_runner.py:817` (PR34:45, HEAD): Use a distinct socket in the proxy test double.
   - The proxy test double in test_runner.py yields the upstream socket itself, and the tests assert that same path.
 - **Trivial** `tests/test_termfilter_native.py:146` (PR34:46, HEAD): Check that the filter drains input after a failed write.
@@ -633,6 +725,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - note_seen and record_hash are still two separate writes in the blocked path Also quoted in: `docs/develop/source-tour.md`, `src/appjail/updater.py`.
 - **Major** `src/appjail/cmd_update.py:123` (PR1:6, v0.1.0, pattern_persists): Keep the original install backups if rollback fails.
   - install.swap_in restores backups in a plain loop: if one os.replace fails the rest stay unrestored Also quoted in: `docs/develop/architecture.md`, `docs/develop/source-tour.md`.
+- **Major** `docs/develop/ci-release.md:20` (PR17:50, v0.5.0, pattern_persists): Specify a prerelease suffix that the build accepts.
+  - ci-release.md no longer shows the beta tag, but build-dist.yml still compares the literal tag version with the sdist name (PR4:31)
 - **Minor** `DESIGN.md:67` (PR16:4, v0.4.0, pattern_persists): Qualify the permissions field guarantee.
   - DESIGN.md is now a pointer; the permissions field wording was not found again, check docs/reference/manifest.md and permissions.md Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_apps.py`.
 - **Minor** `src/appjail/cmd_index.py:55` (PR1:26, v0.1.0, pattern_persists): An index update can install over a baseline the user did not review.
@@ -674,6 +768,10 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - evidence-tiers.md now words it as at most about 4 percent with an upper bound
 - Minor (review summary, no file) (PR35:17, HEAD): The host guard used to reject PR close and reopen. Its new exception accepts either verb independently for a n
   - CLAUDE.md and tests/test_claude_hook.py allow gh pr close N and reopen N on purpose to restart the CI of a bump-tools pull request
+- Minor (review summary, no file) (PR37:17, HEAD): The new Bash housekeeping rules allow destructive operations without a hook prompt on paths classified as sess
+  - The hook (host_exec_guard.py) distinguishes the session's own directory from the shared ones and asks for the latter
+- Minor (review summary, no file) (PR37:18, HEAD): The new host extraction route checks the selected destination directory and asks for approval, but it does not
+  - The hook now allows only tar c and t on the host; tar x asks, as its header comment says
 - Major `src/appjail/appimage.py:125` (PR1:0, v0.1.0): Reject a symlinked extraction root before `check_tree` walks it.
   - check_tree lstat()s the root and refuses anything that is not a real directory before chmod
 - Major `tests/test_reuse.py:20` (PR1:44, v0.1.0): Add license metadata for `.coderabbit.yaml` before enabling this check.
@@ -796,8 +894,12 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - README.md was rewritten; the reported sentence is no longer there (text search)
 - Minor `src/appjail/desktop.py:296` (PR12:0, v0.3.4): Check that the menu entry references the cached icon.
   - install_icon removes the stale PNGs when no new icon results, and install passes icon=size is not None
+- Minor (review summary, no file) (PR12:4, v0.3.4): A timeout or process-start failure in the new GTK refresh escapes after the desktop files have changed and pre
+  - desktop.refresh_cache suppresses OSError and SubprocessError (a timeout included), and each tool is tried on its own
 - Minor `src/appjail/gui/app.py:254` (PR14:0, v0.3.6): Read portal grants outside the Tk thread.
   - The portal grants are read by a worker call and delivered to the dialog through the calls queue
+- Trivial (review summary, no file) (PR14:6, v0.3.6): Keep catalog and portal reads off the Tk event thread. Opening Portals now waits for a permission-store scan b
+  - gui/app.py now reads portal grants and runs the search through off_thread, so neither runs on the Tk thread
 - Minor `src/appjail/permargs.py:109` (PR15:0, v0.3.7): Reject an invalid `--display-size` before the GitHub asset downloads.
   - permissions_from_args calls display_size(args.display_size, "--display-size") before any download
 - Minor `src/appjail/valid.py:14` (PR15:1, v0.3.7): Validation accepts Unicode digits that the X geometry parser rejects.
@@ -820,6 +922,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - network.md and permissions.md now say the LAN stays reachable and loopback and the host's own addresses do not
 - Minor `docs/guide/files.md:48` (PR17:22, v0.5.0): Limit the stated key-file protection to the home directory.
   - guide/files.md now says appjail checks paths and does not search a granted folder for key files
+- Minor `docs/understand/acquisition/evidence.md:51` (PR17:24, v0.5.0): Describe the optional quarantine hash check.
+  - evidence.md now says if you decline that download, the check does not apply
 - Minor `docs/understand/isolation/seccomp.md:43` (PR17:38, v0.5.0): Qualify the `clone3` restriction.
   - seccomp.md now explains clone3 returns ENOSYS and the library falls back to clone
 - Minor `docs/understand/principles.md:7` (PR17:39, v0.5.0): Distinguish pinned helpers from application code.
@@ -832,6 +936,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - sources.md now says a pre-release is installed with --prerelease
 - Minor `SECURITY.md:40` (PR17:65, v0.5.0): Clarify the baseline for tier 5.
   - SECURITY.md no longer has the tier 5 sentence
+- Minor `docs/decisions/acquisition/attestations.md:17` (PR17:71, v0.5.0): The decision does not hold for tier-1 updates.
+  - attestations.md now says a failed verification blocks the update of a tier 1 app
 - Minor `docs/develop/source-tour.md:18` (PR17:76, v0.5.0): Qualify the terminal-filtering guarantee.
   - Console now cleans prompts, as untrusted-text.md states
 - Minor `docs/guide/searching.md:28` (PR17:86, v0.5.0): The catalog redirect note omits the private-URL exception.
@@ -848,6 +954,8 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - Rule 1 says the programs run only inside a jail, which covers the extractor fallback
 - Minor `docs/develop/source-tour.md:154` (PR17:78, v0.5.0): Add boolean permissions to both registries.
   - source-tour.md now names BOOL_PERMS and PERM_KEYS in the recipe
+- Minor `docs/guide/appearance.md:15` (PR17:81, v0.5.0): Correct the claim that no host variable reaches the app.
+  - appearance.md says no variable of yours reaches the app but the manifest env table can set them
 - Minor `docs/reference/output.md:8` (PR17:94, v0.5.0): Document the exit-status exception for `run`.
   - output.md and commands.md now say run and open return the app's own status once it has started
 - Minor `tests/test_private_audio.py:198` (PR17:14, v0.5.0): Check that the host tone was audible before failing the recording test.
@@ -862,10 +970,14 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
   - JAVA_TOOL_OPTIONS is in grants.ENV_REFUSED_HOOKS and docs/reference/policy.md
 - Minor `src/appjail/cmd_apps.py:172` (PR18:2, v0.6.0): Check that the private home was deleted before reporting success.
   - cmd_reset uses remove_tree(strict=True)
+- Minor (review summary, no file) (PR18:9, v0.6.0): Reset promises an empty private home on the next launch, but deletion errors are ignored and completion is rep
+  - cmd_reset removes the home with store.remove_tree(strict=True), so a failure is reported
 - - `README.md` (PR18:17, v0.6.0): The README names only the Debian package for the GUI.
   - README now says appjail-gui needs python3-tk and python3-tkinter on Fedora
 - Minor `src/appjail/store.py:64` (PR24:12, v0.6.1): Allow concurrent creation of the lock directory.
   - _open_lock uses make_private, which tolerates FileExistsError
+- Minor `docs/develop/contributing.md:27` (PR25:5, v0.6.1): Contributor-written docs get only the maintainer's copyright line.
+  - contributing.md now says an existing file gains the line of a contributor whose change is creative and non-trivial
 - Major `docs/guide/gui.md:18` (PR30:11, v0.7.0): Closing the window can end apps that write output later.
   - docs/guide/gui.md now says apps run in their own session and closing the window does not close them
 - - `src/appjail/cmd_desktop.py` (PR30:55, v0.7.0): Exclude URL schemes from the removed-file-type report.
@@ -889,72 +1001,36 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
 
 ## U. Unverified (not yet read against HEAD)
 
-- Minor `docs/decisions/desktop/wayland-proxy.md:83` (PR34:0, HEAD): Distinguish hiding a global from rejecting its bind.
 - Minor `docs/compositor-assessment/proxy-ubuntu-26.04.json:369` (PR34:24, HEAD): The "Passes" column in the assessment table omits what it does not judge.
-- Minor `docs/decisions/isolation/tree-check.md:35` (PR34:25, HEAD): The change-time claim does not cover repeated writes through a shared mapping.
 - Minor `README.md:104` (PR34:5, HEAD): Separate grantable interfaces from requests that stay blocked.
 - Minor `docs/develop/wayland-proxy-design.md:32` (PR35:1, HEAD): Align the version-cap scope with the decision.
 - Minor (review summary, no file) (PR35:16, HEAD): A failed full check can leave a still-eligible positive record. If verify detects an AppImage pin mismatch tha
-- Minor (review summary, no file) (PR35:18, HEAD): The new runner treats a cached cloud image’s existence as sufficient for unattended creation and boot. The exi
 - Minor (review summary, no file) (PR35:19, HEAD): The new sequential runner uses a shared per-guest file as proof that it owns shutdown. Another invocation can 
 - Major `docs/develop/wayland-proxy-design.md:79` (PR35:3, HEAD): Account for descriptors attached to dropped bytes.
 - Minor `docs/guide/compositors.md:32` (PR35:5, HEAD): Limit the KWin guarantee to the measured version.
-- Minor `docs/decisions/desktop/wayland-proxy.md:22` (PR36:27, HEAD): State that Landlock is conditional.
-- Minor `docs/guide/compositors.md:33` (PR36:30, HEAD): Qualify when the `full_wayland` warning appears.
 - Minor `docs/decisions/acquisition/evidence-tiers.md:43` (PR37:10, HEAD): Limit the conclusion to signatures the survey can observe.
 - Minor `docs/develop/performance-evidence.md:126` (PR37:12, HEAD): Add the command needed to reproduce the C++ results.
-- Minor (review summary, no file) (PR37:17, HEAD): The new Bash housekeeping rules allow destructive operations without a hook prompt on paths classified as sess
-- Minor (review summary, no file) (PR37:18, HEAD): The new host extraction route checks the selected destination directory and asks for approval, but it does not
-- Trivial (review summary, no file) (PR1:61, v0.1.0): When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater corre
 - Minor (review summary, no file) (PR4:29, v0.2.0): A generated desktop handler binds the user's file consent to an app name, not to a particular installation. If
 - Trivial (review summary, no file) (PR5:11, v0.2.1): The documented format break intentionally refuses bare owner/repo entries. Beyond refusing old input, head can
-- Trivial (review summary, no file) (PR8:21, v0.3.0): A custom source named appjail-db was valid before the upgrade. The new registry reader rejects that entry as m
-- Trivial (review summary, no file) (PR9:2, v0.3.1): The deferred menu-entry request is not tied to the Add command that owns it. The GUI saves the app-name snapsh
-- Trivial (review summary, no file) (PR11:3, v0.3.3): Continuing from an untouched editor can revoke an existing handler’s writable-file access. At the merge base, 
-- Trivial (review summary, no file) (PR11:4, v0.3.3): An installed app’s refused MIME declarations can make its host-side editor extend beyond the screen. The new d
-- Trivial (review summary, no file) (PR11:5, v0.3.3): The GUI uses display text as the MIME identifier it sends back to the CLI. The shared filter accepts MIME iden
-- Trivial (review summary, no file) (PR11:6, v0.3.3): Launcher refresh now rereads the installed entry for data it discards after already capturing the MIME list an
-- Minor (review summary, no file) (PR12:3, v0.3.4): The new host-side GTK cache refresh scans the effective XDG hicolor tree, not just icons Appjail wrote. The ne
-- Minor (review summary, no file) (PR12:4, v0.3.4): A timeout or process-start failure in the new GTK refresh escapes after the desktop files have changed and pre
-- Trivial (review summary, no file) (PR12:7, v0.3.4): A malformed nonempty saved commit in either snapshot now blocks both update and rollback for that source, even
-- Minor (review summary, no file) (PR14:4, v0.3.6): Keep the exact validated catalog source separate from its display text. The base GUI printed search results bu
-- Trivial (review summary, no file) (PR14:5, v0.3.6): Make permission carryover explicit when a catalog hit replaces an Add draft, or reset the draft to defaults. T
-- Trivial (review summary, no file) (PR14:6, v0.3.6): Keep catalog and portal reads off the Tk event thread. Opening Portals now waits for a permission-store scan b
-- Minor (review summary, no file) (PR15:2, v0.3.7): AppJail can proceed with rootful launch without the window manager that is meant to provide focus and stacking
-- Minor (review summary, no file) (PR15:3, v0.3.7): Switching back to Wayland or rootless Xwayland does not restore manifest compatibility with the merge base. Th
-- Trivial (review summary, no file) (PR16:12, v0.4.0): The new helper-pin bot treats a remote branch as proof that it already proposed the update. If a run stops aft
 - Minor `docs/compositor-assessment/ASSESSMENT.md:431` (PR17:102, v0.5.0): Wait for SSH before waiting for cloud-init.
 - Minor `docs/decisions/catalog/strict-data.md:13` (PR17:103, v0.5.0): Describe the limits on the update review.
 - Minor `docs/decisions/desktop/camera.md:10` (PR17:104, v0.5.0): Document the GPU exception to the sysfs limit.
 - Minor `docs/decisions/desktop/menu-entries.md:12` (PR17:105, v0.5.0): Qualify the script-type exclusion.
-- Major `docs/decisions/desktop/portal-identity.md:24` (PR17:106, v0.5.0): Document that portal cleanup can fail.
 - Minor `docs/decisions/isolation/default-grants.md:13` (PR17:107, v0.5.0): Qualify the microphone grant for Pulse mode.
 - Minor `docs/decisions/isolation/refused-paths.md:9` (PR17:108, v0.5.0): Limit the claim to known secret paths.
-- Minor `docs/decisions/project/gui.md:11` (PR17:109, v0.5.0): Document the menu-entry confirmation default.
-- Minor `docs/decisions/project/output.md:10` (PR17:110, v0.5.0): State that pipes also receive warnings.
 - Minor `docs/decisions/project/related-projects.md:49` (PR17:111, v0.5.0): Re-check the feature comparisons for this release.
-- Minor `docs/decisions/updates/quarantine.md:17` (PR17:112, v0.5.0): Qualify the tier 4 hash comparison.
-- Major `docs/decisions/updates/url-check.md:14` (PR17:113, v0.5.0): Do not promise quarantine for `--verify` updates.
-- Major `docs/decisions/updates/url-check.md:15` (PR17:114, v0.5.0): Correct the `--verify` full-download claim.
-- Minor `docs/guide/gui.md:15` (PR17:115, v0.5.0): Document the limit on dialog review text.
 - Minor `docs/guide/files.md:17` (PR17:21, v0.5.0): Explain how to downgrade a writable grant.
 - Minor `docs/stylesheets/appjail.css:10` (PR17:23, v0.5.0): Link hover and focus text in the default scheme falls below 4.5:1 contrast.
-- Minor `docs/understand/acquisition/evidence.md:51` (PR17:24, v0.5.0): Describe the optional quarantine hash check.
 - Minor `docs/understand/acquisition/jailed-steps.md:39` (PR17:25, v0.5.0): Separate catalog redirect handling from app handling.
 - Minor `docs/understand/acquisition/manifest.md:48` (PR17:26, v0.5.0): Document when manifest history is unavailable.
 - Minor `docs/understand/catalog/index.md:35` (PR17:28, v0.5.0): State the limit on displayed source changes.
 - Minor `docs/understand/desktop/audio.md:39` (PR17:29, v0.5.0): Qualify the PulseAudio refusal guarantee.
 - Minor `docs/understand/desktop/audio.md:42` (PR17:30, v0.5.0): Describe fallback without a usable host socket.
-- Minor `docs/understand/desktop/portals.md:46` (PR17:35, v0.5.0): Describe removal's portal-cleanup failure case.
 - Minor `docs/understand/isolation/filesystem.md:57` (PR17:36, v0.5.0): Limit the filename protection claim to the home directory.
 - Minor `docs/understand/isolation/index.md:65` (PR17:37, v0.5.0): Include one-run grants in the diagram caption.
 - Minor `docs/understand/updates/blocks.md:8` (PR17:44, v0.5.0): Describe a block as preventing installation, not all side effects.
 - Minor `docs/understand/updates/blocks.md:15` (PR17:45, v0.5.0): Limit remove-and-add recovery to owner or evidence changes.
-- Minor `docs/decisions/project/commit-hygiene.md:11` (PR17:48, v0.5.0): The e-mail rule admits any address that contains "noreply".
 - Minor `docs/develop/ci-release.md:9` (PR17:49, v0.5.0): Correct the push triggers.
-- Major `docs/develop/ci-release.md:20` (PR17:50, v0.5.0): Specify a prerelease suffix that the build accepts.
-- Minor `docs/understand/acquisition/evidence.md:78` (PR17:51, v0.5.0): Use a primary source for trust on first use.
-- Minor `docs/understand/acquisition/index.md:63` (PR17:52, v0.5.0): The figure caption says every failed check stops the install. Attestation failures do not.
 - Major `docs/understand/acquisition/jailed-steps.md:71` (PR17:55, v0.5.0): Document the writable extraction tmpfs.
 - Major `docs/understand/acquisition/manifest.md:43` (PR17:56, v0.5.0): State the display default separately.
 - Minor `docs/understand/acquisition/manifest.md:46` (PR17:57, v0.5.0): Qualify the update failure guarantee.
@@ -962,7 +1038,6 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
 - Minor `docs/understand/isolation/filesystem.md:41` (PR17:60, v0.5.0): Limit the symlink guarantee to `AppRun`.
 - Major `SECURITY.md:15` (PR17:63, v0.5.0): The documented vulnerability reporting route is disabled.
 - Minor `SECURITY.md:18` (PR17:64, v0.5.0): Give reporters a way to provide the manifest.
-- Minor `docs/decisions/acquisition/attestations.md:17` (PR17:71, v0.5.0): The decision does not hold for tier-1 updates.
 - Minor `docs/decisions/acquisition/evidence-tiers.md:19` (PR17:72, v0.5.0): Limit the same-account claim to pinned GitHub sources.
 - Minor `docs/decisions/acquisition/private-redirects.md:7` (PR17:73, v0.5.0): Document the host-network fallback.
 - Minor `docs/decisions/desktop/audio-graph.md:25` (PR17:74, v0.5.0): Document when microphone fallback is unavailable.
@@ -970,55 +1045,36 @@ Checked by hand: 429 findings (302 confirmed relevant, 12 pattern persists, 115 
 - Minor `docs/develop/source-tour.md:67` (PR17:77, v0.5.0): Describe the file and URL evidence paths separately.
 - Minor `docs/develop/testing.md:33` (PR17:79, v0.5.0): Explain recovery from a failed image verification.
 - Minor `docs/develop/testing.md:85` (PR17:80, v0.5.0): Distinguish image refusal from tree recovery.
-- Minor `docs/guide/appearance.md:15` (PR17:81, v0.5.0): Correct the claim that no host variable reaches the app.
 - Minor `docs/guide/dbus.md:58` (PR17:82, v0.5.0): Warn that the single-instance name can be refused.
 - Minor `docs/guide/installing.md:46` (PR17:84, v0.5.0): Correct the helper-tool sentence.
 - Minor `docs/guide/menu-entry.md:14` (PR17:85, v0.5.0): Correct the menu-entry Exec and multi-file statements.
 - Minor `docs/guide/updates.md:13` (PR17:87, v0.5.0): Document the hash needed to complete a URL update.
 - Minor `docs/reference/catalog-format.md:40` (PR17:89, v0.5.0): State which oversized fields are rejected.
-- Major `docs/reference/commands.md:45` (PR17:91, v0.5.0): Describe portal revocation as best effort.
 - Minor `docs/reference/commands.md:165` (PR17:92, v0.5.0): Document the exit status of a declined update.
 - Minor `docs/reference/files.md:35` (PR17:93, v0.5.0): Clarify when the session-bus fallback applies.
 - Minor `docs/understand/isolation/index.md:28` (PR17:98, v0.5.0): Qualify the restrictions in the diagram.
-- Trivial (review summary, no file) (PR18:12, v0.6.0): The decision permits removable-media mounts, but the launch check accepts any qualifying resolved path under t
-- Minor `docs/decisions/isolation/refused-paths.md:14` (PR18:16, v0.6.0): Enforce or qualify the mount-point exception.
-- Minor (review summary, no file) (PR18:9, v0.6.0): Reset promises an empty private home on the next launch, but deletion errors are ignored and completion is rep
 - Minor (review summary, no file) (PR24:14, v0.6.1): The new run lock measures the launcher’s lifetime, not confirmed jail exit. On abrupt launcher death, the kern
 - Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:16, v0.6.1): Qualify the owner-pinning guarantee.
-- Minor `CLAUDE.md:9` (PR24:2, v0.6.1): The network rule for the tooling container omits `image`.
 - Minor `docs/decisions/acquisition/private-redirects.md:29` (PR24:3, v0.6.1): The intranet exception skips the connection and redirect checks, so a public connection can reach a LAN address through a redirect.
 - Minor `docs/decisions/deferred.md:34` (PR24:4, v0.6.1): Correct the Webcamoid camera result.
 - Minor `docs/decisions/desktop/camera.md:32` (PR24:5, v0.6.1): Reconcile the portal measurement with the earlier result.
 - Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:7, v0.6.1): State when quarantine does not apply.
 - Minor `docs/guide/troubleshooting.md:27` (PR24:8, v0.6.1): State that the command must be retried.
 - Minor `docs/decisions/deferred.md:28` (PR25:2, v0.6.1): Correct the file-association status.
-- Minor `docs/develop/contributing.md:27` (PR25:5, v0.6.1): Contributor-written docs get only the maintainer's copyright line.
-- Minor `docs/develop/writing-docs.md:10` (PR25:6, v0.6.1): Add the tooling-image setup command.
-- Trivial (review summary, no file) (PR25:9, v0.6.1): The documented read-write exception for live preview lets Zensical see source edits and write generated output
 - Minor `docs/compositor-assessment/ASSESSMENT.md:589` (PR30:1, v0.7.0): Preserve the historical survey when reproducing results.
 - Minor `docs/develop/url-handler-evidence.md:266` (PR30:10, v0.7.0): Qualify the unchanged-URL conclusion.
 - Minor `docs/guide/menu-entry.md:37` (PR30:12, v0.7.0): Distinguish local file URLs from refused schemes.
 - Minor `docs/guide/permissions.md:39` (PR30:13, v0.7.0): Clarify how to start the debugger.
 - Minor `docs/reference/commands.md:70` (PR30:15, v0.7.0): Distinguish terminal input from piped input.
-- Minor `docs/reference/permissions.md:25` (PR30:18, v0.7.0): Describe the accessibility grant's additional effects.
 - Minor `docs/understand/acquisition/untrusted-text.md:33` (PR30:19, v0.7.0): Describe filtering per stream.
 - Minor `docs/decisions/desktop/a11y-bus.md:29` (PR30:2, v0.7.0): Include the other session-bus permissions.
 - Minor `docs/understand/desktop/dbus.md:54` (PR30:20, v0.7.0): Distinguish the accessibility names that are refused.
 - Minor `docs/understand/desktop/dbus.md:77` (PR30:21, v0.7.0): Document that other connections remain visible.
-- Minor `docs/understand/desktop/menu-entries.md:35` (PR30:23, v0.7.0): Qualify when links use the relay.
 - Minor `docs/understand/isolation/bubblewrap.md:77` (PR30:24, v0.7.0): State when terminal input is detached.
 - Minor `docs/decisions/desktop/a11y-bus.md:36` (PR30:3, v0.7.0): Correct the `org.a11y` refusal claim.
-- Minor `docs/decisions/desktop/url-handlers.md:96` (PR30:4, v0.7.0): Links are dropped after about 15 seconds of refused forks.
-- Minor `docs/decisions/isolation/host-view.md:27` (PR30:5, v0.7.0): Correct the measured-system list.
-- Minor (review summary, no file) (PR30:53, v0.7.0): When a scheme is revoked after cmd_open validates a URL but before runner loads the manifest for a fresh launc
-- Minor (review summary, no file) (PR30:54, v0.7.0): When an old launch closes the last reader, another launch can replace the now-stale FIFO under the directory l
 - Minor `docs/develop/a11y-evidence.md:70` (PR30:6, v0.7.0): Keep the listener active for the raw-bus comparison.
 - Minor `docs/develop/a11y-evidence.md:120` (PR30:7, v0.7.0): Test the deregistration broadcast before reporting its removal.
 - Minor `docs/develop/host-view-evidence.md:177` (PR30:8, v0.7.0): Add the text-screen-trained htop run.
 - Minor `docs/develop/url-handler-evidence.md:40` (PR30:9, v0.7.0): Label this table as the pre-relay baseline.
 - Major `src/appjail/gui/theme.py:248` (PR31:4, v0.7.1): Scrollbar thumbs cannot be dragged.
-- Trivial (review summary, no file) (PR31:7, v0.7.1): The portal-grant read no longer blocks Tk, but its completion opens a blocking Portals dialog inside the share
-- Trivial (review summary, no file) (PR31:8, v0.7.1): A newer search replaces the visible results but does not replace the work. Each request starts a separate work
-- Trivial (review summary, no file) (PR33:7, v0.7.3): The icon decision says a private-copy write failure must be a note, not an install or update failure. The firs
-- Trivial (review summary, no file) (PR33:8, v0.7.3): An interruption after AppJail commits the new tree and manifest but before it removes the previous private ico
 
