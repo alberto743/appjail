@@ -1196,5 +1196,279 @@
   "PR34:41": {
     "verdict": "relevant",
     "note": "survey/signatures.py never reads GITHUB_TOKEN or sends Authorization."
+  },
+  "PR17:47": {
+    "verdict": "relevant",
+    "note": "forbidden-patterns still requires a letter after /home/ and /Users/, so /home/12345/x passes both the hook and CI."
+  },
+  "PR17:17": {
+    "verdict": "relevant",
+    "note": ".githooks/commit-msg runs grep -v '^#' on the message before both checks, so a # line kept by -F or --cleanup=verbatim is not checked, while CI sees the whole message."
+  },
+  "PR17:19": {
+    "verdict": "relevant",
+    "note": "Both the hook (grep -viF noreply) and commit_hygiene.problems (noreply anywhere in the address) accept a personal address that merely contains noreply."
+  },
+  "PR17:20": {
+    "verdict": "relevant",
+    "note": "commit_hygiene.main splits git log output on the \\x01 byte, which a commit body may contain."
+  },
+  "PR16:0": {
+    "verdict": "pattern_persists",
+    "note": "open_pr now deletes the pushed branch when gh pr create fails, but a failure of git push or gh label create after the branch exists (run() raises) still leaves a branch without a pull request."
+  },
+  "PR16:1": {
+    "verdict": "relevant",
+    "note": "bump_tools.main calls bump(name) for each tool and bump raises SystemExit for a release without a digest, so the later tool is never checked."
+  },
+  "PR16:2": {
+    "verdict": "fixed",
+    "note": "release_notes.pull_request_commits collects the commits of each Merge pull request merge and commits() skips them."
+  },
+  "PR17:18": {
+    "verdict": "relevant",
+    "note": "open_pr ignores the result of git push --delete (check=False) and then says the branch was deleted."
+  },
+  "PR30:0": {
+    "verdict": "relevant",
+    "note": "check_platforms still tells maintainers to pin ubuntu-NN.04, against the CLAUDE.md CI rule to keep ubuntu-latest.",
+    "elsewhere": "CLAUDE.md CI section and docs/develop/ci-release.md for the runner policy"
+  },
+  "PR24:0": {
+    "verdict": "relevant",
+    "note": "The issue title includes the project's current target (the project targets X), so a changed target changes the title and the exact-title check no longer matches a closed issue."
+  },
+  "PR24:1": {
+    "verdict": "relevant",
+    "note": "check_platforms lists issues with --limit 200."
+  },
+  "PR4:31": {
+    "verdict": "relevant",
+    "note": "build-dist.yml compares dist/appjail-${GITHUB_REF_NAME#v}.tar.gz literally; a tag such as v1.0.0-beta.1 builds as 1.0.0b1."
+  },
+  "PR1:21": {
+    "verdict": "obsolete",
+    "note": "The workflow comment names the public repository owner, which appears in every URL of the project; it is not a local username or private data."
+  },
+  "PR34:39": {
+    "verdict": "relevant",
+    "note": "sigformat.py takes the first release with a small signature asset, not the release signatures.survey chose."
+  },
+  "PR34:40": {
+    "verdict": "relevant",
+    "note": "sigformat.py inspects assets[:2] of the matching signature assets."
+  },
+  "PR34:10": {
+    "verdict": "relevant",
+    "note": "synth.py appends None to frames when a worker fails, losing the completed count."
+  },
+  "PR36:41": {
+    "verdict": "relevant",
+    "note": "synth.py sends gtk_surface1 opcode 5 whenever gtk_shell1 exists, without checking the negotiated version."
+  },
+  "PR36:0": {
+    "verdict": "relevant",
+    "note": "native/wlfilter/Makefile uses $(OUT) as a target, so an OUT path containing a space is split."
+  },
+  "PR18:5": {
+    "verdict": "relevant",
+    "note": "The org.gnome.Shell.Screenshot entry has signature bbs but only two arguments, and the filename is inserted only for a None entry."
+  },
+  "PR30:33": {
+    "verdict": "relevant",
+    "note": "tests/a11y/run.sh skips starting weston when any weston process exists, not when the wl-a11y socket exists."
+  },
+  "PR30:34": {
+    "verdict": "relevant",
+    "note": "hostview/matrix.py parse_trace drops the directory of AT_FDCWD<dir> and records the bare relative name."
+  },
+  "PR30:35": {
+    "verdict": "relevant",
+    "note": "hostview/matrix.py never passes seccomp_fd to runtime_args."
+  },
+  "PR17:117": {
+    "verdict": "relevant",
+    "note": "clipboard.py suppresses OSError and RunError around the restricted socket and then runs the directions against whatever app remains."
+  },
+  "PR17:118": {
+    "verdict": "relevant",
+    "note": "probe.run returns a CompletedProcess with a string stderr on failure even when the caller asked for binary output."
+  },
+  "PR17:119": {
+    "verdict": "relevant",
+    "note": "shared_connection.py records every GLib.Error as reached False, including an error reply from the service."
+  },
+  "PR17:120": {
+    "verdict": "relevant",
+    "note": "shared_connection.py sets status ok with the names probe.owned_by returned, and owned_by returns an empty list when the busctl output cannot be parsed."
+  },
+  "PR25:7": {
+    "verdict": "relevant",
+    "note": "tests/container/run.sh mounts /work as a tmpfs with mode=1777 and no owner option, under --userns=keep-id."
+  },
+  "PR18:15": {
+    "verdict": "relevant",
+    "note": "focus_steal.py sets status ok and steals_focus from the steps that ran, which is false when every step was untestable."
+  },
+  "PR18:8": {
+    "verdict": "relevant",
+    "note": "The drive fixture removes /run/media/USER recursively whenever /run/media existed before, not only the PHOTOS mount it made."
+  },
+  "PR1:44": {
+    "verdict": "obsolete",
+    "note": ".coderabbit.yaml exists only in the replay repository, not in appjail; the finding is about the scratch copy."
+  },
+  "PR30:37": {
+    "verdict": "relevant",
+    "note": "The HOG workload appends 8 MiB blocks in an endless loop."
+  },
+  "PR30:38": {
+    "verdict": "relevant",
+    "note": "test_a_limit_leaves_no_scope_behind uses only the stdout of systemctl list-units and ignores its exit status."
+  },
+  "PR30:51": {
+    "verdict": "relevant",
+    "note": "test_relay.push opens the FIFO with a blocking os.open(fifo, O_WRONLY)."
+  },
+  "PR30:52": {
+    "verdict": "relevant",
+    "note": "The early-link test queues a link right after thread.start() and relies on the relay's one-second settle, not on a marker."
+  },
+  "PR34:48": {
+    "verdict": "relevant",
+    "note": "provision.sh writes provision_stamp at the end, so a pin changed during provisioning is recorded as installed."
+  },
+  "PR33:5": {
+    "verdict": "relevant",
+    "note": "tests/vm/fetch.sh reads head -c $MAX (not MAX+1), so an oversized file is truncated and still passes the magic check."
+  },
+  "PR33:6": {
+    "verdict": "relevant",
+    "note": "The GUESTDIR check allows a leading dash and the value goes unquoted into the remote find."
+  },
+  "PR34:49": {
+    "verdict": "relevant",
+    "note": "test-guests.sh waits for cloud-init only when the guest was freshly created in this run."
+  },
+  "PR35:14": {
+    "verdict": "relevant",
+    "note": "test-guests.sh collects guest names without rejecting duplicates."
+  },
+  "PR1:49": {
+    "verdict": "obsolete",
+    "note": "The key rename was a one-time migration of early guests; create.sh now generates id_appjail with the disk."
+  },
+  "PR17:121": {
+    "verdict": "relevant",
+    "note": "docs.sh still tells the reader to open site/index.html directly and zensical.toml keeps the default directory URLs."
+  },
+  "PR34:44": {
+    "verdict": "obsolete",
+    "note": "Closing and reopening a numbered pull request is allowed on purpose: CLAUDE.md says a bump-tools pull request is closed and reopened to start CI, and tests/test_claude_hook.py lists both as allowed."
+  },
+  "PR34:47": {
+    "verdict": "relevant",
+    "note": "The metadata test chmods the new directory to 0700, which is its mode under umask 077."
+  },
+  "PR16:9": {
+    "verdict": "relevant",
+    "note": "test_make_private_gives_every_new_directory_mode_0700 expects 0o755 from mkdir(mode=0o755) which depends on the umask."
+  },
+  "PR1:16": {
+    "verdict": "relevant",
+    "note": "HAVE_TOOLS gates the extraction tests on installed tools only, not on APPJAIL_INTEGRATION."
+  },
+  "PR1:38": {
+    "verdict": "relevant",
+    "note": "The proxy failure test monkeypatches PROXY to /bin/false but the proxy is still launched through bwrap."
+  },
+  "PR1:39": {
+    "verdict": "relevant",
+    "note": "The installed fixture sets os.environ before cli.main and deletes the keys only after the yield, so a failed install leaks the paths.",
+    "elsewhere": "tests/test_xwayland_e2e.py has the same fixture shape (PR1:48)"
+  },
+  "PR1:40": {
+    "verdict": "relevant",
+    "note": "test_tampered_image_is_refused uses the shared installed fixture and the test file does not restore the AppImage."
+  },
+  "PR1:42": {
+    "verdict": "relevant",
+    "note": "The opted-in portal test asserts only that AccessDenied is absent, so ServiceUnknown passes."
+  },
+  "PR1:43": {
+    "verdict": "relevant",
+    "note": "The portal fixture teardown runs pkill -u UID -f xdg-desktop-portal-gtk."
+  },
+  "PR1:47": {
+    "verdict": "relevant",
+    "note": "test_update_e2e calls runner.prepare without an extract callback that fails."
+  },
+  "PR1:48": {
+    "verdict": "relevant",
+    "note": "The ImageMagick fixture sets and deletes os.environ keys around the yield like the e2e fixture."
+  },
+  "PR16:10": {
+    "verdict": "relevant",
+    "note": "test_xwayland_e2e skips on any \"X connection to :0 broken\" in stderr, not only on the known segfault."
+  },
+  "PR18:6": {
+    "verdict": "relevant",
+    "note": "The camera fixture binds pipewire-0 as a listening socket before the daemons start and then waits for is_socket(), which already holds."
+  },
+  "PR30:39": {
+    "verdict": "relevant",
+    "note": "The query case uses file:///a?x=1, a path that also does not exist."
+  },
+  "PR33:3": {
+    "verdict": "relevant",
+    "note": "test_an_archived_repository_is_noted_and_does_not_block checks the notice and exit status, not that the release was installed."
+  },
+  "PR1:41": {
+    "verdict": "obsolete",
+    "note": "The pinned-snapshot model is gone; the test installs PINNED explicitly with --commit."
+  },
+  "PR1:18": {
+    "verdict": "relevant",
+    "note": "test_cli_update compares m.permissions with the manifest just loaded and checks only network, gpu and audio, not directory grants."
+  },
+  "PR13:0": {
+    "verdict": "relevant",
+    "note": "test_every_call_flatpak_blocks_is_denied adds clone, clone3, ioctl and personality to the denied set as literal names."
+  },
+  "PR30:36": {
+    "verdict": "relevant",
+    "note": "The devel tests assert traceme == 0 unconditionally, without looking at Yama ptrace_scope."
+  },
+  "PR34:46": {
+    "verdict": "relevant",
+    "note": "The terminal-gone test feeds 100001 bytes, which is only about two read chunks, and asserts the return code."
+  },
+  "PR1:17": {
+    "verdict": "relevant",
+    "note": "The credential-isolation test does not set a sentinel GITHUB_TOKEN."
+  },
+  "PR1:19": {
+    "verdict": "relevant",
+    "note": "The redirect test replaces _urllib_fetch, so the real transport is not exercised."
+  },
+  "PR1:20": {
+    "verdict": "relevant",
+    "note": "test_mismatching_download_keeps_nothing uses a body of another size (evil*10), which fails the size check before the hash."
+  },
+  "PR4:26": {
+    "verdict": "relevant",
+    "note": "test_download_any_cap_without_content_length only sets HTTP/1.0; Handler still sends Content-Length."
+  },
+  "PR4:27": {
+    "verdict": "relevant",
+    "note": "The URL source rejection cases are parametrised through make(), which also sets asset_pattern."
+  },
+  "PR17:13": {
+    "verdict": "relevant",
+    "note": "test_image_data_that_is_not_what_the_header_promises_is_refused rewrites IHDR to 32 by 33, which is refused as non-square before the data length is checked."
+  },
+  "PR24:13": {
+    "verdict": "relevant",
+    "note": "test_the_openers_of_check_and_download_use_the_pinned_handlers only calls pinned_handlers."
   }
 }
