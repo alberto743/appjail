@@ -908,5 +908,293 @@
   "PR33:1": {
     "verdict": "relevant",
     "note": "drawn._open reads the stamp and _stored reads members with ZipFile.read, which decompresses without a bound. The archive ships inside the package, so only a damaged install is exposed."
+  },
+  "PR36:6": {
+    "verdict": "relevant",
+    "note": "wlfilter.cpp ready() and salvage() hold the received descriptors in a local std::vector<int>; when filter.requests or events throws Closed, the vector is destroyed without closing them.",
+    "elsewhere": "src/appjail/wlproxy.py has the same leak (PR34:9)"
+  },
+  "PR34:3": {
+    "verdict": "relevant",
+    "note": "Side::put moves held descriptors into the chunk of any non-empty data, including the error message queued by drop, so the app receives descriptors that the error does not define."
+  },
+  "PR34:2": {
+    "verdict": "relevant",
+    "note": "accept_one connects the upstream socket in blocking mode (line 640) and sets O_NONBLOCK afterwards (line 646).",
+    "elsewhere": "src/appjail/wlproxy.py (PR34:8) and src/appjail/wayland.py (PR17:12) connect the same way"
+  },
+  "PR36:1": {
+    "verdict": "relevant",
+    "note": "log_line writes to fd 2 with write() and the proxy does not ignore SIGPIPE, so a closed stderr pipe terminates it."
+  },
+  "PR36:3": {
+    "verdict": "relevant",
+    "note": "Proxy::watch ignores the result of epoll_ctl and stores the wanted mask in s.events regardless."
+  },
+  "PR36:4": {
+    "verdict": "relevant",
+    "note": "salvage limits keep.held but not queued_fds, and Side::put moves held descriptors into the queue."
+  },
+  "PR36:5": {
+    "verdict": "relevant",
+    "note": "ready() flushes a draining side before any deadline check; the sweep runs separately in serve()."
+  },
+  "PR36:7": {
+    "verdict": "relevant",
+    "note": "The Proxy constructor does not check epoll_create1 or the spare socket, and main writes the ready byte after construction only."
+  },
+  "PR34:11": {
+    "verdict": "relevant",
+    "note": "The impl fixture requests the session-scoped native fixture for both params, so a failed build errors the Python cases too."
+  },
+  "PR34:12": {
+    "verdict": "relevant",
+    "note": "fds_of records os.fstat(fd).st_ino for both ends of each pipe; the two ends of a pipe share one inode, so a swapped pair is not detected."
+  },
+  "PR34:13": {
+    "verdict": "relevant",
+    "note": "The flood and hangup commands are sent in one slow.send, so the synthetic server may clear the queue when it closes before anything is backed up."
+  },
+  "PR34:16": {
+    "verdict": "relevant",
+    "note": "The parity test reads c.closed() after the first wait and uses c.last, which closed() has reset."
+  },
+  "PR34:14": {
+    "verdict": "relevant",
+    "note": "The latency check bounds each round trip, not the sum, against the proxy's two-second drain grace."
+  },
+  "PR34:15": {
+    "verdict": "relevant",
+    "note": "In the concurrent test bad() runs only for i divisible by six, so kind = i % 4 is always 0 or 2."
+  },
+  "PR36:16": {
+    "verdict": "relevant",
+    "note": "Same code as PR34:15."
+  },
+  "PR36:14": {
+    "verdict": "relevant",
+    "note": "The descriptor test closes its pipes after the assertions, not in a finally block.",
+    "elsewhere": "The event and maximum-size tests in tests/test_wlproxy_synth.py"
+  },
+  "PR36:17": {
+    "verdict": "fixed",
+    "note": "The mutation loop now breaks when data is empty."
+  },
+  "PR36:42": {
+    "verdict": "relevant",
+    "note": "The stalled-memory test samples VmRSS once after sender.join(60), not the peak (VmHWM)."
+  },
+  "PR36:22": {
+    "verdict": "relevant",
+    "note": "wlsynth Server._message unpacks bodies with struct unpack_from and nothing in serve contains struct.error, so one mutated client stops the synthetic compositor."
+  },
+  "PR36:43": {
+    "verdict": "relevant",
+    "note": "serve builds waits only from pauses with paused_until > now, so a pause that expires between the check and the select is not woken."
+  },
+  "PR36:23": {
+    "verdict": "relevant",
+    "note": "_read dispatches every message of the buffer and stops only on eof or closing, not when PAUSE sets a deadline."
+  },
+  "PR36:24": {
+    "verdict": "relevant",
+    "note": "Peer.send ignores the return value of sendmsg."
+  },
+  "PR36:25": {
+    "verdict": "relevant",
+    "note": "The wlsynth proxy context manager reads the ready byte with os.read before any cleanup and raises from __enter__ without calling __exit__."
+  },
+  "PR36:26": {
+    "verdict": "relevant",
+    "note": "Window.__init__ allocates the memfd and raises on a missing configure without closing it."
+  },
+  "PR34:19": {
+    "verdict": "relevant",
+    "note": "start_proxy in tests/test_wlproxy.py asserts the ready byte with an unbounded os.read before the try/finally."
+  },
+  "PR34:17": {
+    "verdict": "relevant",
+    "note": "The fuzz test slices data[i:i+randint(1,64)] but advances by 64, so bytes are dropped."
+  },
+  "PR34:18": {
+    "verdict": "relevant",
+    "note": "test_wlproxy's sync helper parses frames from a partial stream whenever the length is a multiple of 4."
+  },
+  "PR36:39": {
+    "verdict": "relevant",
+    "note": "The recorded survey flow still runs probe.functional on the full socket (the control) before the proxy sockets, and records passed for both implementations (read tests/compositors/proxy.py)."
+  },
+  "PR34:38": {
+    "verdict": "relevant",
+    "note": "passed() in tests/compositors/proxy.py ignores wayland_info_agrees."
+  },
+  "PR36:38": {
+    "verdict": "relevant",
+    "note": "focus() returns status ok with steals_focus false even when every step was untestable."
+  },
+  "PR36:40": {
+    "verdict": "relevant",
+    "note": "When the compositor has ended, attacks is a string; passed() skips it (isinstance dict) and can return True."
+  },
+  "PR36:35": {
+    "verdict": "relevant",
+    "note": "proxy_report.row calls (py.get(\"attacks\") or {}).items() and fails on the string \"the compositor had ended\"."
+  },
+  "PR34:35": {
+    "verdict": "relevant",
+    "note": "proxy_report.row reads py[\"focus\"][\"steals_focus\"] when only focus_direct was checked, which raises KeyError for an untestable proxied focus."
+  },
+  "PR34:36": {
+    "verdict": "relevant",
+    "note": "proxy_report.row prints \"compositor broken even straight\" for any status starting with error, including a proxy-stage error."
+  },
+  "PR34:31": {
+    "verdict": "relevant",
+    "note": "bench.sync_roundtrips loops on s.recv(4096) and appends without checking for b\"\", so a proxy that exits makes it spin forever."
+  },
+  "PR34:28": {
+    "verdict": "relevant",
+    "note": "bench runs direct, python and cpp in one fixed order against the same server."
+  },
+  "PR34:32": {
+    "verdict": "relevant",
+    "note": "bench's proxy context manager reads the ready byte with os.read before the try/finally."
+  },
+  "PR34:29": {
+    "verdict": "relevant",
+    "note": "FirstFrame prints \"frame\" on wl_surface.attach, before any commit."
+  },
+  "PR34:30": {
+    "verdict": "relevant",
+    "note": "bench.client_cpu sleeps the interval and ignores the client's exit status."
+  },
+  "PR34:33": {
+    "verdict": "relevant",
+    "note": "fd_echoes asserts only that window echoes came back and credits the whole window without counting descriptors."
+  },
+  "PR34:34": {
+    "verdict": "relevant",
+    "note": "bench_window drops no check record between samples in metadata mode, so a sample after a timed-out full run can include a full hash (read the loop; the record is removed only by first_frame in full mode)."
+  },
+  "PR35:12": {
+    "verdict": "relevant",
+    "note": "FirstFrame never removes destroyed surface ids, so a reused id is still treated as a surface."
+  },
+  "PR36:34": {
+    "verdict": "obsolete",
+    "note": "Both counts passed to fd_echoes (20000 and 5000 with --quick) are multiples of the window of 200, so the last window never overshoots."
+  },
+  "PR30:45": {
+    "verdict": "relevant",
+    "note": "test_many_writers_never_interleave_a_line asserts the deadline inside the loop, before os.close(rd) and finish()."
+  },
+  "PR30:47": {
+    "verdict": "relevant",
+    "note": "The relay stress tests open the FIFO with a blocking os.open(fifo, O_WRONLY) and write with no deadline."
+  },
+  "PR30:48": {
+    "verdict": "relevant",
+    "note": "test_helpers_that_never_exit starts helpers that exec sleep 300 and the test terminates only the supervisor."
+  },
+  "PR30:49": {
+    "verdict": "relevant",
+    "note": "relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list."
+  },
+  "PR30:42": {
+    "verdict": "relevant",
+    "note": "The agreement test decodes the line with replace and compares only acceptance, not the bytes the helper would receive."
+  },
+  "PR30:43": {
+    "verdict": "relevant",
+    "note": "For a link above MAX_LINK_BYTES the test sets sup = False without asking the supervisor."
+  },
+  "PR30:44": {
+    "verdict": "relevant",
+    "note": "The serialisation test starts contenders with a gate pipe and a 0.5 s holder, so their attempts need not overlap the holder."
+  },
+  "PR30:46": {
+    "verdict": "relevant",
+    "note": "The workers' links are checked by count and uniqueness (and \"z\" tails), not against the generated values."
+  },
+  "PR30:50": {
+    "verdict": "relevant",
+    "note": "The flood test asserts only the final delivery, not that any helper launch failed."
+  },
+  "PR30:40": {
+    "verdict": "relevant",
+    "note": "The host reference recorder starts before the jail does, and the comparison uses whole recordings."
+  },
+  "PR30:41": {
+    "verdict": "relevant",
+    "note": "The tests call reference.wait(10) and ignore its status; peak() returns 0 for an empty WAV."
+  },
+  "PR33:4": {
+    "verdict": "relevant",
+    "note": "settled() accepts the first dump that still holds both app nodes (mine <= seen), which the test's own comment says can be a transient state."
+  },
+  "PR17:15": {
+    "verdict": "relevant",
+    "note": "node_names returns [] when pw-dump output cannot be parsed, so the no-camera assertion can pass without a graph."
+  },
+  "PR18:7": {
+    "verdict": "relevant",
+    "note": "in_jail's CompletedProcess is not checked and node_names returns [] for empty output."
+  },
+  "PR17:14": {
+    "verdict": "fixed",
+    "note": "The recording test now records the host reference concurrently and fails only when the host source was sounding."
+  },
+  "PR17:16": {
+    "verdict": "relevant",
+    "note": "audiojail.py's docstring still says the tunnels follow the defaults only at connection time, while test_private_audio checks that a later default change adds a link.",
+    "elsewhere": "docs/decisions/desktop/audio-graph.md should be compared with the docstring"
+  },
+  "PR1:46": {
+    "verdict": "relevant",
+    "note": "_alive matches `sleep MARKER$` with pgrep -f, and the bubblewrap wrapper's command line ends the same way, so it can match before the app runs."
+  },
+  "PR1:45": {
+    "verdict": "obsolete",
+    "note": "The test with the ~/appjail-secret-test sentinel is no longer in tests/test_runner.py."
+  },
+  "PR34:45": {
+    "verdict": "relevant",
+    "note": "The proxy test double in test_runner.py yields the upstream socket itself, and the tests assert that same path."
+  },
+  "PR8:14": {
+    "verdict": "relevant",
+    "note": "review_and_install returns \"current\" when the digest equals the installed one and does not record the new commit."
+  },
+  "PR5:7": {
+    "verdict": "relevant",
+    "note": "indexstore.install copies current.json to previous.json whenever state names a current catalog; after an interruption at the state write, current.json already holds the new catalog."
+  },
+  "PR6:19": {
+    "verdict": "fixed",
+    "note": "The test was rewritten (test_commit_option_applies_to_the_built_in_source_only) and the AM source is gone."
+  },
+  "PR31:5": {
+    "verdict": "relevant",
+    "note": "The Xvfb fixture sleeps one second and does not poll for readiness."
+  },
+  "PR14:3": {
+    "verdict": "relevant",
+    "note": "test_gui_smoke patches app.apps.search_hits (line 801), which bypasses the hit cleaning in apps.py."
+  },
+  "PR31:6": {
+    "verdict": "relevant",
+    "note": "The stale-search test sleeps and polls for the second result only; it does not record that the older callback was delivered."
+  },
+  "PR34:42": {
+    "verdict": "relevant",
+    "note": "survey/signatures.py sets attested True for any 200 answer without reading the attestations list."
+  },
+  "PR34:43": {
+    "verdict": "relevant",
+    "note": "The attestation lookup catches only HTTPError, so a URLError or timeout stops the script before the JSON is written."
+  },
+  "PR34:41": {
+    "verdict": "relevant",
+    "note": "survey/signatures.py never reads GITHUB_TOKEN or sends Authorization."
   }
 }
