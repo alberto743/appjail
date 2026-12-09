@@ -10,19 +10,17 @@
          (if $m.verdict == "relevant" then {v: "relevant", w: 1.0}
           elif $m.verdict == "pattern_persists" then {v: "pattern_persists", w: 0.5}
           else {v: "no_longer_relevant", w: 0} end)
-       elif $f.status | IN("open_at_head", "open_code_unchanged") then {v: "relevant", w: $f.w}
-       elif $f.status == "changed_likely_open" then {v: "likely_relevant", w: $f.w}
-       elif $f.status == "needs_judgement" then {v: "unclear", w: $f.w}
-       else {v: "no_longer_relevant", w: $f.w} end) as $x
+       else {v: "unverified", w: $f.w} end) as $x
     | .verdict = $x.v
-    | .basis = (if $m then "manual" else "mechanical" end)
+    | .basis = (if $m then "manual" else "unverified" end)
     | .note = ($m.note // null)
+    | .elsewhere = ($m.elsewhere // null)
     | .also_check = $also
-    | .class = (if ($x.v | IN("relevant", "likely_relevant")) then "A_still_relevant"
+    | .class = (if $x.v == "relevant" then "A_still_relevant"
                 elif $x.v == "pattern_persists" then "B_may_apply_elsewhere"
-                elif $x.v == "no_longer_relevant" and ($also | length) > 0 then "B_may_apply_elsewhere"
+                elif $x.v == "no_longer_relevant" and ($m.elsewhere // null) != null then "B_may_apply_elsewhere"
                 elif $x.v == "no_longer_relevant" then "C_no_longer_relevant"
-                else "D_unclear" end)
+                else "U_unverified" end)
     | .score = (if $f.w > 0 then (($f.score / $f.w) * $x.w * 10 | round / 10) else $f.score end)
   )
 | sort_by(-.score)

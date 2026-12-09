@@ -355,5 +355,558 @@
   "PR1:30": {
     "verdict": "fixed",
     "note": "install_release compares the recorded hash for the same candidate key and blocks on a change (CHANGED DURING QUARANTINE); a new key restarts the quarantine."
+  },
+  "PR34:20": {
+    "verdict": "relevant",
+    "note": "_classify normalises the path with os.path.normpath before os.path.realpath, so a `link/..` component is collapsed before the symlink is seen. Read at HEAD."
+  },
+  "PR34:21": {
+    "verdict": "relevant",
+    "note": "_classify calls realpath on the unexpanded word; a glob inside a scratch path is not expanded, so a matching directory symlink is not seen."
+  },
+  "PR34:22": {
+    "verdict": "relevant",
+    "note": "_check runs _substitutions over the whole text before _commands walks the cd chain, so $(...) bodies are analysed from the starting directory."
+  },
+  "PR37:3": {
+    "verdict": "relevant",
+    "note": "_awk scans the literal argument; a $var program text is scanned unexpanded and AWK_RISK sees only the reference."
+  },
+  "PR37:5": {
+    "verdict": "relevant",
+    "note": "_files sets recursive only for mv and rm -r; cp -a or -R into a directory is not treated as recursive, so the protected-descendant check is not applied."
+  },
+  "PR37:9": {
+    "verdict": "relevant",
+    "note": "The hook starts every check with the project root as cwd and keeps nothing between Bash calls, while Claude Code keeps a successful cd."
+  },
+  "PR32:5": {
+    "verdict": "relevant",
+    "note": "sort checks startswith of --compress-program, -o and --output: the abbreviation --out is not matched; uniq has no operand check; READ_ONLY is still a denylist.",
+    "elsewhere": "The same abbreviation problem applies to every denylisted long option: FIND_DENY, rg --pre and GIT_DENY (PR32:7)."
+  },
+  "PR32:6": {
+    "verdict": "relevant",
+    "note": "VARIABLE only matches $NAME and ${NAME}; -${PWD:+delete} stays literal in the argument list and FIND_DENY does not match it. No test uses a parameter-expansion operator."
+  },
+  "PR32:7": {
+    "verdict": "relevant",
+    "note": "_git compares the text before = with GIT_DENY[sub] exactly: attached short values (-x<cmd>) and long-option abbreviations are not matched."
+  },
+  "PR34:23": {
+    "verdict": "relevant",
+    "note": "tracked_unmodified.git() calls subprocess.run without catching OSError; a missing git escapes check()."
+  },
+  "PR37:0": {
+    "verdict": "relevant",
+    "note": "_tokens treats any token made only of punctuation characters as operators after shlex has removed the quotes, so a quoted () argument becomes two operators (fails closed: a denial)."
+  },
+  "PR37:1": {
+    "verdict": "relevant",
+    "note": "After && the continuation newline is a separate token, so before is a newline and the cwd chain from cd is dropped (fails closed: an extra prompt or denial)."
+  },
+  "PR37:4": {
+    "verdict": "relevant",
+    "note": "_tar reads only -C for the extraction directory, not --directory."
+  },
+  "PR37:7": {
+    "verdict": "relevant",
+    "note": "At ( the next command has before equal to ( which is not in continues, so the chain cwd is cleared inside the subshell (an extra prompt)."
+  },
+  "PR37:8": {
+    "verdict": "relevant",
+    "note": "tracked_unmodified uses git diff-index --name-only HEAD, which lists stat-dirty files whose content is unchanged (an extra prompt)."
+  },
+  "PR17:69": {
+    "verdict": "fixed",
+    "note": "Pinned.connect resolves self.host (urllib's decoded Request.host) and refuses private addresses at connect time, so a percent-encoded private host is refused even if _Guard's own check misses it."
+  },
+  "PR4:21": {
+    "verdict": "relevant",
+    "note": "probe returns installed when size and sampled chunks match, and refresh_validators then stores the new ETag; a change outside the sampled windows is hidden from later 304 checks. Read cmd_updateimage.probe.",
+    "elsewhere": "docs/decisions/updates/url-check.md should state that the fingerprint is a sample."
+  },
+  "PR4:22": {
+    "verdict": "relevant",
+    "note": "check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag."
+  },
+  "PR4:23": {
+    "verdict": "relevant",
+    "note": "check() reads the first range and later ranges with separate requests and no If-Range or ETag comparison between them."
+  },
+  "PR26:2": {
+    "verdict": "relevant",
+    "note": "_addresses strips the %zone before Pinned.connect dials str(address), so a scoped link-local literal loses its scope."
+  },
+  "PR5:5": {
+    "verdict": "relevant",
+    "note": "indexstore.rollback writes current.json with the previous catalog before previous.json; an interruption between the two leaves two copies of the older catalog."
+  },
+  "PR8:12": {
+    "verdict": "relevant",
+    "note": "sources() raises IndexProblem for a registered source named appjail-db, so a saved registration of that name from an older version breaks every index command; there is no migration. Affects only users who had used that name."
+  },
+  "PR6:15": {
+    "verdict": "relevant",
+    "note": "register and unregister read sources.json, change it and write it back with no inter-process lock."
+  },
+  "PR4:33": {
+    "verdict": "relevant",
+    "note": "SOURCE_RE accepts names such as sources.json, which collides with the registry file (source directories and registry share index/). The .new temporary name of the report is no longer used, but the namespace is still shared."
+  },
+  "PR1:0": {
+    "verdict": "fixed",
+    "note": "check_tree lstat()s the root and refuses anything that is not a real directory before chmod."
+  },
+  "PR35:6": {
+    "verdict": "relevant",
+    "note": "The tree check trusts ctime for writes through a shared mapping, which POSIX does not guarantee to update at once; documented as a guarantee in docs/decisions/isolation/tree-check.md.",
+    "elsewhere": "docs/decisions/isolation/tree-check.md and docs/understand/isolation/ state the ctime guarantee"
+  },
+  "PR1:29": {
+    "verdict": "relevant",
+    "note": "update_github sets attested only when the asset has a GitHub digest and has_attestation succeeds, then blocks a tier 1 app before any download; a digestless candidate cannot prove tier 1 after download as add does."
+  },
+  "PR4:13": {
+    "verdict": "fixed",
+    "note": "update_app aborts when --channel or --pattern is given for a file or URL app, so the pinned channel is no longer silently ignored."
+  },
+  "PR17:5": {
+    "verdict": "relevant",
+    "note": "update_github builds UpdateRun(m) before apply_pattern, so run.m keeps the old pattern and install_release records it again."
+  },
+  "PR17:68": {
+    "verdict": "relevant",
+    "note": "is_current still treats the same tag and publication time as the same file when no digest is given, before the new pattern's selection is considered."
+  },
+  "PR4:12": {
+    "verdict": "relevant",
+    "note": "refresh_after_update catches only desktop.DesktopError; an OSError raised while writing the entry reaches the batch handler after the new version is committed."
+  },
+  "PR1:7": {
+    "verdict": "relevant",
+    "note": "cmd_update takes one now for the whole batch and passes it to note_seen of every app."
+  },
+  "PR6:6": {
+    "verdict": "relevant",
+    "note": "file_spec still uses os.path.normpath on the joined path, which collapses link/.. lexically before binding.",
+    "elsewhere": "src/appjail/cmd_open.py file_spec and any other --file or --rw normalisation (grants.py dirs)"
+  },
+  "PR30:29": {
+    "verdict": "relevant",
+    "note": "cmd_open sends links only if relay.send finds a FIFO; runner.launch then starts the app even when relay.serving yields None because another launch won the FIFO, so two simultaneous link opens can start two instances."
+  },
+  "PR30:28": {
+    "verdict": "relevant",
+    "note": "classify decodes file: URLs with urllib.parse.unquote, which replaces invalid UTF-8 with U+FFFD instead of preserving the bytes."
+  },
+  "PR4:10": {
+    "verdict": "fixed",
+    "note": "notify suppresses OSError and subprocess.SubprocessError, which includes TimeoutExpired."
+  },
+  "PR4:11": {
+    "verdict": "relevant",
+    "note": "cmd_open now notifies for ManifestError, but not for OSError (filesystem failures, StoreBusy), so a menu launch can still fail silently."
+  },
+  "PR26:4": {
+    "verdict": "relevant",
+    "note": "StoreBusy is an OSError and cmd_open's handler lists only Abort, JailError, RunError and ManifestError, so no notification is shown when the app lock times out."
+  },
+  "PR34:6": {
+    "verdict": "relevant",
+    "note": "full_check takes a second treecheck.snapshot after re-extraction (line 114) and writes it with the pin, so an image changed after the hash is recorded as verified."
+  },
+  "PR35:9": {
+    "verdict": "relevant",
+    "note": "full_check raises RunError on a pin mismatch before touching the check record and cmd_verify does nothing more, so the metadata record survives a failed verify until FULL_CHECK_INTERVAL."
+  },
+  "PR17:10": {
+    "verdict": "relevant",
+    "note": "PrivateAudio starts the daemons with subprocess.Popen and only AudioUnavailable is caught by runner; an OSError from Popen is not translated."
+  },
+  "PR26:5": {
+    "verdict": "relevant",
+    "note": "_prepare calls full_check without before_extract, so a second launch whose tree check fails removes and re-extracts the tree under app_lock while a running launch (which holds only the run lock) uses it; only cmd_verify refuses while running."
+  },
+  "PR1:10": {
+    "verdict": "relevant",
+    "note": "The Lifeline watchdog is `cat < fifo`; the open blocks until a writer exists, so a launcher that dies after spawning pasta but before the watcher opens the FIFO leaves the jail running. The launcher opens the FIFO read-write at creation, but the watcher still starts later inside the namespace."
+  },
+  "PR16:7": {
+    "verdict": "relevant",
+    "note": "supervise leaves the monitor loop when the leader exits and joins the readers for 5 s only; a descendant holding the pipes open is neither killed nor limited afterwards."
+  },
+  "PR18:4": {
+    "verdict": "relevant",
+    "note": "etc_args still binds /etc/pki as a whole read-only (checked in jail.py etc binds)."
+  },
+  "PR1:12": {
+    "verdict": "relevant",
+    "note": "supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs."
+  },
+  "PR17:6": {
+    "verdict": "relevant",
+    "note": "bus_owners treats any non-zero GetNameOwner exit as no owner (found = [] when returncode != 0), including a timeout or error reply."
+  },
+  "PR17:7": {
+    "verdict": "relevant",
+    "note": "check_owners adds owned names to granted only when they are not in dbus_filter, while rules still emits --own for them, so the shared-owner check can be skipped for a name granted both ways."
+  },
+  "PR8:3": {
+    "verdict": "relevant",
+    "note": "ProxyBase.__enter__ calls seccomp.open_fd before the try block, so a failure there leaks the temporary directory and both pipe descriptors."
+  },
+  "PR1:32": {
+    "verdict": "fixed",
+    "note": "__enter__ closes read_fd and calls _stop on any failure."
+  },
+  "PR8:4": {
+    "verdict": "relevant",
+    "note": "install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours."
+  },
+  "PR12:0": {
+    "verdict": "fixed",
+    "note": "install_icon removes the stale PNGs when no new icon results, and install passes icon=size is not None."
+  },
+  "PR33:0": {
+    "verdict": "relevant",
+    "note": "install_icon writes the private copy with store.atomic_write; an OSError there is not a DesktopError, so install, install_entry and refresh_after_update do not handle it."
+  },
+  "PR4:19": {
+    "verdict": "relevant",
+    "note": "installed_state decides rw with `\" --rw \" in line` on the Exec value, which also matches a launcher path containing it."
+  },
+  "PR6:12": {
+    "verdict": "relevant",
+    "note": "desktop.remove always calls remove_icons even when the entry is not ours, and install_icon runs before write_entry refuses an unowned entry."
+  },
+  "PR4:18": {
+    "verdict": "relevant",
+    "note": "launcher_argv falls back to [sys.executable, -m, appjail] without any PYTHONPATH, so an entry made from a source checkout cannot import appjail."
+  },
+  "PR4:20": {
+    "verdict": "fixed",
+    "note": "svg_to_png turns JailError and OSError into DesktopError, which install catches."
+  },
+  "PR4:16": {
+    "verdict": "relevant",
+    "note": "download_and_decide calls conclude as soon as a full download matches the pending digest, which --verify can reach before the quarantine is over."
+  },
+  "PR4:15": {
+    "verdict": "relevant",
+    "note": "update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy."
+  },
+  "PR4:14": {
+    "verdict": "relevant",
+    "note": "update_file with the installed bytes and a different --sha256 prints that it is the installed file and returns current without reporting the hash mismatch."
+  },
+  "PR26:1": {
+    "verdict": "relevant",
+    "note": "start_quarantine writes the fixed name pending.AppImage.part for every update of an app."
+  },
+  "PR17:1": {
+    "verdict": "relevant",
+    "note": "host_server reads /proc/net/unix with read_text() (strict UTF-8) and catches only OSError; UnicodeDecodeError would propagate."
+  },
+  "PR17:3": {
+    "verdict": "relevant",
+    "note": "resolve returns (PULSE, None) when usable_pulse finds no socket and no refusal reason, so an explicit pulse app with no host Pulse socket runs silently without sound."
+  },
+  "PR17:67": {
+    "verdict": "relevant",
+    "note": "warn_new_grants warns about the pulse microphone only when the old state was not pulse; perms --deny mic on a pulse app saves mic=False and says nothing (permargs.py line 133).",
+    "elsewhere": "docs/understand/desktop/audio.md and docs/reference should state that mic denial has no effect in pulse mode"
+  },
+  "PR17:9": {
+    "verdict": "relevant",
+    "note": "Same code as PR17:67: the warning is skipped when the app was already in pulse mode."
+  },
+  "PR5:1": {
+    "verdict": "relevant",
+    "note": "catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text."
+  },
+  "PR4:2": {
+    "verdict": "relevant",
+    "note": "fetch_text returns catalog.dumps(parse(text)) with indent=1, which can exceed MAX_BYTES for a catalog accepted at the limit, and review_and_install parses it again."
+  },
+  "PR6:2": {
+    "verdict": "relevant",
+    "note": "catalog.parse accepts a JSON \\ud800 escape; textsafe.clean keeps it and dumps/encode(\"utf-8\") later raises UnicodeEncodeError, which the index commands do not catch."
+  },
+  "PR4:5": {
+    "verdict": "obsolete",
+    "note": "The finding is only the title \"Injection\" with no text, so it cannot be assessed."
+  },
+  "PR4:6": {
+    "verdict": "relevant",
+    "note": "add --file and update --file copy with shutil.copyfile and compare sizes afterwards; the staging filesystem is filled before the check.",
+    "elsewhere": "src/appjail/cmd_addimage.py and cmd_updateimage.py (both copy the user's file)"
+  },
+  "PR17:4": {
+    "verdict": "relevant",
+    "note": "cmd_addimage still prints \"but not to a private network address\" while any_guard permits redirects when the start URL is itself private."
+  },
+  "PR1:23": {
+    "verdict": "relevant",
+    "note": "cmd_perms dumps the manifest it loaded before the confirmation, with no app_lock and no re-read, so an update that lands in between is overwritten (and the reverse for update).",
+    "elsewhere": "The same load, confirm, dump pattern exists in cmd_desktop (file types, schemes) and cmd_portals-related edits"
+  },
+  "PR8:1": {
+    "verdict": "relevant",
+    "note": "revoke_portal_grants runs revoke_documents and forget_permissions in one try; a failure in the first skips the second."
+  },
+  "PR4:7": {
+    "verdict": "relevant",
+    "note": "desktop.dangling decides by manifest existence only (default exists lambda)."
+  },
+  "PR33:2": {
+    "verdict": "relevant",
+    "note": "permargs.env_from_args validates each key and value but not the final table size, so check_env_table fails later at check_record, after a download."
+  },
+  "PR15:0": {
+    "verdict": "fixed",
+    "note": "permissions_from_args calls display_size(args.display_size, \"--display-size\") before any download."
+  },
+  "PR5:4": {
+    "verdict": "pattern_persists",
+    "note": "The work-* directories are gone, but sweep removes every .*.tmp file in the index tree, which includes the temporary file of a concurrent writer."
+  },
+  "PR8:2": {
+    "verdict": "obsolete",
+    "note": "The AM path and its HEAD lookup are gone; fetch_repo catches GitHubError and the client wraps network errors (github.py line 130)."
+  },
+  "PR4:8": {
+    "verdict": "obsolete",
+    "note": "appjail no longer fetches the AM repository; fetch_am does not exist."
+  },
+  "PR1:25": {
+    "verdict": "obsolete",
+    "note": "The per-commit staging path is gone; download_catalog uses store.new_staging_dir()."
+  },
+  "PR10:1": {
+    "verdict": "relevant",
+    "note": "cmd_index status prints cur[\"revision\"][:72], which cuts a longer revision."
+  },
+  "PR11:0": {
+    "verdict": "relevant",
+    "note": "cmd_desktop --show builds one Offered line with \", \".join and prints it through console.kv, which cuts at 2000 characters.",
+    "elsewhere": "The same one-line join of long lists in other show output (Refused/ignored types)"
+  },
+  "PR30:55": {
+    "verdict": "obsolete",
+    "note": "The finding has no text (title only) and cannot be assessed."
+  },
+  "PR1:8": {
+    "verdict": "fixed",
+    "note": "github.Client._request wraps OSError and HTTPException in GitHubError."
+  },
+  "PR1:9": {
+    "verdict": "relevant",
+    "note": "TAG_RE allows no slash, so --tag release/1.0 is rejected; the URL is built with urllib.parse.quote(tag), whose default keeps the slash."
+  },
+  "PR1:33": {
+    "verdict": "relevant",
+    "note": "history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation."
+  },
+  "PR24:11": {
+    "verdict": "relevant",
+    "note": "history.record reads the existing .gitignore with read_text() and catches only JailError and OSError; UnicodeDecodeError escapes."
+  },
+  "PR4:32": {
+    "verdict": "relevant",
+    "note": "index.search sorts tuples (rank, source name, App); App is a frozen dataclass without ordering, so two case-variant names with the same lowercased rank raise TypeError."
+  },
+  "PR1:34": {
+    "verdict": "relevant",
+    "note": "Same code as PR4:32: the sort key ends with the unorderable App."
+  },
+  "PR17:0": {
+    "verdict": "relevant",
+    "note": "_look_again accepts a graph when the wanted nodes are present and does not look at the sockets again, which _wait_until_up required."
+  },
+  "PR17:66": {
+    "verdict": "relevant",
+    "note": "availability accepts any tool found under /usr (including /usr/local/bin) while DAEMONS runs bare names under PATH=/usr/bin:/bin."
+  },
+  "PR34:9": {
+    "verdict": "relevant",
+    "note": "wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak."
+  },
+  "PR34:8": {
+    "verdict": "relevant",
+    "note": "wlproxy creates the upstream socket in blocking mode and connect()s before setblocking(False), so a full compositor backlog blocks the proxy loop."
+  },
+  "PR36:33": {
+    "verdict": "relevant",
+    "note": "_bind calls self._track(new, \"gtk_shell1\") with no check that new is unused, unlike the other tracked kinds."
+  },
+  "PR8:6": {
+    "verdict": "relevant",
+    "note": "App._drain loops while the queue is not empty with no bound, and _poll calls it for every queue before rescheduling."
+  },
+  "PR9:1": {
+    "verdict": "relevant",
+    "note": "The Add handler sets names_before_add before self.run, which refuses when busy, so a rejected submission overwrites the pending follow-up."
+  },
+  "PR11:1": {
+    "verdict": "relevant",
+    "note": "The menu-entry dialog reads the installed state but drops the writable flag (_rw), and the rw checkbox starts unchecked."
+  },
+  "PR31:1": {
+    "verdict": "relevant",
+    "note": "The filter entry's Down binding only calls self.tree.focus_set(); no item is focused after _fill_list rebuilds the rows."
+  },
+  "PR31:2": {
+    "verdict": "relevant",
+    "note": "The portals dialog is opened from the done callback that _poll runs, so the next poll is not scheduled until the dialog closes."
+  },
+  "PR14:0": {
+    "verdict": "fixed",
+    "note": "The portal grants are read by a worker call and delivered to the dialog through the calls queue."
+  },
+  "PR31:0": {
+    "verdict": "fixed",
+    "note": "follow() ignores the late desktop answer once the user used the switch (self.switched)."
+  },
+  "PR30:56": {
+    "verdict": "obsolete",
+    "note": "The finding has no text (title only) and cannot be assessed."
+  },
+  "PR8:7": {
+    "verdict": "relevant",
+    "note": "apps.card catches ManifestError and OSError; manifest.load can raise UnicodeDecodeError, which is neither.",
+    "elsewhere": "gui/apps.py card, detail and any other manifest.load caller that catches only ManifestError and OSError"
+  },
+  "PR11:2": {
+    "verdict": "relevant",
+    "note": "apps.file_types cleans the MIME lists with a display limit while the CLI accepts types up to 255 characters, so a long type cannot be selected as shown."
+  },
+  "PR14:1": {
+    "verdict": "relevant",
+    "note": "search_hits passes 10 ** 9 when the limit field is empty, so an empty field means all matches (the CLI default is 20)."
+  },
+  "PR14:2": {
+    "verdict": "relevant",
+    "note": "apps.search_hits cleans h.source to 300 characters and the Add form is filled from that value; a longer catalog URL is cut."
+  },
+  "PR31:3": {
+    "verdict": "relevant",
+    "note": "dialogs has a single grab_set and no restoration of a parent's grab after a nested dialog closes."
+  },
+  "PR18:3": {
+    "verdict": "relevant",
+    "note": "ListEditor.add strips the whole entry, so trailing spaces in an environment value are lost."
+  },
+  "PR8:10": {
+    "verdict": "relevant",
+    "note": "App.close destroys the root at once and the command thread is a daemon thread, so a command running when the window closes is cut off in the middle.",
+    "elsewhere": "The same applies to Python being killed during any multi-step write (swap_in has rollback only for exceptions)"
+  },
+  "PR8:11": {
+    "verdict": "relevant",
+    "note": "spawn_detached gives the app a pipe to the GUI process; the pump is a daemon thread and the pipe closes with the GUI, so a later write from the app gets SIGPIPE."
+  },
+  "PR8:13": {
+    "verdict": "obsolete",
+    "note": "The encoding at HEAD is injective (_u and _h escapes). The finding is about portal records made under the earlier mapping, which only matter for installs older than v0.3.0."
+  },
+  "PR3:3": {
+    "verdict": "fixed",
+    "note": "portal.app_id is injective, so foo-bar and foo_bar no longer share an identity."
+  },
+  "PR35:8": {
+    "verdict": "relevant",
+    "note": "swap_in takes treecheck.snapshot after the image and tree are in place, with the image hashed earlier by the caller; a change between that hash and the snapshot is recorded as verified."
+  },
+  "PR1:15": {
+    "verdict": "relevant",
+    "note": "candidate_key for a digestless asset is tag, publication time and size, so two same-size assets of one release share a quarantine."
+  },
+  "PR6:17": {
+    "verdict": "relevant",
+    "note": "manifest.loads rejects a source without a kind prefix; manifests of earlier releases (source = \"owner/repo\") fail to load, with no migration. Only upgrades from before v0.2 are affected."
+  },
+  "PR6:18": {
+    "verdict": "fixed",
+    "note": "install_pending copies the pending image and re-hashes the copy against the digest it read; a concurrent replacement makes it drop the candidate and stop instead of installing mismatched bytes."
+  },
+  "PR35:11": {
+    "verdict": "relevant",
+    "note": "treecheck.snapshot sleeps wait/1e9 seconds with no cap; a ctime a day ahead (clock set back) sleeps about a day under the app lock, for up to three rounds."
+  },
+  "PR12:2": {
+    "verdict": "relevant",
+    "note": "linger's live() skips zombie entries and reads /proc once per round, so a child forked between the listing and the stat is not seen."
+  },
+  "PR17:8": {
+    "verdict": "relevant",
+    "note": "manifest.load validates grants strictly before cmd_perms applies --rm-dir, so a newly refused directory cannot be removed with perms (same cause as PR12:1)."
+  },
+  "PR17:12": {
+    "verdict": "relevant",
+    "note": "wayland._connect calls sock.connect before _list sets the timeout, so a full compositor backlog blocks the connect."
+  },
+  "PR34:27": {
+    "verdict": "relevant",
+    "note": "Same limit as PR35:6: the metadata check trusts ctime and a shared writable mapping can change content without it.",
+    "elsewhere": "docs/decisions/isolation/tree-check.md"
+  },
+  "PR8:8": {
+    "verdict": "fixed",
+    "note": "merge_dirs keys grants by path, so a manifest cannot hold both ~/a and ~/a:rw."
+  },
+  "PR30:30": {
+    "verdict": "relevant",
+    "note": "relay decodes FIFO lines with decode(\"utf-8\", \"replace\") while send encodes with surrogateescape."
+  },
+  "PR34:7": {
+    "verdict": "relevant",
+    "note": "wayland.Proxy start allocates ready_r after the listener and pipe, and only the select block closes it; an exception from seccomp.open_fd or argument building before that leaks it."
+  },
+  "PR35:7": {
+    "verdict": "relevant",
+    "note": "cmd_verify catches RunError, ManifestError and OSError; JailError from an extraction timeout is not caught and ends the loop."
+  },
+  "PR8:9": {
+    "verdict": "relevant",
+    "note": "GuiConsole.confirm passes the command's default to the dialog, and cmd_desktop asks with default Yes, which contradicts the No default documented in gui/console.py. docs/decisions/project/gui.md and docs/reference/output.md do not state the Yes default.",
+    "elsewhere": "docs/decisions/project/gui.md and docs/reference/output.md (PR17:109 and PR17:95)"
+  },
+  "PR30:31": {
+    "verdict": "relevant",
+    "note": "relay.serving closes its FIFO descriptor and unlinks the path without the acquisition lock."
+  },
+  "PR30:32": {
+    "verdict": "relevant",
+    "note": "store.remove_tree unlinks a symlink argument without catching OSError, whatever strict is."
+  },
+  "PR4:24": {
+    "verdict": "relevant",
+    "note": "regular_file checks once; add --file and update --file reopen the path in shutil.copyfile after the prompts, so a replaced file is copied.",
+    "elsewhere": "Same in cmd_updateimage.update_file"
+  },
+  "PR17:11": {
+    "verdict": "relevant",
+    "note": "runtimejail camera binding calls os.stat(node) on nodes found by _capture_nodes with no handling of a node that vanished in between."
+  },
+  "PR24:12": {
+    "verdict": "fixed",
+    "note": "_open_lock uses make_private, which tolerates FileExistsError."
+  },
+  "PR3:4": {
+    "verdict": "obsolete",
+    "note": "granted_documents reads the permission store table through _entries; there is no per-document Lookup any more."
+  },
+  "PR4:3": {
+    "verdict": "relevant",
+    "note": "install_entry converts only DesktopError, so an OSError while writing the menu entry makes add --desktop report failure after the app is installed (same as PR33:0)."
+  },
+  "PR1:35": {
+    "verdict": "obsolete",
+    "note": "indexsync, PINNED and the tree snapshots do not exist at HEAD."
+  },
+  "PR33:1": {
+    "verdict": "relevant",
+    "note": "drawn._open reads the stamp and _stored reads members with ZipFile.read, which decompresses without a bound. The archive ships inside the package, so only a damaged install is exposed."
   }
 }
