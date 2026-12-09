@@ -1743,5 +1743,117 @@
   "PR18:14": {
     "verdict": "relevant",
     "note": "The manifest keeps schema 1 for the env table, which an older reader rejects."
+  },
+  "PR14:6": {
+    "verdict": "fixed",
+    "note": "gui/app.py now reads portal grants and runs the search through off_thread, so neither runs on the Tk thread."
+  },
+  "PR31:8": {
+    "verdict": "relevant",
+    "note": "gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after the work is done."
+  },
+  "PR31:7": {
+    "verdict": "relevant",
+    "note": "The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy is set, so it is not postponed."
+  },
+  "PR14:4": {
+    "verdict": "relevant",
+    "note": "gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer source is cut."
+  },
+  "PR14:5": {
+    "verdict": "relevant",
+    "note": "_use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft."
+  },
+  "PR9:2": {
+    "verdict": "relevant",
+    "note": "_add stores names_before_add before run() checks busy, so a refused second Add overwrites the first request."
+  },
+  "PR11:3": {
+    "verdict": "relevant",
+    "note": "_menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked."
+  },
+  "PR11:4": {
+    "verdict": "relevant",
+    "note": "The refused types are joined into the hint of the dialog with no overall limit."
+  },
+  "PR11:5": {
+    "verdict": "relevant",
+    "note": "gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back."
+  },
+  "PR12:4": {
+    "verdict": "fixed",
+    "note": "desktop.refresh_cache suppresses OSError and SubprocessError (a timeout included), and each tool is tried on its own."
+  },
+  "PR12:3": {
+    "verdict": "relevant",
+    "note": "desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing."
+  },
+  "PR33:7": {
+    "verdict": "relevant",
+    "note": "desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catches only DesktopError."
+  },
+  "PR33:8": {
+    "verdict": "relevant",
+    "note": "install_icon prefers the private copy when it validates as a PNG, with no check of which version made it."
+  },
+  "PR15:2": {
+    "verdict": "relevant",
+    "note": "XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it."
+  },
+  "PR15:3": {
+    "verdict": "relevant",
+    "note": "manifest.dumps writes display_size whenever it is not the default, whatever the display mode."
+  },
+  "PR30:54": {
+    "verdict": "relevant",
+    "note": "relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO."
+  },
+  "PR18:9": {
+    "verdict": "fixed",
+    "note": "cmd_reset removes the home with store.remove_tree(strict=True), so a failure is reported."
+  },
+  "PR18:12": {
+    "verdict": "relevant",
+    "note": "grants._removable_media judges the path only, never whether anything is mounted there."
+  },
+  "PR8:21": {
+    "verdict": "relevant",
+    "note": "indexstore raises IndexProblem when any registered source entry is malformed, which blocks every source."
+  },
+  "PR1:61": {
+    "verdict": "relevant",
+    "note": "updater.note_seen stamps first_seen with the now of the command start."
+  },
+  "PR37:17": {
+    "verdict": "obsolete",
+    "note": "The hook (host_exec_guard.py) distinguishes the session's own directory from the shared ones and asks for the latter."
+  },
+  "PR16:12": {
+    "verdict": "relevant",
+    "note": "bump_tools treats a remote branch found by ls-remote as an existing proposal."
+  },
+  "PR35:18": {
+    "verdict": "relevant",
+    "note": "create.sh downloads straight to the cache path and verifies only when the file is absent."
+  },
+  "PR30:53": {
+    "verdict": "relevant",
+    "note": "cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a revoke in between is not seen."
+  },
+  "PR11:6": {
+    "verdict": "relevant",
+    "note": "cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError."
+  },
+  "PR37:18": {
+    "verdict": "fixed",
+    "note": "The hook now allows only tar c and t on the host; tar x asks, as its header comment says."
+  },
+  "PR12:7": {
+    "verdict": "relevant",
+    "note": "indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no repair path."
+  },
+  "PR25:9": {
+    "verdict": "relevant",
+    "note": "tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records."
   }
 }

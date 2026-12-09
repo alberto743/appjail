@@ -14845,12 +14845,12 @@
     "w": 1.0,
     "why": "reported against the HEAD code",
     "score": 3,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "create.sh downloads straight to the cache path and verifies only when the file is absent.",
     "elsewhere": null,
     "also_check": [],
-    "class": "U_unverified"
+    "class": "A_still_relevant"
   },
   {
     "kind": "architecture",
@@ -14865,68 +14865,6 @@
     ],
     "pr_sources": [
       35
-    ],
-    "severities_reported": [
-      "Minor"
-    ],
-    "dedup": "unique",
-    "tag": "HEAD",
-    "region": "head_state",
-    "status": "open_at_head",
-    "w": 1.0,
-    "why": "reported against the HEAD code",
-    "score": 3,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The new Bash housekeeping rules allow destructive operations without a hook prompt on paths classified as session scratch space, but classification checks only the UID-wide scratch root and path depth, not the requesting session. A request that names another session's scratchpad under the same UID can therefore modify or remove its working files if the host account can access them. The shared-directory prompt protects removals at shallower paths, not sibling sessions' scratchpads. The merge base already allowed scratch redirections, but it did not admit these housekeeping commands.",
-    "uid": "PR37:17",
-    "pr": 37,
-    "source_url": "https://github.com/alberto743/appjail-test/pull/37",
-    "merged_from": [
-      "PR37:17"
-    ],
-    "pr_sources": [
-      37
-    ],
-    "severities_reported": [
-      "Minor"
-    ],
-    "dedup": "unique",
-    "tag": "HEAD",
-    "region": "head_state",
-    "status": "open_at_head",
-    "w": 1.0,
-    "why": "reported against the HEAD code",
-    "score": 3,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The new host extraction route checks the selected destination directory and asks for approval, but it does not check where individual archive members will write. An approved guest archive can therefore overwrite a protected descendant of an otherwise permitted repository directory. This is distinct from accepting a prompt for an ordinary repository write: the directory check can pass without applying the protected-path rule to the files actually changed. The merge base did not allow host tar through the Bash guard.",
-    "uid": "PR37:18",
-    "pr": 37,
-    "source_url": "https://github.com/alberto743/appjail-test/pull/37",
-    "merged_from": [
-      "PR37:18"
-    ],
-    "pr_sources": [
-      37
     ],
     "severities_reported": [
       "Minor"
@@ -15239,6 +15177,122 @@
     "kind": "architecture",
     "severity": "Minor",
     "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The new host-side GTK cache refresh scans the effective XDG hicolor tree, not just icons Appjail wrote. The new write refusals protect conventional home paths, but do not protect a relocated theme merely because it is the active theme. With an existing theme, the GTK tool installed, and a writable grant to a relocated theme that passes the resolved-path checks, a jailed app can influence what the host helper processes on a later desktop operation. The merge base installed icons but did not invoke this GTK helper. No GTK vulnerability or host code execution is established.",
+    "tag": "v0.3.4",
+    "uid": "PR12:3",
+    "pr_sources": [
+      12
+    ],
+    "merged_from": [
+      "PR12:3"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Keep the exact validated catalog source separate from its display text. The base GUI printed search results but did not copy a source into Add. The new path caps the source at 300 characters and then copies that shortened value. A longer valid HTTPS source can be rewritten into a different request target that still passes CLI URL syntax checks. When the operator presses Add, the CLI reviews the URL it received before downloading; it does not compare that URL with the original catalog entry.",
+    "tag": "v0.3.6",
+    "uid": "PR14:4",
+    "pr_sources": [
+      14
+    ],
+    "merged_from": [
+      "PR14:4"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer source is cut.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "AppJail can proceed with rootful launch without the window manager that is meant to provide focus and stacking. The launcher checks host-side executability when it builds the jail command and refuses launch if Openbox is missing. Inside the jail, however, it waits only for Xwayland’s display number, backgrounds Openbox, discards its output, and starts the app without checking whether Openbox registered or exited. The author reports that Openbox does not come up with the shipped -decorate option under headless Weston and sway, while GNOME is reported to work. The integration test removes that option and polls for readiness from the test app, not from AppJail.",
+    "tag": "v0.3.7",
+    "uid": "PR15:2",
+    "pr_sources": [
+      15
+    ],
+    "merged_from": [
+      "PR15:2"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Switching back to Wayland or rootless Xwayland does not restore manifest compatibility with the merge base. The permission edit preserves a previously saved size unless explicitly changed, the GUI does not send a size when switching away from rootful, and the writer retains any non-default size. The older reader rejects that key before it can use the otherwise supported display mode. The same state can be written by a CLI size edit on an app that never opted into rootful mode. Switching modes alone is therefore not sufficient preparation for rollback.",
+    "tag": "v0.3.7",
+    "uid": "PR15:3",
+    "pr_sources": [
+      15
+    ],
+    "merged_from": [
+      "PR15:3"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "manifest.dumps writes display_size whenever it is not the default, whatever the display mode.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
     "justification": "New D-Bus rules correctly prevent launch with a forbidden grant, but also strand otherwise valid installed manifests containing that grant. The merge base permitted names such as org.gtk.vfs; at head, both launch and appjail perms validate the stored manifest before doing anything with its permissions. In particular, validation runs before the removal flags are applied. Operators must remove affected grants before upgrading or repair the manifest after upgrading; the normal revocation command cannot perform that recovery at head.",
     "tag": "v0.4.0",
     "uid": "PR16:11",
@@ -15318,6 +15372,64 @@
     "verdict": "relevant",
     "basis": "manual",
     "note": "jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "When a scheme is revoked after cmd_open validates a URL but before runner loads the manifest for a fresh launch, runner can start the app with the URL even though the launch's own manifest no longer grants it. The relay checks only URLs it reads from the FIFO, not arguments for the initial AppRun. The merge base had no granted-URL launch path. Bind initial URL validation to the manifest snapshot used to create the jail.",
+    "tag": "v0.7.0",
+    "uid": "PR30:53",
+    "pr_sources": [
+      30
+    ],
+    "merged_from": [
+      "PR30:53"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a revoke in between is not seen.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "When an old launch closes the last reader, another launch can replace the now-stale FIFO under the directory lock. The old launch then unlinks the same pathname without checking that it still names its own FIFO. This can break startup or leave a live successor with a bound queue that desktop clients can no longer reach. A later link-only open can then start a separate jail against the same profile. This outlasts the short teardown loss accepted by the URL decision. Serialize cleanup with replacement and verify queue identity before unlinking.",
+    "tag": "v0.7.0",
+    "uid": "PR30:54",
+    "pr_sources": [
+      30
+    ],
+    "merged_from": [
+      "PR30:54"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 3,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.",
     "elsewhere": null,
     "also_check": [],
     "class": "A_still_relevant"
@@ -16618,6 +16730,209 @@
     "kind": "architecture",
     "severity": "Trivial",
     "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater correctly refuses that install but restarts the clock at command start, not when it observed the changed bytes. The time spent waiting for confirmation and downloading counts toward the next candidate's quarantine. Record the time of detection so the next run enforces the full selected delay.",
+    "tag": "v0.1.0",
+    "uid": "PR1:61",
+    "pr_sources": [
+      1
+    ],
+    "merged_from": [
+      "PR1:61"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "updater.note_seen stamps first_seen with the now of the command start.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "A custom source named appjail-db was valid before the upgrade. The new registry reader rejects that entry as malformed, so it blocks all catalog sources, not just the conflicting one. Even index remove reads the rejected registry first. Provide a migration that preserves the custom source under another name, or document how to save and move it before upgrading.",
+    "tag": "v0.3.0",
+    "uid": "PR8:21",
+    "pr_sources": [
+      8
+    ],
+    "merged_from": [
+      "PR8:21"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "indexstore raises IndexProblem when any registered source entry is malformed, which blocks every source.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The deferred menu-entry request is not tied to the Add command that owns it. The GUI saves the app-name snapshot and writable choice before checking whether it can start the command. A second Add request refused as busy can therefore replace the accepted request’s settings. When the first command succeeds, the GUI can offer to register its app using the refused request’s writable choice; if that app was already visible when the second request took its snapshot, the GUI can skip registration instead. The desktop command checks the named app and shows the target, selected types, and effective mode immediately before asking whether to write. That confirmation can stop the write, but it defaults to Yes and does not check that this target and mode came from the accepted Add request.",
+    "tag": "v0.3.1",
+    "uid": "PR9:2",
+    "pr_sources": [
+      9
+    ],
+    "merged_from": [
+      "PR9:2"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "_add stores names_before_add before run() checks busy, so a refused second Add overwrites the first request.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Continuing from an untouched editor can revoke an existing handler’s writable-file access. At the merge base, leaving MIME input blank preserved both still-offered types and the stored writable mode. The new dialog submits its highlighted types as explicit MIME options but ignores the stored writable mode, so the same interaction proposes a read-only handler. The CLI displays the resulting mode and asks before writing, so this is not a silent write or a privilege increase. The editor should distinguish keeping the current access policy from changing it.",
+    "tag": "v0.3.3",
+    "uid": "PR11:3",
+    "pr_sources": [
+      11
+    ],
+    "merged_from": [
+      "PR11:3"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "_menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "An installed app’s refused MIME declarations can make its host-side editor extend beyond the screen. The new dialog concatenates the refused values into a wrapped label outside the scrollable choice list, with no aggregate display limit. The existing file-size and per-item limits do not keep that label within the viewport. Unlike the merge-base editor, the visibility of Continue and Cancel now depends on app-provided data. The user can still dismiss the form or use the CLI; the app gains no write authority.",
+    "tag": "v0.3.3",
+    "uid": "PR11:4",
+    "pr_sources": [
+      11
+    ],
+    "merged_from": [
+      "PR11:4"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "The refused types are joined into the hint of the dialog with no overall limit.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The GUI uses display text as the MIME identifier it sends back to the CLI. The shared filter accepts MIME identifiers longer than the GUI’s 130-character display limit. A valid identifier selected in the new list, including one already registered, can therefore be submitted in truncated form and rejected before any write. The earlier editor did not shorten a type to this display limit. Keep the exact identifier separately from its label so an existing registration remains editable.",
+    "tag": "v0.3.3",
+    "uid": "PR11:5",
+    "pr_sources": [
+      11
+    ],
+    "merged_from": [
+      "PR11:5"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Launcher refresh now rereads the installed entry for data it discards after already capturing the MIME list and writable mode. If a concurrent removal interrupts that second read between the marker check and the file read, the error escapes the refresh hook and the updater can mark an already-installed release as failed. The merge base had the same first-read exposure but no second read after obtaining a usable snapshot. Retrying a GitHub update can report that the release is already current without repairing the launcher. Refresh should not make an already-committed update depend on the redundant read.",
+    "tag": "v0.3.3",
+    "uid": "PR11:6",
+    "pr_sources": [
+      11
+    ],
+    "merged_from": [
+      "PR11:6"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
     "justification": "An existing manifest with a newly refused home-relative write grant fails validation on load. This stops launch as intended, but it also stops the permissions command before it can remove that grant. Users with affected manifests must repair them directly rather than use the normal permission review flow; running jails keep the mounts they already received until stopped.",
     "tag": "v0.3.4",
     "uid": "PR12:5",
@@ -16676,6 +16991,122 @@
     "kind": "architecture",
     "severity": "Trivial",
     "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "A malformed nonempty saved commit in either snapshot now blocks both update and rollback for that source, even if the current catalog is readable and a verified replacement is available. The new check refuses before changing snapshots, but catalog lookup can still use the old current file without reading the rejected metadata. Normal GitHub and CLI inputs already validate commit IDs, limiting this regression to malformed persisted state. The built-in source cannot be removed and re-added through the normal commands.",
+    "tag": "v0.3.4",
+    "uid": "PR12:7",
+    "pr_sources": [
+      12
+    ],
+    "merged_from": [
+      "PR12:7"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no repair path.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Make permission carryover explicit when a catalog hit replaces an Add draft, or reset the draft to defaults. The new action changes the install source and clears four source-specific fields, but retains settings such as writable directories, D-Bus names, and privileged portals. Those settings can be persisted for the newly selected app even if the operator entered them for a different source. The existing CLI shows the effective permissions after the operator presses Add and before the download confirmation; it does not identify which settings were carried over.",
+    "tag": "v0.3.6",
+    "uid": "PR14:5",
+    "pr_sources": [
+      14
+    ],
+    "merged_from": [
+      "PR14:5"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "_use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The new helper-pin bot treats a remote branch as proof that it already proposed the update. If a run stops after pushing the branch but before GitHub creates the PR, later runs skip that version just as they would if a PR already existed. The verified pin does not reach maintainers for review, which can delay a helper security update. The documented close-and-reopen CI procedure applies only when there is already a PR; an operator must first reconcile the stranded branch and missing PR.",
+    "tag": "v0.4.0",
+    "uid": "PR16:12",
+    "pr_sources": [
+      16
+    ],
+    "merged_from": [
+      "PR16:12"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "bump_tools treats a remote branch found by ls-remote as an existing proposal.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The decision permits removable-media mounts, but the launch check accepts any qualifying resolved path under the launching account’s /run/media directory. If a mount is absent and an ordinary backing directory remains at that path, an explicit grant can expose that directory instead of the intended volume, including write access for an rw grant. The descriptor checks bind the checked object; they do not establish that it belongs to removable media.",
+    "tag": "v0.6.0",
+    "uid": "PR18:12",
+    "pr_sources": [
+      18
+    ],
+    "merged_from": [
+      "PR18:12"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "grants._removable_media judges the path only, never whether anything is mounted there.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
     "justification": "Blocking the new Cinnamon names is intentional, but an existing manifest with a newly refused grant cannot be repaired through the normal permissions command. Manifest loading rejects the grant before launch and also before perms can apply a removal. The operator must repair the manifest outside that command rather than bypass the refusal.",
     "tag": "v0.6.0",
     "uid": "PR18:13",
@@ -16726,6 +17157,153 @@
     "verdict": "relevant",
     "basis": "manual",
     "note": "The manifest keeps schema 1 for the env table, which an older reader rejects.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The portal-grant read no longer blocks Tk, but its completion opens a blocking Portals dialog inside the shared poller. Until that dialog closes, the poller cannot deliver another command's prompt or acknowledge its completion. If the other command has already finished but its completion is queued, choosing Go still sees the busy flag and drops the portal action rather than postponing it; the operator must reopen Portals and retry. Unlike the merge-base portal action, the asynchronous dialog can also arrive while a file chooser or permissions form already owns the modal grab. The new dialog takes that grab and does not restore it on exit. The CLI's separate confirmation still prevents an automatic revoke.",
+    "tag": "v0.7.1",
+    "uid": "PR31:7",
+    "pr_sources": [
+      31
+    ],
+    "merged_from": [
+      "PR31:7"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy is set, so it is not postponed.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "A newer search replaces the visible results but does not replace the work. Each request starts a separate worker, and the sequence check runs only after the worker has loaded and ranked the configured catalogs. The merge-base GUI serialized those reads on the Tk thread. With large local catalogs, repeated searches can now multiply CPU and memory use in the same process that presents permission controls. Per-catalog validation and the displayed result limit do not bound the number of active workers. This requires local search actions; catalog content alone does not start a search.",
+    "tag": "v0.7.1",
+    "uid": "PR31:8",
+    "pr_sources": [
+      31
+    ],
+    "merged_from": [
+      "PR31:8"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after the work is done.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The icon decision says a private-copy write failure must be a note, not an install or update failure. The first write is handled that way, but when no usable private copy exists, menu creation or refresh retries the write. If the store still rejects it, the error escapes before the menu entry is written or refreshed. Add with desktop integration can exit unsuccessfully, and update can report the app failed even though the new version is already committed. The merge base did not require this private-store write for menu integration.",
+    "tag": "v0.7.3",
+    "uid": "PR33:7",
+    "pr_sources": [
+      33
+    ],
+    "merged_from": [
+      "PR33:7"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catches only DesktopError.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "An interruption after AppJail commits the new tree and manifest but before it removes the previous private icon leaves a valid PNG for the old version. The GUI prefers that copy, and a later desktop refresh can publish it again because validation checks image contents, not which version produced them. A GitHub update retry that reports “up to date” does not rebuild it. The merge base could leave an old menu icon after an interruption, but a subsequent desktop refresh read the current tree rather than reusing a private copy.",
+    "tag": "v0.7.3",
+    "uid": "PR33:8",
+    "pr_sources": [
+      33
+    ],
+    "merged_from": [
+      "PR33:8"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "install_icon prefers the private copy when it validates as a PNG, with no check of which version made it.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "A_still_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The documented read-write exception for live preview lets Zensical see source edits and write generated output. The new host-side preview grants that write access to the entire checkout, including Git metadata and, in the default layout, local VM state such as overlays and SSH files. A faulty or compromised tooling image could alter those host files when a contributor starts preview. Rootless execution, dropped capabilities, and loopback publishing do not restrict writes within the bind mount. Keep live inputs read-only where possible and mount only the required output and cache paths writable.",
+    "uid": "PR25:9",
+    "pr": 25,
+    "source_url": "https://github.com/alberto743/appjail-test/pull/25",
+    "merged_from": [
+      "PR25:9"
+    ],
+    "pr_sources": [
+      25
+    ],
+    "severities_reported": [
+      "Trivial"
+    ],
+    "dedup": "unique",
+    "tag": "v0.6.1",
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 1.5,
+    "verdict": "relevant",
+    "basis": "manual",
+    "note": "tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.",
     "elsewhere": null,
     "also_check": [],
     "class": "A_still_relevant"
@@ -17026,238 +17604,6 @@
     "w": 0.35,
     "why": "the lines changed and no identifier to test",
     "score": 1.4,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The new host-side GTK cache refresh scans the effective XDG hicolor tree, not just icons Appjail wrote. The new write refusals protect conventional home paths, but do not protect a relocated theme merely because it is the active theme. With an existing theme, the GTK tool installed, and a writable grant to a relocated theme that passes the resolved-path checks, a jailed app can influence what the host helper processes on a later desktop operation. The merge base installed icons but did not invoke this GTK helper. No GTK vulnerability or host code execution is established.",
-    "tag": "v0.3.4",
-    "uid": "PR12:3",
-    "pr_sources": [
-      12
-    ],
-    "merged_from": [
-      "PR12:3"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "A timeout or process-start failure in the new GTK refresh escapes after the desktop files have changed and prevents the subsequent MIME database refresh. On update, the image and pin have already been swapped and the pending update cleared; on removal, retrying after the entry was deleted does not rerun the cache refresh. The old MIME refresh could already fail after a write, but the PR adds a new failure point even when the old tool is absent and can block a MIME refresh that previously would have run.",
-    "tag": "v0.3.4",
-    "uid": "PR12:4",
-    "pr_sources": [
-      12
-    ],
-    "merged_from": [
-      "PR12:4"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Keep the exact validated catalog source separate from its display text. The base GUI printed search results but did not copy a source into Add. The new path caps the source at 300 characters and then copies that shortened value. A longer valid HTTPS source can be rewritten into a different request target that still passes CLI URL syntax checks. When the operator presses Add, the CLI reviews the URL it received before downloading; it does not compare that URL with the original catalog entry.",
-    "tag": "v0.3.6",
-    "uid": "PR14:4",
-    "pr_sources": [
-      14
-    ],
-    "merged_from": [
-      "PR14:4"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "AppJail can proceed with rootful launch without the window manager that is meant to provide focus and stacking. The launcher checks host-side executability when it builds the jail command and refuses launch if Openbox is missing. Inside the jail, however, it waits only for Xwayland’s display number, backgrounds Openbox, discards its output, and starts the app without checking whether Openbox registered or exited. The author reports that Openbox does not come up with the shipped -decorate option under headless Weston and sway, while GNOME is reported to work. The integration test removes that option and polls for readiness from the test app, not from AppJail.",
-    "tag": "v0.3.7",
-    "uid": "PR15:2",
-    "pr_sources": [
-      15
-    ],
-    "merged_from": [
-      "PR15:2"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Switching back to Wayland or rootless Xwayland does not restore manifest compatibility with the merge base. The permission edit preserves a previously saved size unless explicitly changed, the GUI does not send a size when switching away from rootful, and the writer retains any non-default size. The older reader rejects that key before it can use the otherwise supported display mode. The same state can be written by a CLI size edit on an app that never opted into rootful mode. Switching modes alone is therefore not sufficient preparation for rollback.",
-    "tag": "v0.3.7",
-    "uid": "PR15:3",
-    "pr_sources": [
-      15
-    ],
-    "merged_from": [
-      "PR15:3"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Reset promises an empty private home on the next launch, but deletion errors are ignored and completion is reported without checking the result. If removal fails or is partial, reset can leave old settings or data at the path the launcher reuses. Confirmation authorizes deletion; it does not verify completion.",
-    "tag": "v0.6.0",
-    "uid": "PR18:9",
-    "pr_sources": [
-      18
-    ],
-    "merged_from": [
-      "PR18:9"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "When a scheme is revoked after cmd_open validates a URL but before runner loads the manifest for a fresh launch, runner can start the app with the URL even though the launch's own manifest no longer grants it. The relay checks only URLs it reads from the FIFO, not arguments for the initial AppRun. The merge base had no granted-URL launch path. Bind initial URL validation to the manifest snapshot used to create the jail.",
-    "tag": "v0.7.0",
-    "uid": "PR30:53",
-    "pr_sources": [
-      30
-    ],
-    "merged_from": [
-      "PR30:53"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Minor",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "When an old launch closes the last reader, another launch can replace the now-stale FIFO under the directory lock. The old launch then unlinks the same pathname without checking that it still names its own FIFO. This can break startup or leave a live successor with a bound queue that desktop clients can no longer reach. A later link-only open can then start a separate jail against the same profile. This outlasts the short teardown loss accepted by the URL decision. Serialize cleanup with replacement and verify queue identity before unlinking.",
-    "tag": "v0.7.0",
-    "uid": "PR30:54",
-    "pr_sources": [
-      30
-    ],
-    "merged_from": [
-      "PR30:54"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Minor"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 1,
     "verdict": "unverified",
     "basis": "unverified",
     "note": null,
@@ -17968,35 +18314,6 @@
     "kind": "architecture",
     "severity": "Trivial",
     "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater correctly refuses that install but restarts the clock at command start, not when it observed the changed bytes. The time spent waiting for confirmation and downloading counts toward the next candidate's quarantine. Record the time of detection so the next run enforces the full selected delay.",
-    "tag": "v0.1.0",
-    "uid": "PR1:61",
-    "pr_sources": [
-      1
-    ],
-    "merged_from": [
-      "PR1:61"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
     "justification": "The documented format break intentionally refuses bare owner/repo entries. Beyond refusing old input, head cannot use normal index update to replace an already-cached legacy current catalog: it parses that snapshot for the review diff before offering confirmation, so a valid replacement cannot proceed. A single unreadable current catalog also stops search across all registered sources. The operator must rebuild the affected cache separately; the built-in AM source cannot be removed through index remove.",
     "tag": "v0.2.1",
     "uid": "PR5:11",
@@ -18010,472 +18327,6 @@
     "severities_reported": [
       "Trivial"
     ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "A custom source named appjail-db was valid before the upgrade. The new registry reader rejects that entry as malformed, so it blocks all catalog sources, not just the conflicting one. Even index remove reads the rejected registry first. Provide a migration that preserves the custom source under another name, or document how to save and move it before upgrading.",
-    "tag": "v0.3.0",
-    "uid": "PR8:21",
-    "pr_sources": [
-      8
-    ],
-    "merged_from": [
-      "PR8:21"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The deferred menu-entry request is not tied to the Add command that owns it. The GUI saves the app-name snapshot and writable choice before checking whether it can start the command. A second Add request refused as busy can therefore replace the accepted request’s settings. When the first command succeeds, the GUI can offer to register its app using the refused request’s writable choice; if that app was already visible when the second request took its snapshot, the GUI can skip registration instead. The desktop command checks the named app and shows the target, selected types, and effective mode immediately before asking whether to write. That confirmation can stop the write, but it defaults to Yes and does not check that this target and mode came from the accepted Add request.",
-    "tag": "v0.3.1",
-    "uid": "PR9:2",
-    "pr_sources": [
-      9
-    ],
-    "merged_from": [
-      "PR9:2"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Continuing from an untouched editor can revoke an existing handler’s writable-file access. At the merge base, leaving MIME input blank preserved both still-offered types and the stored writable mode. The new dialog submits its highlighted types as explicit MIME options but ignores the stored writable mode, so the same interaction proposes a read-only handler. The CLI displays the resulting mode and asks before writing, so this is not a silent write or a privilege increase. The editor should distinguish keeping the current access policy from changing it.",
-    "tag": "v0.3.3",
-    "uid": "PR11:3",
-    "pr_sources": [
-      11
-    ],
-    "merged_from": [
-      "PR11:3"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "An installed app’s refused MIME declarations can make its host-side editor extend beyond the screen. The new dialog concatenates the refused values into a wrapped label outside the scrollable choice list, with no aggregate display limit. The existing file-size and per-item limits do not keep that label within the viewport. Unlike the merge-base editor, the visibility of Continue and Cancel now depends on app-provided data. The user can still dismiss the form or use the CLI; the app gains no write authority.",
-    "tag": "v0.3.3",
-    "uid": "PR11:4",
-    "pr_sources": [
-      11
-    ],
-    "merged_from": [
-      "PR11:4"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The GUI uses display text as the MIME identifier it sends back to the CLI. The shared filter accepts MIME identifiers longer than the GUI’s 130-character display limit. A valid identifier selected in the new list, including one already registered, can therefore be submitted in truncated form and rejected before any write. The earlier editor did not shorten a type to this display limit. Keep the exact identifier separately from its label so an existing registration remains editable.",
-    "tag": "v0.3.3",
-    "uid": "PR11:5",
-    "pr_sources": [
-      11
-    ],
-    "merged_from": [
-      "PR11:5"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Launcher refresh now rereads the installed entry for data it discards after already capturing the MIME list and writable mode. If a concurrent removal interrupts that second read between the marker check and the file read, the error escapes the refresh hook and the updater can mark an already-installed release as failed. The merge base had the same first-read exposure but no second read after obtaining a usable snapshot. Retrying a GitHub update can report that the release is already current without repairing the launcher. Refresh should not make an already-committed update depend on the redundant read.",
-    "tag": "v0.3.3",
-    "uid": "PR11:6",
-    "pr_sources": [
-      11
-    ],
-    "merged_from": [
-      "PR11:6"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "A malformed nonempty saved commit in either snapshot now blocks both update and rollback for that source, even if the current catalog is readable and a verified replacement is available. The new check refuses before changing snapshots, but catalog lookup can still use the old current file without reading the rejected metadata. Normal GitHub and CLI inputs already validate commit IDs, limiting this regression to malformed persisted state. The built-in source cannot be removed and re-added through the normal commands.",
-    "tag": "v0.3.4",
-    "uid": "PR12:7",
-    "pr_sources": [
-      12
-    ],
-    "merged_from": [
-      "PR12:7"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Make permission carryover explicit when a catalog hit replaces an Add draft, or reset the draft to defaults. The new action changes the install source and clears four source-specific fields, but retains settings such as writable directories, D-Bus names, and privileged portals. Those settings can be persisted for the newly selected app even if the operator entered them for a different source. The existing CLI shows the effective permissions after the operator presses Add and before the download confirmation; it does not identify which settings were carried over.",
-    "tag": "v0.3.6",
-    "uid": "PR14:5",
-    "pr_sources": [
-      14
-    ],
-    "merged_from": [
-      "PR14:5"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "Keep catalog and portal reads off the Tk event thread. Opening Portals now waits for a permission-store scan before showing any controls. Each bus call has a timeout, but there is one lookup per document entry before filtering for the selected app, with no overall scan deadline. Search also parses and ranks local catalogs on the Tk thread and renders effectively all matches by default, whereas the base GUI delegated search to a worker and defaulted to 20 displayed hits. Slow portal responses or large matching catalogs can delay unrelated GUI controls, including pending confirmation dialogs and access to grant revocation.",
-    "tag": "v0.3.6",
-    "uid": "PR14:6",
-    "pr_sources": [
-      14
-    ],
-    "merged_from": [
-      "PR14:6"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The new helper-pin bot treats a remote branch as proof that it already proposed the update. If a run stops after pushing the branch but before GitHub creates the PR, later runs skip that version just as they would if a PR already existed. The verified pin does not reach maintainers for review, which can delay a helper security update. The documented close-and-reopen CI procedure applies only when there is already a PR; an operator must first reconcile the stranded branch and missing PR.",
-    "tag": "v0.4.0",
-    "uid": "PR16:12",
-    "pr_sources": [
-      16
-    ],
-    "merged_from": [
-      "PR16:12"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The decision permits removable-media mounts, but the launch check accepts any qualifying resolved path under the launching account’s /run/media directory. If a mount is absent and an ordinary backing directory remains at that path, an explicit grant can expose that directory instead of the intended volume, including write access for an rw grant. The descriptor checks bind the checked object; they do not establish that it belongs to removable media.",
-    "tag": "v0.6.0",
-    "uid": "PR18:12",
-    "pr_sources": [
-      18
-    ],
-    "merged_from": [
-      "PR18:12"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The portal-grant read no longer blocks Tk, but its completion opens a blocking Portals dialog inside the shared poller. Until that dialog closes, the poller cannot deliver another command's prompt or acknowledge its completion. If the other command has already finished but its completion is queued, choosing Go still sees the busy flag and drops the portal action rather than postponing it; the operator must reopen Portals and retry. Unlike the merge-base portal action, the asynchronous dialog can also arrive while a file chooser or permissions form already owns the modal grab. The new dialog takes that grab and does not restore it on exit. The CLI's separate confirmation still prevents an automatic revoke.",
-    "tag": "v0.7.1",
-    "uid": "PR31:7",
-    "pr_sources": [
-      31
-    ],
-    "merged_from": [
-      "PR31:7"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "A newer search replaces the visible results but does not replace the work. Each request starts a separate worker, and the sequence check runs only after the worker has loaded and ranked the configured catalogs. The merge-base GUI serialized those reads on the Tk thread. With large local catalogs, repeated searches can now multiply CPU and memory use in the same process that presents permission controls. Per-catalog validation and the displayed result limit do not bound the number of active workers. This requires local search actions; catalog content alone does not start a search.",
-    "tag": "v0.7.1",
-    "uid": "PR31:8",
-    "pr_sources": [
-      31
-    ],
-    "merged_from": [
-      "PR31:8"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The icon decision says a private-copy write failure must be a note, not an install or update failure. The first write is handled that way, but when no usable private copy exists, menu creation or refresh retries the write. If the store still rejects it, the error escapes before the menu entry is written or refreshed. Add with desktop integration can exit unsuccessfully, and update can report the app failed even though the new version is already committed. The merge base did not require this private-store write for menu integration.",
-    "tag": "v0.7.3",
-    "uid": "PR33:7",
-    "pr_sources": [
-      33
-    ],
-    "merged_from": [
-      "PR33:7"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "An interruption after AppJail commits the new tree and manifest but before it removes the previous private icon leaves a valid PNG for the old version. The GUI prefers that copy, and a later desktop refresh can publish it again because validation checks image contents, not which version produced them. A GitHub update retry that reports “up to date” does not rebuild it. The merge base could leave an old menu icon after an interruption, but a subsequent desktop refresh read the current tree rather than reusing a private copy.",
-    "tag": "v0.7.3",
-    "uid": "PR33:8",
-    "pr_sources": [
-      33
-    ],
-    "merged_from": [
-      "PR33:8"
-    ],
-    "dedup": "unique",
-    "severities_reported": [
-      "Trivial"
-    ],
-    "region": "no_anchor",
-    "status": "needs_judgement",
-    "w": 0.35,
-    "why": "cross-cutting note without a line anchor",
-    "score": 0.5,
-    "verdict": "unverified",
-    "basis": "unverified",
-    "note": null,
-    "elsewhere": null,
-    "also_check": [],
-    "class": "U_unverified"
-  },
-  {
-    "kind": "architecture",
-    "severity": "Trivial",
-    "category": "Architecture (cross-cutting, no inline anchor)",
-    "justification": "The documented read-write exception for live preview lets Zensical see source edits and write generated output. The new host-side preview grants that write access to the entire checkout, including Git metadata and, in the default layout, local VM state such as overlays and SSH files. A faulty or compromised tooling image could alter those host files when a contributor starts preview. Rootless execution, dropped capabilities, and loopback publishing do not restrict writes within the bind mount. Keep live inputs read-only where possible and mount only the required output and cache paths writable.",
-    "uid": "PR25:9",
-    "pr": 25,
-    "source_url": "https://github.com/alberto743/appjail-test/pull/25",
-    "merged_from": [
-      "PR25:9"
-    ],
-    "pr_sources": [
-      25
-    ],
-    "severities_reported": [
-      "Trivial"
-    ],
-    "dedup": "unique",
-    "tag": "v0.6.1",
     "region": "no_anchor",
     "status": "needs_judgement",
     "w": 0.35,
@@ -20856,6 +20707,68 @@
     "class": "C_no_longer_relevant"
   },
   {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The new Bash housekeeping rules allow destructive operations without a hook prompt on paths classified as session scratch space, but classification checks only the UID-wide scratch root and path depth, not the requesting session. A request that names another session's scratchpad under the same UID can therefore modify or remove its working files if the host account can access them. The shared-directory prompt protects removals at shallower paths, not sibling sessions' scratchpads. The merge base already allowed scratch redirections, but it did not admit these housekeeping commands.",
+    "uid": "PR37:17",
+    "pr": 37,
+    "source_url": "https://github.com/alberto743/appjail-test/pull/37",
+    "merged_from": [
+      "PR37:17"
+    ],
+    "pr_sources": [
+      37
+    ],
+    "severities_reported": [
+      "Minor"
+    ],
+    "dedup": "unique",
+    "tag": "HEAD",
+    "region": "head_state",
+    "status": "open_at_head",
+    "w": 1.0,
+    "why": "reported against the HEAD code",
+    "score": 0,
+    "verdict": "no_longer_relevant",
+    "basis": "manual",
+    "note": "The hook (host_exec_guard.py) distinguishes the session's own directory from the shared ones and asks for the latter.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "C_no_longer_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "The new host extraction route checks the selected destination directory and asks for approval, but it does not check where individual archive members will write. An approved guest archive can therefore overwrite a protected descendant of an otherwise permitted repository directory. This is distinct from accepting a prompt for an ordinary repository write: the directory check can pass without applying the protected-path rule to the files actually changed. The merge base did not allow host tar through the Bash guard.",
+    "uid": "PR37:18",
+    "pr": 37,
+    "source_url": "https://github.com/alberto743/appjail-test/pull/37",
+    "merged_from": [
+      "PR37:18"
+    ],
+    "pr_sources": [
+      37
+    ],
+    "severities_reported": [
+      "Minor"
+    ],
+    "dedup": "unique",
+    "tag": "HEAD",
+    "region": "head_state",
+    "status": "open_at_head",
+    "w": 1.0,
+    "why": "reported against the HEAD code",
+    "score": 0,
+    "verdict": "no_longer_relevant",
+    "basis": "manual",
+    "note": "The hook now allows only tar c and t on the host; tar x asks, as its header comment says.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "C_no_longer_relevant"
+  },
+  {
     "comment_id": 4818916736,
     "file": "src/appjail/manifest.py",
     "start_line": null,
@@ -22905,6 +22818,64 @@
     "class": "C_no_longer_relevant"
   },
   {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "A timeout or process-start failure in the new GTK refresh escapes after the desktop files have changed and prevents the subsequent MIME database refresh. On update, the image and pin have already been swapped and the pending update cleared; on removal, retrying after the entry was deleted does not rerun the cache refresh. The old MIME refresh could already fail after a write, but the PR adds a new failure point even when the old tool is absent and can block a MIME refresh that previously would have run.",
+    "tag": "v0.3.4",
+    "uid": "PR12:4",
+    "pr_sources": [
+      12
+    ],
+    "merged_from": [
+      "PR12:4"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 0,
+    "verdict": "no_longer_relevant",
+    "basis": "manual",
+    "note": "desktop.refresh_cache suppresses OSError and SubprocessError (a timeout included), and each tool is tried on its own.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "C_no_longer_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Minor",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Reset promises an empty private home on the next launch, but deletion errors are ignored and completion is reported without checking the result. If removal fails or is partial, reset can leave old settings or data at the path the launcher reuses. Confirmation authorizes deletion; it does not verify completion.",
+    "tag": "v0.6.0",
+    "uid": "PR18:9",
+    "pr_sources": [
+      18
+    ],
+    "merged_from": [
+      "PR18:9"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Minor"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 0,
+    "verdict": "no_longer_relevant",
+    "basis": "manual",
+    "note": "cmd_reset removes the home with store.remove_tree(strict=True), so a failure is reported.",
+    "elsewhere": null,
+    "also_check": [],
+    "class": "C_no_longer_relevant"
+  },
+  {
     "comment_id": 4825063561,
     "file": "DESIGN.md",
     "start_line": null,
@@ -23216,6 +23187,35 @@
     "also_check": [
       "UNKNOWN:src/appjail/wayland.py,tests/test_wayland.py"
     ],
+    "class": "C_no_longer_relevant"
+  },
+  {
+    "kind": "architecture",
+    "severity": "Trivial",
+    "category": "Architecture (cross-cutting, no inline anchor)",
+    "justification": "Keep catalog and portal reads off the Tk event thread. Opening Portals now waits for a permission-store scan before showing any controls. Each bus call has a timeout, but there is one lookup per document entry before filtering for the selected app, with no overall scan deadline. Search also parses and ranks local catalogs on the Tk thread and renders effectively all matches by default, whereas the base GUI delegated search to a worker and defaulted to 20 displayed hits. Slow portal responses or large matching catalogs can delay unrelated GUI controls, including pending confirmation dialogs and access to grant revocation.",
+    "tag": "v0.3.6",
+    "uid": "PR14:6",
+    "pr_sources": [
+      14
+    ],
+    "merged_from": [
+      "PR14:6"
+    ],
+    "dedup": "unique",
+    "severities_reported": [
+      "Trivial"
+    ],
+    "region": "no_anchor",
+    "status": "needs_judgement",
+    "w": 0.35,
+    "why": "cross-cutting note without a line anchor",
+    "score": 0,
+    "verdict": "no_longer_relevant",
+    "basis": "manual",
+    "note": "gui/app.py now reads portal grants and runs the search through off_thread, so neither runs on the Tk thread.",
+    "elsewhere": null,
+    "also_check": [],
     "class": "C_no_longer_relevant"
   },
   {
