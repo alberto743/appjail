@@ -13,12 +13,12 @@ Generated from `findings-triaged.json` by `triage.jq`. Classes:
 
 | Class | Major | Minor | Trivial | Other | Total |
 |---|---|---|---|---|---|
-| A_still_relevant | 77 | 256 | 34 | 0 | 367 |
+| A_still_relevant | 77 | 261 | 34 | 0 | 372 |
 | B_may_apply_elsewhere | 3 | 10 | 0 | 0 | 13 |
-| C_no_longer_relevant | 31 | 91 | 2 | 3 | 127 |
-| U_unverified | 3 | 50 | 1 | 0 | 54 |
+| C_no_longer_relevant | 31 | 92 | 2 | 3 | 128 |
+| U_unverified | 3 | 44 | 1 | 0 | 48 |
 
-Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 no longer relevant).
+Checked by hand: 513 findings (372 confirmed relevant, 13 pattern persists, 128 no longer relevant).
 
 ## A. Confirmed by reading HEAD
 
@@ -502,6 +502,8 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
   - portals.md says remove deletes the grants without the failure case.
 - **Minor** `docs/understand/principles.md:70` (PR17:42, v0.5.0): State the quarantine exceptions.
   - principles.md rule 5 still says a new version is held in quarantine without the exceptions of file sources and --quarantine 0.
+- **Minor** `docs/understand/updates/blocks.md:15` (PR17:45, v0.5.0): Limit remove-and-add recovery to owner or evidence changes.
+  - blocks.md still names removing the app and adding it again as the only way forward for every block, including a content change during quarantine.
 - **Minor** `docs/understand/updates/url-and-file.md:29` (PR17:46, v0.5.0): Qualify when `--verify` forces a download.
   - url-and-file.md still says --verify forces a full download and comparison with no condition.
 - **Minor** `docs/understand/acquisition/index.md:63` (PR17:52, v0.5.0): The figure caption says every failed check stops the install. Attestation failures do not.
@@ -530,6 +532,8 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
   - wayland.md line 15 still says the clipboard is read only when the user pastes.
 - **Minor** `docs/understand/problem.md:60` (PR17:100, v0.5.0): Exclude file updates from the quarantine claim.
   - problem.md still says a new version waits for a quarantine period with no exception for file apps or --quarantine 0.
+- **Minor** `docs/decisions/catalog/strict-data.md:13` (PR17:103, v0.5.0): Describe the limits on the update review.
+  - strict-data.md says an update shows every changed source, while cmd_index.show_diff prints at most 20 source changes. Also quoted in: `src/appjail/cmd_index.py`.
 - **Minor** `docs/decisions/updates/quarantine.md:17` (PR17:112, v0.5.0): Qualify the tier 4 hash comparison.
   - quarantine.md describes the tier 4 hash check without the case where the user declines the first download. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`.
 - **Minor** `tests/compositors/clipboard.py:190` (PR17:117, v0.5.0): Report restricted-socket errors instead of testing the full socket.
@@ -622,12 +626,16 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
   - decisions/project/output.md says warnings go to standard output and in the same paragraph that a pipe sees only results.
 - **Minor** `docs/guide/gui.md:15` (PR17:115, v0.5.0): Document the limit on dialog review text.
   - guide/gui.md says the dialog shows the facts printed just before, while gui/console.py passes only the last 40 lines.
+- **Minor** `docs/decisions/project/flatpak-comparison.md:31` (PR24:7, v0.6.1): State when quarantine does not apply.
+  - flatpak-comparison.md still says a new version waits in quarantine with no exception for file apps or --quarantine 0.
 - **Minor** `README.md:46` (PR7:5, v0.2.2): Limit the `passt` requirement to isolated networking.
   - README Requirements installs passt for everyone without saying it is only needed for network and downloads.
 - **Minor** (review summary, no file) (PR35:16, HEAD): A failed full check can leave a still-eligible positive record. If verify detects an AppImage pin mismatch tha
   - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
 - **Minor** (review summary, no file) (PR35:18, HEAD): The new runner treats a cached cloud image’s existence as sufficient for unattended creation and boot. The exi
   - create.sh downloads straight to the cache path and verifies only when the file is absent.
+- **Minor** (review summary, no file) (PR35:19, HEAD): The new sequential runner uses a shared per-guest file as proof that it owns shutdown. Another invocation can 
+  - tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the guest and PID again; duplicate guest names are not rejected either (PR35:14).
 - **Minor** (review summary, no file) (PR1:58, v0.1.0): An update writes the permissions from the manifest it loaded before the release lookup and confirmation. If th
   - The update writes the permissions of the manifest it loaded before the confirmation.
 - **Minor** (review summary, no file) (PR1:59, v0.1.0): The updater replaces the tree, image, markers, and manifest separately. If the process is forcibly terminated 
@@ -688,6 +696,8 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
   - testing.md still calls the allowed tools read-only and the awk and sed programs read-only, while the guard has open write and exec forms.
 - **Minor** `tests/test_private_audio.py:359` (PR17:16, v0.5.0): The module docstring says tunnels stop following defaults after connection.
   - audiojail.py's docstring still says the tunnels follow the defaults only at connection time, while test_private_audio checks that a later default change adds a link.
+- **Minor** `docs/decisions/project/flatpak-comparison.md:31` (PR24:16, v0.6.1): Qualify the owner-pinning guarantee.
+  - flatpak-comparison.md says the repository owner is pinned without limiting it to pinned GitHub sources.
 - **Trivial** (review summary, no file) (PR35:20, HEAD): The documented clock-rollback fallback can delay the full check instead of performing it promptly. When the st
   - treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock is held.
 - **Trivial** (review summary, no file) (PR1:61, v0.1.0): When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater corre
@@ -1022,6 +1032,8 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
   - _open_lock uses make_private, which tolerates FileExistsError
 - Minor `docs/develop/contributing.md:27` (PR25:5, v0.6.1): Contributor-written docs get only the maintainer's copyright line.
   - contributing.md now says an existing file gains the line of a contributor whose change is creative and non-trivial
+- Minor `docs/decisions/deferred.md:28` (PR25:2, v0.6.1): Correct the file-association status.
+  - The deferred.md row and the flatpak-comparison row about file associations no longer carry that claim
 - Major `docs/guide/gui.md:18` (PR30:11, v0.7.0): Closing the window can end apps that write output later.
   - docs/guide/gui.md now says apps run in their own session and closing the window does not close them
 - - `src/appjail/cmd_desktop.py` (PR30:55, v0.7.0): Exclude URL schemes from the removed-file-type report.
@@ -1048,14 +1060,12 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
 - Minor `docs/compositor-assessment/proxy-ubuntu-26.04.json:369` (PR34:24, HEAD): The "Passes" column in the assessment table omits what it does not judge.
 - Minor `README.md:104` (PR34:5, HEAD): Separate grantable interfaces from requests that stay blocked.
 - Minor `docs/develop/wayland-proxy-design.md:32` (PR35:1, HEAD): Align the version-cap scope with the decision.
-- Minor (review summary, no file) (PR35:19, HEAD): The new sequential runner uses a shared per-guest file as proof that it owns shutdown. Another invocation can 
 - Major `docs/develop/wayland-proxy-design.md:79` (PR35:3, HEAD): Account for descriptors attached to dropped bytes.
 - Minor `docs/guide/compositors.md:32` (PR35:5, HEAD): Limit the KWin guarantee to the measured version.
 - Minor `docs/decisions/acquisition/evidence-tiers.md:43` (PR37:10, HEAD): Limit the conclusion to signatures the survey can observe.
 - Minor `docs/develop/performance-evidence.md:126` (PR37:12, HEAD): Add the command needed to reproduce the C++ results.
 - Minor (review summary, no file) (PR4:29, v0.2.0): A generated desktop handler binds the user's file consent to an app name, not to a particular installation. If
 - Trivial (review summary, no file) (PR5:11, v0.2.1): The documented format break intentionally refuses bare owner/repo entries. Beyond refusing old input, head can
-- Minor `docs/decisions/catalog/strict-data.md:13` (PR17:103, v0.5.0): Describe the limits on the update review.
 - Minor `docs/decisions/desktop/camera.md:10` (PR17:104, v0.5.0): Document the GPU exception to the sysfs limit.
 - Minor `docs/decisions/desktop/menu-entries.md:12` (PR17:105, v0.5.0): Qualify the script-type exclusion.
 - Minor `docs/decisions/isolation/default-grants.md:13` (PR17:107, v0.5.0): Qualify the microphone grant for Pulse mode.
@@ -1066,7 +1076,6 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
 - Minor `docs/understand/desktop/audio.md:39` (PR17:29, v0.5.0): Qualify the PulseAudio refusal guarantee.
 - Minor `docs/understand/isolation/index.md:65` (PR17:37, v0.5.0): Include one-run grants in the diagram caption.
 - Minor `docs/understand/updates/blocks.md:8` (PR17:44, v0.5.0): Describe a block as preventing installation, not all side effects.
-- Minor `docs/understand/updates/blocks.md:15` (PR17:45, v0.5.0): Limit remove-and-add recovery to owner or evidence changes.
 - Minor `docs/develop/ci-release.md:9` (PR17:49, v0.5.0): Correct the push triggers.
 - Minor `docs/understand/acquisition/manifest.md:46` (PR17:57, v0.5.0): Qualify the update failure guarantee.
 - Minor `docs/understand/desktop/portals.md:24` (PR17:59, v0.5.0): Include the single-file grant alternative.
@@ -1082,12 +1091,9 @@ Checked by hand: 507 findings (367 confirmed relevant, 13 pattern persists, 127 
 - Minor `docs/reference/commands.md:165` (PR17:92, v0.5.0): Document the exit status of a declined update.
 - Minor `docs/understand/isolation/index.md:28` (PR17:98, v0.5.0): Qualify the restrictions in the diagram.
 - Minor (review summary, no file) (PR24:14, v0.6.1): The new run lock measures the launcher’s lifetime, not confirmed jail exit. On abrupt launcher death, the kern
-- Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:16, v0.6.1): Qualify the owner-pinning guarantee.
 - Minor `docs/decisions/deferred.md:34` (PR24:4, v0.6.1): Correct the Webcamoid camera result.
 - Minor `docs/decisions/desktop/camera.md:32` (PR24:5, v0.6.1): Reconcile the portal measurement with the earlier result.
-- Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:7, v0.6.1): State when quarantine does not apply.
 - Minor `docs/guide/troubleshooting.md:27` (PR24:8, v0.6.1): State that the command must be retried.
-- Minor `docs/decisions/deferred.md:28` (PR25:2, v0.6.1): Correct the file-association status.
 - Minor `docs/compositor-assessment/ASSESSMENT.md:589` (PR30:1, v0.7.0): Preserve the historical survey when reproducing results.
 - Minor `docs/develop/url-handler-evidence.md:266` (PR30:10, v0.7.0): Qualify the unchanged-URL conclusion.
 - Minor `docs/guide/menu-entry.md:37` (PR30:12, v0.7.0): Distinguish local file URLs from refused schemes.

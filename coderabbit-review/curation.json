@@ -2059,5 +2059,29 @@
   "PR30:7": {
     "verdict": "relevant",
     "note": "The section 4 drop list in tests/a11y/run.sh has EventListenerRegistered but not EventListenerDeregistered."
+  },
+  "PR35:19": {
+    "verdict": "relevant",
+    "note": "tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the guest and PID again; duplicate guest names are not rejected either (PR35:14)."
+  },
+  "PR17:45": {
+    "verdict": "relevant",
+    "note": "blocks.md still names removing the app and adding it again as the only way forward for every block, including a content change during quarantine."
+  },
+  "PR24:7": {
+    "verdict": "relevant",
+    "note": "flatpak-comparison.md still says a new version waits in quarantine with no exception for file apps or --quarantine 0."
+  },
+  "PR24:16": {
+    "verdict": "relevant",
+    "note": "flatpak-comparison.md says the repository owner is pinned without limiting it to pinned GitHub sources."
+  },
+  "PR25:2": {
+    "verdict": "obsolete",
+    "note": "The deferred.md row and the flatpak-comparison row about file associations no longer carry that claim."
+  },
+  "PR17:103": {
+    "verdict": "relevant",
+    "note": "strict-data.md says an update shows every changed source, while cmd_index.show_diff prints at most 20 source changes."
   }
 }
