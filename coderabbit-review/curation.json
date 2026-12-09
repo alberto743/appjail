@@ -1637,5 +1637,33 @@
   "PR17:76": {
     "verdict": "fixed",
     "note": "Console now cleans prompts, as untrusted-text.md states."
+  },
+  "PR17:100": {
+    "verdict": "relevant",
+    "note": "problem.md still says a new version waits for a quarantine period with no exception for file apps or --quarantine 0."
+  },
+  "PR17:46": {
+    "verdict": "relevant",
+    "note": "url-and-file.md still says --verify forces a full download and comparison with no condition."
+  },
+  "PR17:58": {
+    "verdict": "fixed",
+    "note": "sources.md now says a pre-release is installed with --prerelease."
+  },
+  "PR17:38": {
+    "verdict": "fixed",
+    "note": "seccomp.md now explains clone3 returns ENOSYS and the library falls back to clone."
+  },
+  "PR30:26": {
+    "verdict": "relevant",
+    "note": "resource-limits.md still says appjail then returns the status 137 for an OOM kill without qualification."
+  },
+  "PR17:22": {
+    "verdict": "fixed",
+    "note": "guide/files.md now says appjail checks paths and does not search a granted folder for key files."
+  },
+  "PR17:86": {
+    "verdict": "fixed",
+    "note": "guide/searching.md now names --allow-private-redirects for a catalog that redirects to a local network."
   }
 }
