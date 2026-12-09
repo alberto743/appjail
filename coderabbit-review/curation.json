@@ -1470,5 +1470,50 @@
   "PR24:13": {
     "verdict": "relevant",
     "note": "test_the_openers_of_check_and_download_use_the_pinned_handlers only calls pinned_handlers."
+  },
+  "PR30:27": {
+    "verdict": "relevant",
+    "note": "principles.md still says an app's jail is never put on the host network whatever it says, while the same section names the network_host grant.",
+    "elsewhere": "docs/understand/isolation and docs/reference/permissions.md on network_host"
+  },
+  "PR26:0": {
+    "verdict": "relevant",
+    "note": "Same sentence in principles.md, unchanged."
+  },
+  "PR17:39": {
+    "verdict": "fixed",
+    "note": "Rule 1 now says the downloaded programs, pinned helpers included, are run only inside a jail and never sourced."
+  },
+  "PR17:40": {
+    "verdict": "fixed",
+    "note": "Rule 1 was reworded: programs are run, never sourced, and only inside a jail."
+  },
+  "PR17:99": {
+    "verdict": "fixed",
+    "note": "Rule 2 now names the pinned helper binaries and says only appjail itself is never fetched."
+  },
+  "PR17:41": {
+    "verdict": "obsolete",
+    "note": "Rule 1 now speaks of programs and scripts executed, and says catalogs are parsed as data; host-side JSON parsing no longer contradicts it."
+  },
+  "PR17:42": {
+    "verdict": "relevant",
+    "note": "principles.md rule 5 still says a new version is held in quarantine without the exceptions of file sources and --quarantine 0."
+  },
+  "PR17:43": {
+    "verdict": "fixed",
+    "note": "principles.md now says update offers to hash the candidate, so the guarantee is conditional on accepting."
+  },
+  "PR17:53": {
+    "verdict": "fixed",
+    "note": "Rule 1 says the programs run only inside a jail, which covers the extractor fallback."
+  },
+  "PR30:14": {
+    "verdict": "relevant",
+    "note": "The --scheme row in reference/commands.md says the entry registers the scheme, without the condition that the app's own entry declares it (only the desktop section has it)."
+  },
+  "PR17:54": {
+    "verdict": "relevant",
+    "note": "principles.md still says the cap comes with an exact Content-Length."
   }
 }

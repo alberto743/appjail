@@ -2,26 +2,56 @@
 
 Generated from `findings-triaged.json` by `triage.jq`. Classes:
 
-- **A, still relevant**: the problem is in the HEAD code. `relevant` = confirmed (the code was reported at HEAD, is unchanged since the reviewed tag, or I read it); `likely_relevant` = the lines moved but the quoted names still exist.
+- **A, still relevant**: the problem is in the HEAD code; each one was confirmed by reading it.
 - **B, may apply elsewhere**: the reported instance is gone or changed, but the same kind of problem is probably still there, or the code identifiers it quotes also occur in other files of HEAD (listed as `also_check`, a hint from a name search).
 - **C, no longer relevant**: fixed, removed, or about text that no longer exists.
-- **D, unclear**: not testable mechanically (mostly review-summary notes without a file) and not checked by hand.
+- **U, unverified**: not yet read against HEAD; nothing is claimed about them.
 
-`basis` says how the verdict was reached: `manual` (I read the HEAD code, see `curation.json`) or `mechanical` (line and identifier comparison). An unchanged line proves the finding was not fixed, not that CodeRabbit was right.
+`basis` is `manual` (I read the HEAD code, see `curation.json`) or `unverified`.
 
 ## Counts
 
 | Class | Major | Minor | Trivial | Other | Total |
 |---|---|---|---|---|---|
-| A_still_relevant | 89 | 322 | 17 | 1 | 429 |
-| B_may_apply_elsewhere | 8 | 24 | 0 | 0 | 32 |
-| C_no_longer_relevant | 17 | 23 | 0 | 0 | 40 |
-| D_unclear | 0 | 38 | 20 | 2 | 60 |
+| A_still_relevant | 71 | 175 | 14 | 0 | 260 |
+| B_may_apply_elsewhere | 2 | 15 | 0 | 0 | 17 |
+| C_no_longer_relevant | 30 | 64 | 1 | 2 | 97 |
+| U_unverified | 11 | 153 | 22 | 1 | 187 |
 
-Checked by hand: 89 findings (18 confirmed relevant, 15 pattern persists, 56 no longer relevant).
+Checked by hand: 374 findings (260 confirmed relevant, 17 pattern persists, 97 no longer relevant).
 
 ## A. Confirmed by reading HEAD
 
+- **Major** `src/appjail/runner.py:115` (PR34:6, HEAD): The re-extraction branch records a snapshot taken after the hash, so a changed AppImage can be accepted without a hash check.
+  - full_check takes a second treecheck.snapshot after re-extraction (line 114) and writes it with the pin, so an image changed after the hash is recorded as verified. Also quoted in: `docs/develop/architecture.md`, `docs/develop/source-tour.md`, `src/appjail/treecheck.py`, `tests/test_treecheck.py`.
+- **Major** `src/appjail/wlproxy.py:509` (PR34:9, HEAD): Close received descriptors when filtering fails.
+  - wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak. Also quoted in: `tests/test_wlproxy.py`.
+- **Major** `.claude/hooks/host_exec_guard.py:430` (PR34:20, HEAD): Resolve write destinations before collapsing parent components.
+  - _classify normalises the path with os.path.normpath before os.path.realpath, so a `link/..` component is collapsed before the symlink is seen. Read at HEAD. Also quoted in: `src/appjail/cmd_open.py`, `src/appjail/grants.py`.
+- **Major** `.claude/hooks/host_exec_guard.py:872` (PR34:22, HEAD): Check substitutions in the directory where Bash runs them.
+  - _check runs _substitutions over the whole text before _commands walks the cd chain, so $(...) bodies are analysed from the starting directory. Also quoted in: `src/appjail/cmd_desktop.py`.
+- **Major** `.claude/hooks/host_exec_guard.py:678` (PR37:3, HEAD): Ask when the `awk` program is not known.
+  - _awk scans the literal argument; a $var program text is scanned unexpanded and AWK_RISK sees only the reference.
+- **Major** `.claude/hooks/host_exec_guard.py:432` (PR34:21, HEAD): Check actual glob destinations before allowing writes.
+  - _classify calls realpath on the unexpanded word; a glob inside a scratch path is not expanded, so a matching directory symlink is not seen.
+- **Major** `.claude/hooks/host_exec_guard.py:748` (PR37:5, HEAD): Apply protected-descendant checks to recursive copies.
+  - _files sets recursive only for mv and rm -r; cp -a or -R into a directory is not treated as recursive, so the protected-descendant check is not applied.
+- **Major** `.claude/hooks/host_exec_guard.py:921` (PR37:9, HEAD): Relative script names resolve from the project root, not the Bash directory.
+  - The hook starts every check with the project root as cwd and keeps nothing between Bash calls, while Claude Code keeps a successful cd.
+- **Major** `.claude/hooks/host_exec_guard.py:223` (PR32:5, v0.7.2): Replace the per-tool denylist for the `READ_ONLY` utilities with exact option allowlists.
+  - sort checks startswith of --compress-program, -o and --output: the abbreviation --out is not matched; uniq has no operand check; READ_ONLY is still a denylist.
+- **Major** `.claude/hooks/host_exec_guard.py:217` (PR32:6, v0.7.2): Check the arguments that Bash will supply to restricted tools.
+  - VARIABLE only matches $NAME and ${NAME}; -${PWD:+delete} stays literal in the argument list and FIND_DENY does not match it. No test uses a parameter-expansion operator.
+- **Major** `.claude/hooks/host_exec_guard.py:250` (PR32:7, v0.7.2): Option matching in the git denylist misses attached values and long-option abbreviations, so those forms still run programs.
+  - _git compares the text before = with GIT_DENY[sub] exactly: attached short values (-x<cmd>) and long-option abbreviations are not matched.
+- **Major** `src/appjail/dbusproxy.py:151` (PR17:6, v0.5.0): Owner lookup errors make the launch check fail open.
+  - bus_owners treats any non-zero GetNameOwner exit as no owner (found = [] when returncode != 0), including a timeout or error reply. Also quoted in: `docs/develop/source-tour.md`, `tests/compositors/shared_connection.py`, `tests/test_dbus.py`.
+- **Major** `src/appjail/audiomode.py:54` (PR17:1, v0.5.0): Parse the Unix socket table without strict text decoding.
+  - host_server reads /proc/net/unix with read_text() (strict UTF-8) and catches only OSError; UnicodeDecodeError would propagate. Also quoted in: `docs/decisions/desktop/pulseaudio.md`, `src/appjail/cmd_index.py`, `src/appjail/gui/drawn.py`, `tests/pulseserver/measure.py`.
+- **Major** `src/appjail/dbusproxy.py:163` (PR17:7, v0.5.0): Owned names that also appear in `dbus_filter` skip the shared-owner check.
+  - check_owners adds owned names to granted only when they are not in dbus_filter, while rules still emits --own for them, so the shared-owner check can be skipped for a name granted both ways. Also quoted in: `docs/develop/source-tour.md`, `tests/compositors/shared_connection.py`, `tests/test_dbus.py`.
+- **Major** `src/appjail/permargs.py:101` (PR17:9, v0.5.0): `perms --deny mic` saves a pulse-mode app without disclosing that capture stays available.
+  - Same code as PR17:67: the warning is skipped when the app was already in pulse mode.
 - **Major** `src/appjail/cmd_index.py:23` (PR5:2, v0.2.1): Quote the catalog URL in the printed `appjail add` command.
   - cmd_index.add_hint prints `appjail add --url <target>` with the catalog's text unquoted; a catalog is untrusted and a terminal user may paste the line.
 - **Major** `.claude/hooks/host_exec_guard.py:262` (PR32:8, v0.7.2): Attached short-option values bypass the `gh api` read-only check.
@@ -30,101 +60,488 @@ Checked by hand: 89 findings (18 confirmed relevant, 15 pattern persists, 56 no 
   - main() has no try/except: an unexpected exception exits non-zero without a deny decision, and a non-blocking hook error lets the command run. Also quoted in: `src/appjail/catalog.py`, `src/appjail/cmd_desktop.py`, `src/appjail/seccomp.py`.
 - **Major** `.claude/hooks/host_exec_guard.py:26` (PR32:0, v0.7.2): Deny a second positional operand for `uniq`. Without that check, `uniq` can write files outside the scratch directory.
   - uniq is in READ_ONLY and host_exec_guard.py has no uniq operand check (only sort, printf, find, rg, tree): `uniq in ~/.bashrc` is not stopped.
+- **Major** `src/appjail/install.py:147` (PR35:8, HEAD): Verify the image after taking the metadata that will be cached.
+  - swap_in takes treecheck.snapshot after the image and tree are in place, with the image hashed earlier by the caller; a change between that hash and the snapshot is recorded as verified.
+- **Major** `src/appjail/appimage.py:75` (PR35:6, HEAD): The metadata check can miss changes made through a shared mapping after a full check.
+  - The tree check trusts ctime for writes through a shared mapping, which POSIX does not guarantee to update at once; documented as a guarantee in docs/decisions/isolation/tree-check.md. Also quoted in: `docs/develop/architecture.md`, `docs/develop/performance-evidence.md`, `src/appjail/treecheck.py`, `tests/test_camera.py`.
+- **Major** `src/appjail/runner.py:90` (PR35:9, HEAD): A failed `verify` leaves a record that lets later starts skip the pin check.
+  - full_check raises RunError on a pin mismatch before touching the check record and cmd_verify does nothing more, so the metadata record survives a failed verify until FULL_CHECK_INTERVAL. Also quoted in: `src/appjail/treecheck.py`, `tests/test_treecheck.py`.
+- **Major** `src/appjail/updater.py:31` (PR1:15, v0.1.0): Give distinct digestless assets separate quarantine clocks.
+  - candidate_key for a digestless asset is tag, publication time and size, so two same-size assets of one release share a quarantine.
+- **Major** `src/appjail/cmd_apps.py:157` (PR1:23, v0.1.0): Prevent permission edits and updates from overwriting each other.
+  - cmd_perms dumps the manifest it loaded before the confirmation, with no app_lock and no re-read, so an update that lands in between is overwritten (and the reverse for update). Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`.
+- **Major** `src/appjail/history.py:55` (PR1:33, v0.1.0): Keep unrelated manifest edits out of AppJail's history commits.
+  - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
+- **Major** `src/appjail/indexstore.py:193` (PR5:5, v0.2.1): Preserve the displaced catalog until rollback commits.
+  - indexstore.rollback writes current.json with the previous catalog before previous.json; an interruption between the two leaves two copies of the older catalog.
+- **Major** `src/appjail/gui/worker.py:30` (PR8:10, v0.3.0): Preserve foreground commands when the window closes.
+  - App.close destroys the root at once and the command thread is a daemon thread, so a command running when the window closes is cut off in the middle.
+- **Major** `src/appjail/indexstore.py:24` (PR8:12, v0.3.0): Migrate existing sources before reserving `appjail-db`.
+  - sources() raises IndexProblem for a registered source named appjail-db, so a saved registration of that name from an older version breaks every index command; there is no migration. Affects only users who had used that name.
+- **Major** `tests/test_runner_jail.py:130` (PR18:8, v0.6.0): Restrict cleanup to directories that this fixture created.
+  - The drive fixture removes /run/media/USER recursively whenever /run/media existed before, not only the PHOTOS mount it made. Also quoted in: `docs/decisions/desktop/audio-graph.md`, `docs/decisions/desktop/icons.md`, `docs/guide/files.md`, `tests/test_manifest.py`.
+- **Major** `src/appjail/cmd_open.py:22` (PR6:6, v0.2.0): Preserve the selected file when resolving symlinks.
+  - file_spec still uses os.path.normpath on the joined path, which collapses link/.. lexically before binding.
+- **Major** `src/appjail/fetcher.py:152` (PR4:21, v0.2.0): Do not treat a changed strong ETag as current based only on samples.
+  - probe returns installed when size and sampled chunks match, and refresh_validators then stores the new ETag; a change outside the sampled windows is hidden from later 304 checks. Read cmd_updateimage.probe. Also quoted in: `src/appjail/cmd_updateimage.py`.
+- **Major** `src/appjail/fetcher.py:157` (PR4:22, v0.2.0): Scope `304` responses to the resource that supplied the validator.
+  - check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag.
+- **Major** `src/appjail/fetcher.py:174` (PR4:23, v0.2.0): Bind all fingerprint samples to one HTTP representation.
+  - check() reads the first range and later ranges with separate requests and no If-Range or ETag comparison between them.
+- **Major** `src/appjail/indexstore.py:100` (PR6:15, v0.2.0): Serialize registry read-modify-write operations.
+  - register and unregister read sources.json, change it and write it back with no inter-process lock.
+- **Major** `src/appjail/manifest.py:163` (PR6:17, v0.2.0): Upgrading makes existing app manifests unloadable.
+  - manifest.loads rejects a source without a kind prefix; manifests of earlier releases (source = "owner/repo") fail to load, with no migration. Only upgrades from before v0.2 are affected.
+- **Major** `native/wlfilter/wlfilter.cpp:791` (PR36:6, HEAD): Close received descriptors if filtering fails.
+  - wlfilter.cpp ready() and salvage() hold the received descriptors in a local std::vector<int>; when filter.requests or events throws Closed, the vector is destroyed without closing them.
+- **Major** `src/appjail/wlproxy.py:416` (PR34:8, HEAD): A full compositor backlog can stall the whole proxy loop.
+  - wlproxy creates the upstream socket in blocking mode and connect()s before setblocking(False), so a full compositor backlog blocks the proxy loop. Also quoted in: `src/appjail/relay.py`, `src/appjail/store.py`.
+- **Major** `tests/test_wlproxy.py:445` (PR34:19, HEAD): Bound the readiness wait and clean up on startup failure.
+  - start_proxy in tests/test_wlproxy.py asserts the ready byte with an unbounded os.read before the try/finally.
+- **Major** `src/appjail/treecheck.py:44` (PR35:11, HEAD): Bound the timestamp-guard wait.
+  - treecheck.snapshot sleeps wait/1e9 seconds with no cap; a ctime a day ahead (clock set back) sleeps about a day under the app lock, for up to three rounds.
+- **Major** `tests/bench/bench.py:472` (PR34:31, HEAD): Stop the latency benchmark when the peer disconnects.
+  - bench.sync_roundtrips loops on s.recv(4096) and appends without checking for b"", so a proxy that exits makes it spin forever.
+- **Major** `tests/compositors/proxy.py:282` (PR36:39, HEAD): Keep the unfiltered control from invalidating the proxy trial.
+  - The recorded survey flow still runs probe.functional on the full socket (the control) before the proxy sockets, and records passed for both implementations (read tests/compositors/proxy.py).
+- **Major** `tests/bench/bench.py:137` (PR34:28, HEAD): Vary and record the order of competing benchmarks.
+  - bench runs direct, python and cpp in one fixed order against the same server.
+- **Major** `tests/bench/bench.py:542` (PR34:32, HEAD): Put the filter readiness wait inside a bounded cleanup scope.
+  - bench's proxy context manager reads the ready byte with os.read before the try/finally.
+- **Major** `tests/wlsynth.py:313` (PR36:22, HEAD): Contain synthetic decode failures to the affected connection.
+  - wlsynth Server._message unpacks bodies with struct unpack_from and nothing in serve contains struct.error, so one mutated client stops the synthetic compositor.
+- **Minor** `src/appjail/wlproxy.py:198` (PR36:33, HEAD): Reject a reused object ID before `_track` changes the recorded type.
+  - _bind calls self._track(new, "gtk_shell1") with no check that new is unused, unlike the other tracked kinds. Also quoted in: `docs/compositor-assessment/results-debian-13.json`, `docs/compositor-assessment/results-ubuntu-26.04.json`, `tests/bench/bench.py`.
+- **Major** `tests/compositors/proxy_report.py:36` (PR36:35, HEAD): Handle the string form of `attacks`.
+  - proxy_report.row calls (py.get("attacks") or {}).items() and fails on the string "the compositor had ended".
+- **Major** `tests/wlsynth.py:194` (PR36:43, HEAD): Wake the selector for pauses that have already expired.
+  - serve builds waits only from pauses with paused_until > now, so a pause that expires between the check and the select is not woken.
+- **Major** `src/appjail/jail.py:122` (PR1:10, v0.1.0): Handle launcher death before the watchdog opens the FIFO.
+  - The Lifeline watchdog is `cat < fifo`; the open blocks until a writer exists, so a launcher that dies after spawning pasta but before the watcher opens the FIFO leaves the jail running. The launcher opens the FIFO read-write at creation, but the watcher still starts later inside the namespace.
+- **Major** `src/appjail/cmd_update.py:64` (PR1:29, v0.1.0): Allow a digestless candidate to prove tier 1 after download.
+  - update_github sets attested only when the asset has a GitHub digest and has_attestation succeeds, then blocks a tier 1 app before any download; a digestless candidate cannot prove tier 1 after download as add does. Also quoted in: `docs/decisions/deferred.md`, `docs/develop/architecture.md`, `docs/develop/source-tour.md`, `src/appjail/updater.py`.
+- **Minor** `src/appjail/cmd_apps.py:101` (PR8:1, v0.3.0): Attempt permission-store cleanup separately from document cleanup.
+  - revoke_portal_grants runs revoke_documents and forget_permissions in one try; a failure in the first skips the second.
+- **Major** `src/appjail/gui/app.py:103` (PR8:6, v0.3.0): Limit the output processed in each poll.
+  - App._drain loops while the queue is not empty with no bound, and _poll calls it for every queue before rescheduling.
+- **Major** `src/appjail/gui/apps.py:37` (PR8:7, v0.3.0): Handle invalid UTF-8 as an unreadable manifest.
+  - apps.card catches ManifestError and OSError; manifest.load can raise UnicodeDecodeError, which is neither. Also quoted in: `src/appjail/cmd_index.py`, `src/appjail/fetcher.py`, `src/appjail/gui/drawn.py`.
+- **Major** `src/appjail/gui/worker.py:41` (PR8:11, v0.3.0): Keep the output reader alive after the GUI closes.
+  - spawn_detached gives the app a pipe to the GUI process; the pump is a daemon thread and the pipe closes with the GUI, so a later write from the app gets SIGPIPE.
+- **Major** `src/appjail/linger.py:31` (PR12:2, v0.3.4): Keep unreaped processes in the lifetime check.
+  - linger's live() skips zombie entries and reads /proc once per round, so a child forked between the listing and the stat is not seen. Also quoted in: `tests/test_devel.py`.
+- **Major** `src/appjail/jail.py:274` (PR16:7, v0.4.0): Keep timeout monitoring active until output capture finishes.
+  - supervise leaves the monitor loop when the leader exits and joins the readers for 5 s only; a descendant holding the pipes open is neither killed nor limited afterwards.
+- **Minor** `src/appjail/jail.py:31` (PR18:4, v0.6.0): Narrow the `/etc/pki` bind to trust-store paths. The full tree exposes host private keys to network-enabled apps.
+  - etc_args still binds /etc/pki as a whole read-only (checked in jail.py etc binds). Also quoted in: `src/appjail/attest.py`, `src/appjail/runtimejail.py`.
+- **Major** `src/appjail/cmd_open.py:85` (PR30:29, v0.7.0): Make the relay decision atomic with launch ownership.
+  - cmd_open sends links only if relay.send finds a FIFO; runner.launch then starts the app even when relay.serving yields None because another launch won the FIFO, so two simultaneous link opens can start two instances.
+- **Major** `tests/test_limits.py:225` (PR30:37, v0.7.0): Bound the memory workload even when the scope does not enforce the limit.
+  - The HOG workload appends 8 MiB blocks in an endless loop.
+- **Major** `tests/test_relay_stress.py:249` (PR30:45, v0.7.0): Close the reader and reap the workers when the driver fails.
+  - test_many_writers_never_interleave_a_line asserts the deadline inside the loop, before os.close(rd) and finish().
+- **Major** `tests/test_relay_stress.py:478` (PR30:47, v0.7.0): Apply a deadline to FIFO opens and writes.
+  - The relay stress tests open the FIFO with a blocking os.open(fifo, O_WRONLY) and write with no deadline.
+- **Major** `tests/test_relay_stress.py:503` (PR30:48, v0.7.0): Reap the long-lived helpers after the stress test.
+  - test_helpers_that_never_exit starts helpers that exec sleep 300 and the test terminates only the supervisor.
+- **Major** `tests/test_relay_stress.py:556` (PR30:49, v0.7.0): Signal only the relay owned by this test.
+  - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
+- **Major** `tests/test_relay.py:93` (PR30:51, v0.7.0): Bound the wait for the supervisor to open the FIFO.
+  - test_relay.push opens the FIFO with a blocking os.open(fifo, O_WRONLY). Also quoted in: `src/appjail/relay.py`, `src/appjail/runtimejail.py`.
+- **Minor** `src/appjail/gui/drawn.py:44` (PR33:1, v0.7.3): Bound the uncompressed size of archive members before `_open` and `_stored` read them.
+  - drawn._open reads the stamp and _stored reads members with ZipFile.read, which decompresses without a bound. The archive ships inside the package, so only a damaged install is exposed.
+- **Major** `src/appjail/cmd_updateimage.py:252` (PR4:16, v0.2.0): Enforce quarantine after a successful `--verify` comparison.
+  - download_and_decide calls conclude as soon as a full download matches the pending digest, which --verify can reach before the quarantine is over.
+- **Major** `src/appjail/indexstore.py:58` (PR4:33, v0.2.0): Reserve the registry filenames as source names.
+  - SOURCE_RE accepts names such as sources.json, which collides with the registry file (source directories and registry share index/). The .new temporary name of the report is no longer used, but the namespace is still shared. Also quoted in: `src/appjail/termfilter.py`, `tests/test_cmd_index.py`.
+- **Major** `src/appjail/cmd_addimage.py:68` (PR4:6, v0.2.0): Enforce the local file limit while copying.
+  - add --file and update --file copy with shutil.copyfile and compare sizes afterwards; the staging filesystem is filled before the check.
+- **Major** `src/appjail/grants.py:161` (PR17:8, v0.5.0): Keep a repair path for newly refused grants.
+  - manifest.load validates grants strictly before cmd_perms applies --rm-dir, so a newly refused directory cannot be removed with perms (same cause as PR12:1).
+- **Major** `src/appjail/runner.py:249` (PR17:10, v0.5.0): Use the audio fallback when the private daemon cannot start.
+  - PrivateAudio starts the daemons with subprocess.Popen and only AudioUnavailable is caught by runner; an OSError from Popen is not translated. Also quoted in: `src/appjail/audiojail.py`, `tests/test_audiojail.py`.
+- **Major** `src/appjail/wayland.py:204` (PR17:12, v0.5.0): Restore the timeout before connecting.
+  - wayland._connect calls sock.connect before _list sets the timeout, so a full compositor backlog blocks the connect.
+- **Minor** `.githooks/forbidden-patterns:10` (PR17:47, v0.5.0): Reject home paths that start with nonletters.
+  - forbidden-patterns still requires a letter after /home/ and /Users/, so /home/12345/x passes both the hook and CI.
 - **Major** `src/appjail/cmd_portals.py:26` (PR3:2, v0.1.2): Allow grant cleanup after app removal.
   - cmd_portals still aborts with `unknown app` when the manifest is gone, so grants of a removed app cannot be revoked. Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_apps.py`.
 - **Major** `src/appjail/grants.py:91` (PR12:1, v0.3.4): Allow users to remove newly refused grants.
   - cmd_perms loads the manifest with manifest.load, which validates strictly before any change, so a newly refused grant cannot be removed with perms (same for PR8:5, PR8:18, PR12:5, PR18:13, PR16:11). Read the loader, did not run it.
+- **Minor** `.github/scripts/commit_hygiene.py:29` (PR17:19, v0.5.0): Do not exempt personal addresses that contain `noreply`.
+  - Both the hook (grep -viF noreply) and commit_hygiene.problems (noreply anywhere in the address) accept a personal address that merely contains noreply. Also quoted in: `.github/workflows/bump-tools.yml`, `tests/test_commit_hygiene.py`.
+- **Minor** `tests/survey/sigformat.py:74` (PR34:39, HEAD): Classify the same release that the survey selected.
+  - sigformat.py takes the first release with a small signature asset, not the release signatures.survey chose.
+- **Minor** `tests/survey/signatures.py:120` (PR34:42, HEAD): Check the attestation list before recording presence.
+  - survey/signatures.py sets attested True for any 200 answer without reading the attestations list.
+- **Minor** `native/wlfilter/wlfilter.cpp:687` (PR34:3, HEAD): Bind refusals can send descriptors from an incomplete upstream event.
+  - Side::put moves held descriptors into the chunk of any non-empty data, including the error message queued by drop, so the app receives descriptors that the error does not define.
+- **Minor** `src/appjail/treecheck.py:73` (PR34:27, HEAD): Mapped writes can bypass the metadata check.
+  - Same limit as PR35:6: the metadata check trusts ctime and a shared writable mapping can change content without it. Also quoted in: `docs/develop/architecture.md`, `docs/develop/performance-evidence.md`, `tests/test_camera.py`, `tests/test_treecheck.py`.
+- **Minor** `tests/vm/provision.sh:55` (PR34:48, HEAD): Record the inputs consumed by provisioning.
+  - provision.sh writes provision_stamp at the end, so a pin changed during provisioning is recorded as installed.
+- **Minor** `src/appjail/catalog.py:129` (PR5:1, v0.2.1): Do not truncate source identifiers before validation.
+  - catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text. Also quoted in: `src/appjail/wayland.py`, `src/appjail/wlproxy.py`.
+- **Minor** `src/appjail/desktop.py:384` (PR8:4, v0.3.0): Protect an existing icon before replacing or deleting it.
+  - install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours. Also quoted in: `src/appjail/gui/__init__.py`.
+- **Minor** `tests/test_cmd_index.py:141` (PR8:14, v0.3.0): Record the selected commit for an unchanged catalog.
+  - review_and_install returns "current" when the digest equals the installed one and does not record the new commit. Also quoted in: `src/appjail/cmd_index.py`.
+- **Minor** `src/appjail/cmd_open.py:47` (PR30:28, v0.7.0): Preserve filename bytes when decoding file URLs.
+  - classify decodes file: URLs with urllib.parse.unquote, which replaces invalid UTF-8 with U+FFFD instead of preserving the bytes. Also quoted in: `src/appjail/cmd_addimage.py`.
+- **Minor** `src/appjail/relay.py:92` (PR30:30, v0.7.0): Preserve accepted link bytes when decoding the FIFO.
+  - relay decodes FIFO lines with decode("utf-8", "replace") while send encodes with surrogateescape. Also quoted in: `src/appjail/appimage.py`, `src/appjail/grants.py`.
+- **Minor** `tests/test_relay_stress.py:121` (PR30:42, v0.7.0): Check the original bytes at helper delivery, not just at the FIFO.
+  - The agreement test decodes the line with replace and compares only acceptance, not the bytes the helper would receive.
+- **Minor** `tests/vm/fetch.sh:19` (PR33:5, v0.7.3): Reject oversized files before replacing the host copy.
+  - tests/vm/fetch.sh reads head -c $MAX (not MAX+1), so an oversized file is truncated and still passes the magic check.
+- **Minor** `tests/vm/fetch.sh:36` (PR33:6, v0.7.3): A `GUESTDIR` that starts with `-` makes the remote `find` run actions.
+  - The GUESTDIR check allows a leading dash and the value goes unquoted into the remote find. Also quoted in: `docs/develop/testing.md`, `tests/vm/provision.sh`.
+- **Minor** `src/appjail/cmd_updateimage.py:107` (PR4:15, v0.2.0): A plain file update can replace a tier 4 app after a concurrent promotion.
+  - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`.
+- **Minor** `src/appjail/cmd_update.py:145` (PR17:5, v0.5.0): Pass the changed pattern to the installation context.
+  - update_github builds UpdateRun(m) before apply_pattern, so run.m keeps the old pattern and install_release records it again. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/services.py`.
+- **Minor** `tests/test_cmd_index.py:374` (PR5:7, v0.2.1): An interrupted install can replace the rollback catalog.
+  - indexstore.install copies current.json to previous.json whenever state names a current catalog; after an interruption at the state write, current.json already holds the new catalog.
+- **Minor** `src/appjail/gui/dialogs.py:274` (PR18:3, v0.6.0): Preserve trailing spaces in environment values.
+  - ListEditor.add strips the whole entry, so trailing spaces in an environment value are lost.
 - **Major** (review summary, no file) (PR5:8, v0.2.1): An accepted catalog publisher can supply a URL that passes the HTTPS checks but has meaning to a shell. Search
   - Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
 - **Major** (review summary, no file) (PR32:14, v0.7.2): The documented review step is not enforced by the script gate. The hook accepts a tracked launcher that matche
   - The hook only compares a repository script with HEAD; nothing records who reviewed that revision, and the agent can commit if permissions allow.
 - **Major** (review summary, no file) (PR32:15, v0.7.2): The guard checks the script in the project checkout before Bash executes the request, but does not bind that c
   - The script check is made on the command text before Bash runs; an earlier part of the same command can still change what runs (checked by reading tracked_unmodified and _script).
+- **Minor** `native/wlfilter/wlfilter.cpp:640` (PR34:2, HEAD): Set the upstream socket to nonblocking before `connect`, or a full compositor queue stalls the relay.
+  - accept_one connects the upstream socket in blocking mode (line 640) and sets O_NONBLOCK afterwards (line 646). Also quoted in: `src/appjail/relay.py`, `src/appjail/runtimejail.py`.
+- **Minor** `src/appjail/wayland.py:473` (PR34:7, HEAD): Close `ready_r` when startup fails.
+  - wayland.Proxy start allocates ready_r after the listener and pipe, and only the select block closes it; an exception from seccomp.open_fd or argument building before that leaks it. Also quoted in: `src/appjail/dbusproxy.py`, `tests/bench/bench.py`, `tests/test_wlproxy.py`.
+- **Minor** `tests/test_wlproxy_synth.py:52` (PR34:11, HEAD): A failed native build blocks the Python synthetic tests.
+  - The impl fixture requests the session-scoped native fixture for both params, so a failed build errors the Python cases too. Also quoted in: `src/appjail/relay.py`, `tests/compositors/clipboard.py`, `tests/wlsynth.py`.
+- **Minor** `tests/test_wlproxy_synth.py:103` (PR34:12, HEAD): Give each descriptor a distinct identity in the order tests.
+  - fds_of records os.fstat(fd).st_ino for both ends of each pipe; the two ends of a pipe share one inode, so a swapped pair is not detected. Also quoted in: `src/appjail/appimage.py`, `src/appjail/reopen.py`.
+- **Minor** `tests/test_wlproxy_synth.py:485` (PR34:13, HEAD): Verify that the flood reaches the proxy before testing hangup.
+  - The flood and hangup commands are sent in one slow.send, so the synthetic server may clear the queue when it closes before anything is backed up. Also quoted in: `tests/wlsynth.py`.
+- **Minor** `tests/test_wlproxy_synth.py:703` (PR34:16, HEAD): Preserve the events from the first wait in the socket parity test.
+  - The parity test reads c.closed() after the first wait and uses c.last, which closed() has reset.
+- **Minor** `tests/test_wlproxy.py:300` (PR34:17, HEAD): Keep every byte when splitting fuzz inputs.
+  - The fuzz test slices data[i:i+randint(1,64)] but advances by 64, so bytes are dropped.
+- **Minor** `tests/test_wlproxy.py:425` (PR34:18, HEAD): Wait for a complete sync response before parsing it.
+  - test_wlproxy's sync helper parses frames from a partial stream whenever the length is a multiple of 4.
+- **Minor** `tests/compositors/proxy_report.py:41` (PR34:35, HEAD): Check the proxied focus status before reading its verdict.
+  - proxy_report.row reads py["focus"]["steals_focus"] when only focus_direct was checked, which raises KeyError for an untestable proxied focus.
+- **Minor** `tests/compositors/proxy_report.py:48` (PR34:36, HEAD): Do not attribute every synthetic error to the compositor.
+  - proxy_report.row prints "compositor broken even straight" for any status starting with error, including a proxy-stage error.
+- **Minor** `tests/survey/sigformat.py:77` (PR34:40, HEAD): Inspect every eligible signature asset.
+  - sigformat.py inspects assets[:2] of the matching signature assets.
+- **Minor** `tests/survey/signatures.py:122` (PR34:43, HEAD): Preserve survey results when an attestation request fails.
+  - The attestation lookup catches only HTTPError, so a URLError or timeout stops the script before the JSON is written. Also quoted in: `docs/compositor-assessment/proxy-synth-debian-13.json`, `docs/compositor-assessment/proxy-synth-ubuntu-26.04.json`, `src/appjail/fetcher.py`, `tests/test_fetcher_url.py`.
+- **Minor** `tests/vm/test-guests.sh:105` (PR34:49, HEAD): Pre-created guests can start provisioning before cloud-init finishes.
+  - test-guests.sh waits for cloud-init only when the guest was freshly created in this run.
+- **Minor** `tests/compositors/synth.py:74` (PR34:10, HEAD): Preserve the completed frame count when a worker fails.
+  - synth.py appends None to frames when a worker fails, losing the completed count.
+- **Minor** `tests/test_wlproxy_synth.py:517` (PR34:14, HEAD): The refused-client check can read after the proxy drops the error.
+  - The latency check bounds each round trip, not the sum, against the proxy's two-second drain grace.
+- **Minor** `tests/test_wlproxy_synth.py:617` (PR34:15, HEAD): Run all four malformed-client cases in the concurrent test.
+  - In the concurrent test bad() runs only for i divisible by six, so kind = i % 4 is always 0 or 2.
+- **Minor** `.claude/hooks/host_exec_guard.py:900` (PR34:23, HEAD): Ask when Git cannot start.
+  - tracked_unmodified.git() calls subprocess.run without catching OSError; a missing git escapes check().
+- **Minor** `tests/bench/bench.py:353` (PR34:29, HEAD): Do not report a buffer attachment as a first frame.
+  - FirstFrame prints "frame" on wl_surface.attach, before any commit.
+- **Minor** `tests/bench/bench.py:459` (PR34:30, HEAD): Do not report proxy CPU for a client that exits early.
+  - bench.client_cpu sleeps the interval and ignores the client's exit status.
+- **Minor** `tests/bench/bench.py:667` (PR34:33, HEAD): Count returned descriptors before crediting a transfer.
+  - fd_echoes asserts only that window echoes came back and credits the whole window without counting descriptors.
+- **Minor** `tests/bench/bench.py:858` (PR34:34, HEAD): A `metadata` benchmark sample can include a full hash after a timed-out full run.
+  - bench_window drops no check record between samples in metadata mode, so a sample after a timed-out full run can include a full hash (read the loop; the record is removed only by first_frame in full mode). Also quoted in: `docs/develop/architecture.md`, `docs/develop/performance-evidence.md`, `docs/develop/source-tour.md`, `docs/develop/tree-check-design.md`.
+- **Minor** `tests/compositors/proxy.py:314` (PR34:38, HEAD): Include registry-reader agreement in the assessment outcome.
+  - passed() in tests/compositors/proxy.py ignores wayland_info_agrees.
+- **Minor** `tests/survey/signatures.py:36` (PR34:41, HEAD): Support authentication for the documented larger survey.
+  - survey/signatures.py never reads GITHUB_TOKEN or sends Authorization. Also quoted in: `src/appjail/github.py`, `tests/test_attest.py`.
+- **Minor** `tests/test_treecheck.py:272` (PR34:47, HEAD): Ensure that the test changes the root mode.
+  - The metadata test chmods the new directory to 0700, which is its mode under umask 077.
+- **Minor** `src/appjail/cmd_verify.py:29` (PR35:7, HEAD): Extraction timeouts stop bulk verification.
+  - cmd_verify catches RunError, ManifestError and OSError; JailError from an extraction timeout is not caught and ends the loop. Also quoted in: `src/appjail/cli.py`, `tests/test_treecheck.py`.
+- **Minor** `tests/bench/bench.py:345` (PR35:12, HEAD): `FirstFrame` keeps destroyed surface IDs, so a reused ID can record a false first frame.
+  - FirstFrame never removes destroyed surface ids, so a reused id is still treated as a surface. Also quoted in: `tests/compositors/synth.py`.
+- **Minor** `tests/vm/test-guests.sh:28` (PR35:14, HEAD): Reject duplicate guest names before preparing guests.
+  - test-guests.sh collects guest names without rejecting duplicates.
+- **Minor** `native/wlfilter/Makefile:12` (PR36:0, HEAD): Keep the native build output path intact.
+  - native/wlfilter/Makefile uses $(OUT) as a target, so an OUT path containing a space is split.
+- **Minor** `native/wlfilter/wlfilter.cpp:406` (PR36:1, HEAD): Keep a closed stderr pipe from terminating the proxy.
+  - log_line writes to fd 2 with write() and the proxy does not ignore SIGPIPE, so a closed stderr pipe terminates it. Also quoted in: `tests/test_wlproxy_synth.py`.
+- **Minor** `native/wlfilter/wlfilter.cpp:675` (PR36:3, HEAD): Do not record an event mask that epoll rejected.
+  - Proxy::watch ignores the result of epoll_ctl and stores the wanted mask in s.events regardless.
+- **Minor** `native/wlfilter/wlfilter.cpp:766` (PR36:4, HEAD): Shutdown salvage does not enforce the queued descriptor budget.
+  - salvage limits keep.held but not queued_fds, and Side::put moves held descriptors into the queue. Also quoted in: `src/appjail/wlproxy.py`, `tests/test_wlproxy.py`.
+- **Minor** `native/wlfilter/wlfilter.cpp:777` (PR36:5, HEAD): Check the drain deadline before writing.
+  - ready() flushes a draining side before any deadline check; the sweep runs separately in serve().
+- **Minor** `native/wlfilter/wlfilter.cpp:852` (PR36:7, HEAD): Report readiness only after epoll setup succeeds.
+  - The Proxy constructor does not check epoll_create1 or the spare socket, and main writes the ready byte after construction only.
+- **Minor** `tests/test_wlproxy_synth.py:147` (PR36:14, HEAD): Close test-owned descriptors when an assertion fails.
+  - The descriptor test closes its pipes after the assertions, not in a finally block.
+- **Minor** `tests/wlsynth.py:316` (PR36:23, HEAD): Stop dispatching requests as soon as `PAUSE` takes effect.
+  - _read dispatches every message of the buffer and stops only on eof or closing, not when PAUSE sets a deadline. Also quoted in: `src/appjail/wlproxy.py`, `tests/bench/bench.py`.
+- **Minor** `tests/wlsynth.py:449` (PR36:24, HEAD): Partial writes in `Peer.send` drop bytes from timed sockets.
+  - Peer.send ignores the return value of sendmsg. Also quoted in: `src/appjail/wayland.py`, `src/appjail/wlproxy.py`.
+- **Minor** `tests/wlsynth.py:583` (PR36:25, HEAD): Clean up when the proxy fails to start.
+  - The wlsynth proxy context manager reads the ready byte with os.read before any cleanup and raises from __enter__ without calling __exit__. Also quoted in: `tests/bench/bench.py`, `tests/test_wlproxy.py`.
+- **Minor** `tests/wlsynth.py:832` (PR36:26, HEAD): Release the window's memfd on failure paths.
+  - Window.__init__ allocates the memfd and raises on a missing configure without closing it. Also quoted in: `tests/test_wlproxy.py`.
+- **Minor** `tests/compositors/proxy.py:205` (PR36:38, HEAD): Do not report skipped focus trials as blocked requests.
+  - focus() returns status ok with steals_focus false even when every step was untestable.
+- **Minor** `tests/compositors/proxy.py:317` (PR36:40, HEAD): Keep unexecuted attack checks out of a positive verdict.
+  - When the compositor has ended, attacks is a string; passed() skips it (isinstance dict) and can return True.
+- **Minor** `tests/compositors/synth.py:107` (PR36:41, HEAD): Gate `gtk_surface1.release` on the negotiated version.
+  - synth.py sends gtk_surface1 opcode 5 whenever gtk_shell1 exists, without checking the negotiated version.
+- **Minor** `.claude/hooks/host_exec_guard.py:303` (PR37:0, HEAD): Keep quoted punctuation in the argument.
+  - _tokens treats any token made only of punctuation characters as operators after shlex has removed the quotes, so a quoted () argument becomes two operators (fails closed: a denial).
+- **Minor** `.claude/hooks/host_exec_guard.py:372` (PR37:1, HEAD): Preserve `&&` across a continuation newline.
+  - After && the continuation newline is a separate token, so before is a newline and the cwd chain from cd is dropped (fails closed: an extra prompt or denial).
+- **Minor** `.claude/hooks/host_exec_guard.py:699` (PR37:4, HEAD): Check the extraction directory specified by `--directory`.
+  - _tar reads only -C for the extraction directory, not --directory.
+- **Minor** `.claude/hooks/host_exec_guard.py:882` (PR37:7, HEAD): Preserve the inherited working directory at subshell entry.
+  - At ( the next command has before equal to ( which is not in continues, so the chain cwd is cleared inside the subshell (an extra prompt).
+- **Minor** `.claude/hooks/host_exec_guard.py:906` (PR37:8, HEAD): Do not prompt when only a tracked script's timestamp changes.
+  - tracked_unmodified uses git diff-index --name-only HEAD, which lists stat-dirty files whose content is unchanged (an extra prompt).
+- **Minor** `src/appjail/github.py:180` (PR1:9, v0.1.0): Accept slash-containing release tags.
+  - TAG_RE allows no slash, so --tag release/1.0 is rejected; the URL is built with urllib.parse.quote(tag), whose default keeps the slash.
+- **Minor** `tests/test_appimage.py:17` (PR1:16, v0.1.0): Gate real extraction tests on `APPJAIL_INTEGRATION`.
+  - HAVE_TOOLS gates the extraction tests on installed tools only, not on APPJAIL_INTEGRATION. Also quoted in: `docs/develop/url-handler-evidence.md`, `tests/vm/packages.txt`.
+- **Minor** `tests/test_dbus.py:151` (PR1:38, v0.1.0): Keep this proxy failure test independent of Bubblewrap.
+  - The proxy failure test monkeypatches PROXY to /bin/false but the proxy is still launched through bwrap.
+- **Minor** `tests/test_e2e.py:43` (PR1:39, v0.1.0): Restore the AppJail environment when installation fails.
+  - The installed fixture sets os.environ before cli.main and deletes the keys only after the yield, so a failed install leaks the paths.
+- **Minor** `tests/test_e2e.py:156` (PR1:40, v0.1.0): Restore the AppImage after the tamper test.
+  - test_tampered_image_is_refused uses the shared installed fixture and the test file does not restore the AppImage.
+- **Minor** `tests/test_portal.py:212` (PR1:42, v0.1.0): Assert that the opted-in call reached the portal.
+  - The opted-in portal test asserts only that AccessDenied is absent, so ServiceUnknown passes. Also quoted in: `docs/guide/dbus.md`, `tests/test_a11y.py`.
+- **Minor** `tests/test_portal.py:261` (PR1:43, v0.1.0): Stop only the GTK backend started for this fixture.
+  - The portal fixture teardown runs pkill -u UID -f xdg-desktop-portal-gtk.
+- **Minor** `tests/test_runner.py:825` (PR1:46, v0.1.0): The startup check can match the Bubblewrap wrapper before the app runs.
+  - _alive matches `sleep MARKER$` with pgrep -f, and the bubblewrap wrapper's command line ends the same way, so it can match before the app runs.
+- **Minor** `tests/test_update_e2e.py:63` (PR1:47, v0.1.0): Fail the end-to-end tests if `runner.prepare` repairs the install.
+  - test_update_e2e calls runner.prepare without an extract callback that fails.
+- **Minor** `tests/test_xwayland_e2e.py:51` (PR1:48, v0.1.0): Restore the environment if the ImageMagick fixture fails.
+  - The ImageMagick fixture sets and deletes os.environ keys around the yield like the e2e fixture.
+- **Minor** `src/appjail/dbusproxy.py:73` (PR8:3, v0.3.0): Include filter allocation in startup cleanup.
+  - ProxyBase.__enter__ calls seccomp.open_fd before the try block, so a failure there leaks the temporary directory and both pipe descriptors.
+- **Minor** `src/appjail/gui/console.py:57` (PR8:9, v0.3.0): Default the GUI menu-entry confirmation to No.
+  - GuiConsole.confirm passes the command's default to the dialog, and cmd_desktop asks with default Yes, which contradicts the No default documented in gui/console.py. docs/decisions/project/gui.md and docs/reference/output.md do not state the Yes default.
+- **Minor** `src/appjail/gui/app.py:380` (PR9:1, v0.3.1): Reject busy submissions before changing pending state.
+  - The Add handler sets names_before_add before self.run, which refuses when busy, so a rejected submission overwrites the pending follow-up.
+- **Minor** `src/appjail/gui/app.py:265` (PR11:1, v0.3.3): Initialize the writable checkbox from the installed entry.
+  - The menu-entry dialog reads the installed state but drops the writable flag (_rw), and the rw checkbox starts unchecked. Also quoted in: `src/appjail/cmd_desktop.py`, `src/appjail/install.py`.
+- **Minor** `src/appjail/gui/apps.py:43` (PR11:2, v0.3.3): Long MIME types are shortened before the GUI submits them.
+  - apps.file_types cleans the MIME lists with a display limit while the CLI accepts types up to 255 characters, so a long type cannot be selected as shown.
+- **Minor** `src/appjail/gui/apps.py:93` (PR14:1, v0.3.6): Empty limit field now shows every catalog match.
+  - search_hits passes 10 ** 9 when the limit field is empty, so an empty field means all matches (the CLI default is 20).
+- **Minor** `src/appjail/gui/apps.py:94` (PR14:2, v0.3.6): Long catalog URLs are cut before they reach Add.
+  - apps.search_hits cleans h.source to 300 characters and the Add form is filled from that value; a longer catalog URL is cut. Also quoted in: `src/appjail/gui/app.py`, `tests/test_gui_icons.py`, `tests/test_gui_smoke.py`.
+- **Minor** `.github/scripts/bump_tools.py:196` (PR16:1, v0.4.0): Continue with the other tool after an update fails.
+  - bump_tools.main calls bump(name) for each tool and bump raises SystemExit for a release without a digest, so the later tool is never checked.
+- **Minor** `tests/test_store.py:33` (PR16:9, v0.4.0): The mode assertion depends on the ambient umask.
+  - test_make_private_gives_every_new_directory_mode_0700 expects 0o755 from mkdir(mode=0o755) which depends on the umask.
+- **Minor** `tests/test_xwayland_e2e.py:86` (PR16:10, v0.4.0): Do not treat every lost X connection as the known segfault.
+  - test_xwayland_e2e skips on any "X connection to :0 broken" in stderr, not only on the known segfault.
+- **Minor** `tests/compositors/cinnamon_dbus.py:36` (PR18:5, v0.6.0): Include the screenshot filename in the GNOME arguments.
+  - The org.gnome.Shell.Screenshot entry has signature bbs but only two arguments, and the filename is inserted only for a None entry.
+- **Minor** `tests/test_camera_portal.py:48` (PR18:6, v0.6.0): A stale socket can make both camera portal tests skip silently.
+  - The camera fixture binds pipewire-0 as a listening socket before the daemons start and then waits for is_socket(), which already holds. Also quoted in: `docs/develop/camera-audio-evidence.md`.
+- **Minor** `.github/scripts/check_platforms.py:82` (PR30:0, v0.7.0): The new-platform issue tells maintainers to pin the runner.
+  - check_platforms still tells maintainers to pin ubuntu-NN.04, against the CLAUDE.md CI rule to keep ubuntu-latest.
+- **Minor** `docs/reference/commands.md:33` (PR30:14, v0.7.0): The `--scheme` row says every granted scheme gets registered.
+  - The --scheme row in reference/commands.md says the entry registers the scheme, without the condition that the app's own entry declares it (only the desktop section has it).
+- **Minor** `docs/understand/principles.md:64` (PR30:27, v0.7.0): Account for the `network_host` permission.
+  - principles.md still says an app's jail is never put on the host network whatever it says, while the same section names the network_host grant.
+- **Minor** `src/appjail/relay.py:177` (PR30:31, v0.7.0): Unlink the link FIFO while the acquisition lock is held.
+  - relay.serving closes its FIFO descriptor and unlinks the path without the acquisition lock.
+- **Minor** `src/appjail/store.py:181` (PR30:32, v0.7.0): Preserve best-effort cleanup for symlinks.
+  - store.remove_tree unlinks a symlink argument without catching OSError, whatever strict is. Also quoted in: `tests/test_appimage.py`.
+- **Minor** `tests/a11y/run.sh:11` (PR30:33, v0.7.0): Check the selected Wayland socket before skipping startup.
+  - tests/a11y/run.sh skips starting weston when any weston process exists, not when the wl-a11y socket exists.
+- **Minor** `tests/hostview/matrix.py:181` (PR30:34, v0.7.0): Relative paths under a host-path working directory are dropped from variant B.
+  - hostview/matrix.py parse_trace drops the directory of AT_FDCWD<dir> and records the bare relative name.
+- **Minor** `tests/hostview/matrix.py:246` (PR30:35, v0.7.0): Retain the app's seccomp filter during measurements.
+  - hostview/matrix.py never passes seccomp_fd to runtime_args.
+- **Minor** `tests/test_limits.py:290` (PR30:38, v0.7.0): Fail the scope cleanup test when `systemctl` fails.
+  - test_a_limit_leaves_no_scope_behind uses only the stdout of systemctl list-units and ignores its exit status. Also quoted in: `tests/pulseserver/measure.py`, `tests/test_relay_stress.py`.
+- **Minor** `tests/test_open.py:73` (PR30:39, v0.7.0): Test query rejection with an existing file.
+  - The query case uses file:///a?x=1, a path that also does not exist.
+- **Minor** `tests/test_private_audio.py:214` (PR30:40, v0.7.0): Compare samples from the same recording interval.
+  - The host reference recorder starts before the jail does, and the comparison uses whole recordings.
+- **Minor** `tests/test_private_audio.py:214` (PR30:41, v0.7.0): Check that the reference recorder captured samples before skipping.
+  - The tests call reference.wait(10) and ignore its status; peak() returns 0 for an empty WAV.
+- **Minor** `tests/test_relay_stress.py:121` (PR30:43, v0.7.0): Check the supervisor's framing limit independently of the host limit.
+  - For a link above MAX_LINK_BYTES the test sets sup = False without asking the supervisor.
+- **Minor** `tests/test_relay_stress.py:229` (PR30:44, v0.7.0): Make the contenders attempt acquisition while the holder is active.
+  - The serialisation test starts contenders with a gate pipe and a 0.5 s holder, so their attempts need not overlap the holder.
+- **Minor** `tests/test_relay_stress.py:265` (PR30:46, v0.7.0): Compare delivered links with the exact links the workers generated.
+  - The workers' links are checked by count and uniqueness (and "z" tails), not against the generated values.
+- **Minor** `tests/test_relay_stress.py:938` (PR30:50, v0.7.0): The flood test never observes task-limit exhaustion.
+  - The flood test asserts only the final delivery, not that any helper launch failed.
+- **Minor** `tests/test_relay.py:182` (PR30:52, v0.7.0): The early-link test relies on timing, not on the marker.
+  - The early-link test queues a link right after thread.start() and relies on the relay's one-second settle, not on a marker.
+- **Minor** `src/appjail/gui/app.py:525` (PR31:1, v0.7.1): Set the focused item before moving keyboard focus into the tree.
+  - The filter entry's Down binding only calls self.tree.focus_set(); no item is focused after _fill_list rebuilds the rows.
+- **Minor** `src/appjail/gui/app.py:664` (PR31:2, v0.7.1): Open the portal dialog after the polling callback returns.
+  - The portals dialog is opened from the done callback that _poll runs, so the next poll is not scheduled until the dialog closes.
+- **Minor** `src/appjail/gui/dialogs.py:375` (PR31:3, v0.7.1): Restore the parent dialog's grab after a nested dialog closes.
+  - dialogs has a single grab_set and no restoration of a parent's grab after a nested dialog closes.
+- **Minor** `tests/test_gui_smoke.py:376` (PR31:5, v0.7.1): Wait for Xvfb readiness instead of sleeping.
+  - The Xvfb fixture sleeps one second and does not poll for readiness.
+- **Minor** `src/appjail/desktop.py:345` (PR33:0, v0.7.3): An icon write failure can stop `add --desktop` and `update`.
+  - install_icon writes the private copy with store.atomic_write; an OSError there is not a DesktopError, so install, install_entry and refresh_after_update do not handle it. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cli.py`, `src/appjail/cmd_add.py`, `src/appjail/cmd_desktop.py`.
+- **Minor** `src/appjail/permargs.py:235` (PR33:2, v0.7.3): Validate the final environment table before installation I/O.
+  - permargs.env_from_args validates each key and value but not the final table size, so check_env_table fails later at check_record, after a download. Also quoted in: `src/appjail/grants.py`, `src/appjail/manifest.py`, `src/appjail/runtimejail.py`.
+- **Minor** `tests/test_cli_update.py:207` (PR33:3, v0.7.3): Assert the installed version in the archived-update test.
+  - test_an_archived_repository_is_noted_and_does_not_block checks the notice and exit status, not that the release was installed.
+- **Minor** `tests/test_private_audio.py:421` (PR33:4, v0.7.3): The settled check can pass on a transient two-node graph.
+  - settled() accepts the first dump that still holds both app nodes (mine <= seen), which the test's own comment says can be a transient state.
+- **Minor** `src/appjail/cmd_updateimage.py:102` (PR4:14, v0.2.0): Check the supplied hash before reporting an identical replacement as current.
+  - update_file with the installed bytes and a different --sha256 prints that it is the installed file and returns current without reporting the hash mismatch.
+- **Minor** `.github/workflows/build-dist.yml:29` (PR4:31, v0.2.0): Normalize the tag before checking the sdist filename.
+  - build-dist.yml compares dist/appjail-${GITHUB_REF_NAME#v}.tar.gz literally; a tag such as v1.0.0-beta.1 builds as 1.0.0b1.
+- **Minor** `src/appjail/index.py:49` (PR4:32, v0.2.0): Add a tiebreaker to the sort key, or `search` raises `TypeError` on case-variant names.
+  - index.search sorts tuples (rank, source name, App); App is a frozen dataclass without ordering, so two case-variant names with the same lowercased rank raise TypeError. Also quoted in: `src/appjail/catalog.py`, `src/appjail/install.py`.
+- **Minor** `src/appjail/catalog.py:119` (PR4:2, v0.2.0): Keep serialized catalogs within the supported document limit.
+  - fetch_text returns catalog.dumps(parse(text)) with indent=1, which can exceed MAX_BYTES for a catalog accepted at the limit, and review_and_install parses it again. Also quoted in: `.github/scripts/check_platforms.py`, `src/appjail/cmd_index.py`.
+- **Minor** `src/appjail/desktop.py:210` (PR4:19, v0.2.0): Read the actual `--rw` option, not a substring of `Exec`.
+  - installed_state decides rw with `" --rw " in line` on the Exec value, which also matches a launcher path containing it. Also quoted in: `src/appjail/cmd_desktop.py`, `src/appjail/install.py`, `tests/test_desktop.py`.
+- **Minor** `src/appjail/imagesrc.py:52` (PR4:24, v0.2.0): A swapped-in FIFO can break `add --file` during the copy.
+  - regular_file checks once; add --file and update --file reopen the path in shutil.copyfile after the prompts, so a replaced file is copied. Also quoted in: `src/appjail/appimage.py`, `src/appjail/cli.py`, `src/appjail/cmd_addimage.py`, `src/appjail/cmd_index.py`.
+- **Minor** `src/appjail/catalog.py:51` (PR6:2, v0.2.0): Reject strings that cannot be encoded as UTF-8.
+  - catalog.parse accepts a JSON \ud800 escape; textsafe.clean keeps it and dumps/encode("utf-8") later raises UnicodeEncodeError, which the index commands do not catch. Also quoted in: `src/appjail/grants.py`, `src/appjail/relay.py`.
+- **Minor** `src/appjail/desktop.py:286` (PR6:12, v0.2.0): Protect icons when the matching entry is not owned.
+  - desktop.remove always calls remove_icons even when the entry is not ours, and install_icon runs before write_entry refuses an unowned entry.
+- **Minor** `src/appjail/audiojail.py:231` (PR17:0, v0.5.0): The final audio check can accept a graph after the Pulse socket is gone.
+  - _look_again accepts a graph when the wanted nodes are present and does not look at the sockets again, which _wait_until_up required. Also quoted in: `src/appjail/runner.py`, `tests/test_audiojail.py`.
+- **Minor** `src/appjail/audiomode.py:108` (PR17:3, v0.5.0): Explicit `audio_mode = pulse` with no Pulse socket gives silent no sound.
+  - resolve returns (PULSE, None) when usable_pulse finds no socket and no refusal reason, so an explicit pulse app with no host Pulse socket runs silently without sound.
+- **Minor** `src/appjail/cmd_addimage.py:114` (PR17:4, v0.5.0): Describe the private-start exception in the download summary.
+  - cmd_addimage still prints "but not to a private network address" while any_guard permits redirects when the start URL is itself private. Also quoted in: `src/appjail/fetcher.py`, `tests/test_fetcher_url.py`.
+- **Minor** `src/appjail/runtimejail.py:300` (PR17:11, v0.5.0): Keep the app launch working when a camera is unplugged.
+  - runtimejail camera binding calls os.stat(node) on nodes found by _capture_nodes with no handling of a node that vanished in between.
+- **Minor** `tests/test_private_audio.py:262` (PR17:15, v0.5.0): Require a readable graph before asserting that no camera is visible.
+  - node_names returns [] when pw-dump output cannot be parsed, so the no-camera assertion can pass without a graph.
+- **Minor** `.githooks/commit-msg:12` (PR17:17, v0.5.0): The commit-msg hook misses forbidden text on `#` lines that CI rejects.
+  - .githooks/commit-msg runs grep -v '^#' on the message before both checks, so a # line kept by -F or --cleanup=verbatim is not checked, while CI sees the whole message.
+- **Minor** `.github/scripts/bump_tools.py:198` (PR17:18, v0.5.0): Report failed branch cleanup instead of promising a retry.
+  - open_pr ignores the result of git push --delete (check=False) and then says the branch was deleted.
+- **Minor** `.github/scripts/commit_hygiene.py:38` (PR17:20, v0.5.0): Commit bodies containing U+0001 bypass the hygiene check.
+  - commit_hygiene.main splits git log output on the \x01 byte, which a commit body may contain. Also quoted in: `.github/scripts/release_notes.py`, `docs/decisions/project/release-notes.md`.
+- **Minor** `docs/understand/principles.md:70` (PR17:42, v0.5.0): State the quarantine exceptions.
+  - principles.md rule 5 still says a new version is held in quarantine without the exceptions of file sources and --quarantine 0.
+- **Minor** `docs/understand/acquisition/jailed-steps.md:39` (PR17:54, v0.5.0): Describe the conditional Content-Length check.
+  - principles.md still says the cap comes with an exact Content-Length.
+- **Minor** `src/appjail/audiojail.py:65` (PR17:66, v0.5.0): Use the same executable paths for detection and startup.
+  - availability accepts any tool found under /usr (including /usr/local/bin) while DAEMONS runs bare names under PATH=/usr/bin:/bin. Also quoted in: `tests/test_audiojail.py`.
+- **Minor** `src/appjail/audiomode.py:108` (PR17:67, v0.5.0): `--deny mic` has no effect in `audio_mode = "pulse"`, and the CLI does not report this.
+  - warn_new_grants warns about the pulse microphone only when the old state was not pulse; perms --deny mic on a pulse app saves mic=False and says nothing (permargs.py line 133). Also quoted in: `src/appjail/cmd_apps.py`, `src/appjail/permargs.py`.
+- **Minor** `src/appjail/cmd_update.py:144` (PR17:68, v0.5.0): Check the selected file before declaring the app current.
+  - is_current still treats the same tag and publication time as the same file when no digest is given, before the new pattern's selection is considered. Also quoted in: `docs/develop/source-tour.md`, `src/appjail/services.py`.
+- **Minor** `tests/compositors/clipboard.py:190` (PR17:117, v0.5.0): Report restricted-socket errors instead of testing the full socket.
+  - clipboard.py suppresses OSError and RunError around the restricted socket and then runs the directions against whatever app remains.
+- **Minor** `tests/compositors/probe.py:100` (PR17:118, v0.5.0): Preserve binary output types when a subprocess fails.
+  - probe.run returns a CompletedProcess with a string stderr on failure even when the caller asked for binary output. Also quoted in: `src/appjail/audiojail.py`, `src/appjail/github.py`.
+- **Minor** `tests/compositors/shared_connection.py:92` (PR17:119, v0.5.0): Service errors are recorded as blocked calls.
+  - shared_connection.py records every GLib.Error as reached False, including an error reply from the service.
+- **Minor** `tests/compositors/shared_connection.py:127` (PR17:120, v0.5.0): Report bus-discovery failures instead of successful empty measurements.
+  - shared_connection.py sets status ok with the names probe.owned_by returned, and owned_by returns an empty list when the busctl output cannot be parsed. Also quoted in: `.github/ISSUE_TEMPLATE/permission_blocked.yml`, `docs/compositor-assessment/ASSESSMENT.md`.
+- **Minor** `tests/vm/docs.sh:7` (PR17:121, v0.5.0): Serve the copied site over HTTP for host viewing.
+  - docs.sh still tells the reader to open site/index.html directly and zensical.toml keeps the default directory URLs.
+- **Minor** `.github/scripts/check_platforms.py:78` (PR24:0, v0.6.1): Use a release identity that does not include the target.
+  - The issue title includes the project's current target (the project targets X), so a changed target changes the title and the exact-title check no longer matches a closed issue.
+- **Minor** `.github/scripts/check_platforms.py:115` (PR24:1, v0.6.1): Check beyond the latest 200 issues before creating a report.
+  - check_platforms lists issues with --limit 200.
+- **Minor** `src/appjail/history.py:57` (PR24:11, v0.6.1): Handle an ignore file that cannot be decoded.
+  - history.record reads the existing .gitignore with read_text() and catches only JailError and OSError; UnicodeDecodeError escapes. Also quoted in: `src/appjail/cmd_index.py`, `src/appjail/gui/drawn.py`.
+- **Minor** `tests/container/run.sh:25` (PR25:7, v0.6.1): Non-root callers can fail `run.sh check` on a copied worktree.
+  - tests/container/run.sh mounts /work as a tmpfs with mode=1777 and no owner option, under --userns=keep-id.
+- **Minor** `src/appjail/cmd_updateimage.py:254` (PR26:1, v0.6.1): Give each update its own temporary file.
+  - start_quarantine writes the fixed name pending.AppImage.part for every update of an app. Also quoted in: `docs/develop/architecture.md`, `docs/develop/source-tour.md`, `src/appjail/cmd_update.py`, `src/appjail/indexstore.py`.
+- **Minor** `src/appjail/fetcher.py:96` (PR26:2, v0.6.1): Scoped link-local IPv6 literals lose their zone before connecting.
+  - _addresses strips the %zone before Pinned.connect dials str(address), so a scoped link-local literal loses its scope. Also quoted in: `tests/test_fetcher_url.py`.
+- **Minor** `src/appjail/runner.py:59` (PR26:4, v0.6.1): Notify desktop callers when the app-lock wait expires.
+  - StoreBusy is an OSError and cmd_open's handler lists only Abort, JailError, RunError and ManifestError, so no notification is shown when the app lock times out. Also quoted in: `docs/develop/architecture.md`, `src/appjail/cli.py`.
+- **Minor** `src/appjail/runner.py:60` (PR26:5, v0.6.1): A launch can delete the tree of a running app.
+  - _prepare calls full_check without before_extract, so a second launch whose tree check fails removes and re-extracts the tree under app_lock while a running launch (which holds only the run lock) uses it; only cmd_verify refuses while running.
+- **Minor** `src/appjail/jail.py:215` (PR1:12, v0.1.0): Check the watched directory when the child exits.
+  - supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs. Also quoted in: `src/appjail/appimage.py`, `tests/test_appimage.py`.
+- **Minor** `src/appjail/index.py:147` (PR1:34, v0.1.0): Sort by rank without comparing `Entry` objects.
+  - Same code as PR4:32: the sort key ends with the unorderable App.
 - **Minor** `README.md:62` (PR3:0, v0.1.2): The `pip install --user` alternative fails on Debian 13.
   - README.md still offers `pip install --user appjail`.
 - **Minor** `src/appjail/cmd_index.py:33` (PR5:3, v0.2.1): Preserve the complete installation command in search output.
   - Same defect as PR5:2: add_hint prints the catalog URL unquoted.
 - **Minor** `src/appjail/grants.py:151` (PR8:5, v0.3.0): Keep existing grants removable after the policy change.
   - See PR12:1: strict validation on load. Also quoted in: `src/appjail/cmd_apps.py`, `src/appjail/permargs.py`.
+- **Minor** `src/appjail/cmd_desktop.py:36` (PR11:0, v0.3.3): Print long file-type lists across multiple output calls.
+  - cmd_desktop --show builds one Offered line with ", ".join and prints it through console.kv, which cuts at 2000 characters. Also quoted in: `docs/develop/url-handler-evidence.md`, `tests/test_desktop.py`.
+- **Minor** `tests/test_private_audio.py:390` (PR18:7, v0.6.0): An unplug probe that fails can pass the audio-graph checks.
+  - in_jail's CompletedProcess is not checked and node_names returns [] for empty output. Also quoted in: `tests/test_audio.py`, `tests/test_pulseaudio.py`.
 - **Minor** `docs/reference/files.md:59` (PR30:16, v0.7.0): `AT_SPI_BUS_ADDRESS` is accepted in `[env]`, but the reference says it is reserved.
   - AT_SPI_BUS_ADDRESS is set by runtimejail but is not in grants.ENV_REFUSED. Also quoted in: `docs/reference/policy.md`, `src/appjail/grants.py`, `tests/test_env.py`.
+- **Minor** `src/appjail/cmd_update.py:107` (PR4:12, v0.2.0): Keep desktop refresh errors separate from the update result.
+  - refresh_after_update catches only desktop.DesktopError; an OSError raised while writing the entry reaches the batch handler after the new version is committed. Also quoted in: `src/appjail/cmd_desktop.py`, `src/appjail/install.py`.
+- **Minor** `src/appjail/desktop.py:147` (PR4:18, v0.2.0): Preserve the package import context in the fallback launcher.
+  - launcher_argv falls back to [sys.executable, -m, appjail] without any PYTHONPATH, so an entry made from a source checkout cannot import appjail.
+- **Minor** `src/appjail/cmd_add.py:191` (PR4:3, v0.2.0): An unwritable applications directory makes `add --desktop` report a failed add after the app is installed.
+  - install_entry converts only DesktopError, so an OSError while writing the menu entry makes add --desktop report failure after the app is installed (same as PR33:0). Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_addimage.py`, `src/appjail/cmd_desktop.py`, `src/appjail/desktop.py`.
+- **Minor** `src/appjail/cmd_apps.py:69` (PR4:7, v0.2.0): Detect entries whose app directory is missing.
+  - desktop.dangling decides by manifest existence only (default exists lambda).
+- **Minor** `src/appjail/cmd_open.py:49` (PR4:11, v0.2.0): Notify users about manifest and filesystem failures.
+  - cmd_open now notifies for ManifestError, but not for OSError (filesystem failures, StoreBusy), so a menu launch can still fail silently.
+- **Minor** `docs/understand/principles.md:64` (PR26:0, v0.6.1): The host-network sentence omits the `network_host` grant.
+  - Same sentence in principles.md, unchanged.
+- **Minor** `src/appjail/cmd_update.py:132` (PR1:7, v0.1.0): Start each candidate's quarantine when that candidate is first seen.
+  - cmd_update takes one now for the whole batch and passes it to note_seen of every app.
+- **Minor** `src/appjail/cmd_index.py:226` (PR10:1, v0.3.2): Show the full revision in status.
+  - cmd_index status prints cur["revision"][:72], which cuts a longer revision.
 - **Minor** (review summary, no file) (PR5:9, v0.2.1): If rollback is interrupted after replacing current.json but before replacing previous.json, both files contain
   - indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them leaves both files holding the older catalog.
 - **Minor** (review summary, no file) (PR8:18, v0.3.0): The stronger directory policy correctly stops launches that would expose shared temporary directories, but it 
   - See PR12:1: strict validation on load.
 - **Minor** (review summary, no file) (PR16:11, v0.4.0): New D-Bus rules correctly prevent launch with a forbidden grant, but also strand otherwise valid installed man
   - See PR12:1: strict validation on load.
+- **Minor** `tests/compositors/focus_steal.py:124` (PR18:15, v0.6.0): Keep untestable focus trials inconclusive.
+  - focus_steal.py sets status ok and steals_focus from the steps that ran, which is false when every step was untestable.
+- **Minor** `tests/test_wlproxy_synth.py:453` (PR36:42, HEAD): The stalled-memory check can miss a peak that has already drained.
+  - The stalled-memory test samples VmRSS once after sender.join(60), not the peak (VmHWM).
+- **Minor** `tests/test_cli_update.py:60` (PR1:18, v0.1.0): Compare saved permissions with the pre-update permissions.
+  - test_cli_update compares m.permissions with the manifest just loaded and checks only network, gpu and audio, not directory grants.
+- **Minor** `tests/test_seccomp.py:35` (PR13:0, v0.3.5): The coverage test cannot detect a removed `clone` rule.
+  - test_every_call_flatpak_blocks_is_denied adds clone, clone3, ioctl and personality to the denied set as literal names. Also quoted in: `docs/reference/policy.md`, `docs/understand/isolation/seccomp.md`.
+- **Minor** `tests/test_devel.py:170` (PR30:36, v0.7.0): Devel tracing assertions ignore host Yama restrictions.
+  - The devel tests assert traceme == 0 unconditionally, without looking at Yama ptrace_scope. Also quoted in: `docs/decisions/isolation/debugging.md`, `docs/develop/url-handler-evidence.md`.
+- **Minor** `tests/test_private_audio.py:359` (PR17:16, v0.5.0): The module docstring says tunnels stop following defaults after connection.
+  - audiojail.py's docstring still says the tunnels follow the defaults only at connection time, while test_private_audio checks that a later default change adds a link.
 - **Trivial** (review summary, no file) (PR12:5, v0.3.4): An existing manifest with a newly refused home-relative write grant fails validation on load. This stops launc
   - See PR12:1: strict validation on load.
 - **Trivial** (review summary, no file) (PR18:13, v0.6.0): Blocking the new Cinnamon names is intentional, but an existing manifest with a newly refused grant cannot be 
   - See PR12:1: strict validation on load.
-
-## A. Highest-ranked other findings (score order, top 60)
-
-| # | Sev | Where | Finding | Status | Tag |
-|---|---|---|---|---|---|
-| 1 | Major | `src/appjail/runner.py:115` | The re-extraction branch records a snapshot taken after the hash, so a changed AppImage can be accepted without a hash check. | open_at_head | HEAD |
-| 2 | Major | `src/appjail/wlproxy.py:509` | Close received descriptors when filtering fails. | open_at_head | HEAD |
-| 3 | Major | `.claude/hooks/host_exec_guard.py:430` | Resolve write destinations before collapsing parent components. | open_at_head | HEAD |
-| 4 | Major | `.claude/hooks/host_exec_guard.py:872` | Check substitutions in the directory where Bash runs them. | open_at_head | HEAD |
-| 5 | Major | `.claude/hooks/host_exec_guard.py:678` | Ask when the `awk` program is not known. | open_at_head | HEAD |
-| 6 | Major | `.claude/hooks/host_exec_guard.py:432` | Check actual glob destinations before allowing writes. | open_at_head | HEAD |
-| 7 | Major | `.claude/hooks/host_exec_guard.py:748` | Apply protected-descendant checks to recursive copies. | open_at_head | HEAD |
-| 8 | Major | `.claude/hooks/host_exec_guard.py:921` | Relative script names resolve from the project root, not the Bash directory. | open_at_head | HEAD |
-| 9 | Major | `src/appjail/appimage.py:125` | Reject a symlinked extraction root before `check_tree` walks it. | open_code_unchanged | v0.1.0 |
-| 10 | Major | `src/appjail/portal.py:48` | Legacy app names keep their old portal identity, so a new name can inherit its grants. | open_code_unchanged | v0.3.0 |
-| 11 | Major | `.claude/hooks/host_exec_guard.py:223` | Replace the per-tool denylist for the `READ_ONLY` utilities with exact option allowlists. | open_code_unchanged | v0.7.2 |
-| 12 | Major | `.claude/hooks/host_exec_guard.py:217` | Check the arguments that Bash will supply to restricted tools. | open_code_unchanged | v0.7.2 |
-| 13 | Major | `.claude/hooks/host_exec_guard.py:250` | Option matching in the git denylist misses attached values and long-option abbreviations, so those forms still run programs. | open_code_unchanged | v0.7.2 |
-| 14 | Major | `src/appjail/dbusproxy.py:151` | Owner lookup errors make the launch check fail open. | open_code_unchanged | v0.5.0 |
-| 15 | Major | `src/appjail/audiomode.py:54` | Parse the Unix socket table without strict text decoding. | open_code_unchanged | v0.5.0 |
-| 16 | Major | `src/appjail/dbusproxy.py:163` | Owned names that also appear in `dbus_filter` skip the shared-owner check. | open_code_unchanged | v0.5.0 |
-| 17 | Major | `src/appjail/permargs.py:101` | `perms --deny mic` saves a pulse-mode app without disclosing that capture stays available. | open_code_unchanged | v0.5.0 |
-| 18 | Major | `SECURITY.md:15` | The documented vulnerability reporting route is disabled. | open_code_unchanged | v0.5.0 |
-| 19 | Major | `src/appjail/fetcher.py:90` | Validate the decoded host before following a redirect. | open_code_unchanged | v0.5.0 |
-| 20 | Major | `src/appjail/install.py:147` | Verify the image after taking the metadata that will be cached. | open_at_head | HEAD |
-| 21 | Major | `docs/develop/wayland-proxy-design.md:88` | The design allows one upstream connection for several clients. | open_at_head | HEAD |
-| 22 | Major | `src/appjail/appimage.py:75` | The metadata check can miss changes made through a shared mapping after a full check. | open_at_head | HEAD |
-| 23 | Major | `src/appjail/runner.py:90` | A failed `verify` leaves a record that lets later starts skip the pin check. | open_at_head | HEAD |
-| 24 | Major | `src/appjail/updater.py:31` | Give distinct digestless assets separate quarantine clocks. | open_code_unchanged | v0.1.0 |
-| 25 | Major | `src/appjail/cmd_apps.py:157` | Prevent permission edits and updates from overwriting each other. | open_code_unchanged | v0.1.0 |
-| 26 | Major | `src/appjail/history.py:55` | Keep unrelated manifest edits out of AppJail's history commits. | open_code_unchanged | v0.1.0 |
-| 27 | Major | `src/appjail/cmd_portals.py:28` | Revoking one app's grants can revoke grants of an app with a colliding name. | open_code_unchanged | v0.1.2 |
-| 28 | Major | `src/appjail/indexstore.py:193` | Preserve the displaced catalog until rollback commits. | open_code_unchanged | v0.2.1 |
-| 29 | Major | `src/appjail/gui/worker.py:30` | Preserve foreground commands when the window closes. | open_code_unchanged | v0.3.0 |
-| 30 | Major | `src/appjail/indexstore.py:24` | Migrate existing sources before reserving `appjail-db`. | open_code_unchanged | v0.3.0 |
-| 31 | Major | `tests/test_runner_jail.py:130` | Restrict cleanup to directories that this fixture created. | open_code_unchanged | v0.6.0 |
-| 32 | Major | `src/appjail/cmd_open.py:22` | Preserve the selected file when resolving symlinks. | open_code_unchanged | v0.2.0 |
-| 33 | Major | `src/appjail/fetcher.py:152` | Do not treat a changed strong ETag as current based only on samples. | open_code_unchanged | v0.2.0 |
-| 34 | Major | `src/appjail/fetcher.py:157` | Scope `304` responses to the resource that supplied the validator. | open_code_unchanged | v0.2.0 |
-| 35 | Major | `src/appjail/fetcher.py:174` | Bind all fingerprint samples to one HTTP representation. | open_code_unchanged | v0.2.0 |
-| 36 | Major | `src/appjail/indexstore.py:100` | Serialize registry read-modify-write operations. | open_code_unchanged | v0.2.0 |
-| 37 | Major | `src/appjail/manifest.py:163` | Upgrading makes existing app manifests unloadable. | open_code_unchanged | v0.2.0 |
-| 38 | Major | `src/appjail/updater.py:129` | A concurrent URL update can install bytes that do not match the pinned digest. | open_code_unchanged | v0.2.0 |
-| 39 | Major | `native/wlfilter/wlfilter.cpp:791` | Close received descriptors if filtering fails. | open_at_head | HEAD |
-| 40 | Major | `src/appjail/wlproxy.py:416` | A full compositor backlog can stall the whole proxy loop. | open_at_head | HEAD |
-| 41 | Major | `tests/test_wlproxy.py:445` | Bound the readiness wait and clean up on startup failure. | open_at_head | HEAD |
-| 42 | Major | `src/appjail/treecheck.py:44` | Bound the timestamp-guard wait. | open_at_head | HEAD |
-| 43 | Major | `tests/bench/bench.py:472` | Stop the latency benchmark when the peer disconnects. | open_at_head | HEAD |
-| 44 | Major | `tests/compositors/proxy.py:282` | Keep the unfiltered control from invalidating the proxy trial. | open_at_head | HEAD |
-| 45 | Major | `tests/bench/bench.py:137` | Vary and record the order of competing benchmarks. | open_at_head | HEAD |
-| 46 | Major | `tests/bench/bench.py:542` | Put the filter readiness wait inside a bounded cleanup scope. | open_at_head | HEAD |
-| 47 | Major | `docs/develop/wayland-proxy-design.md:79` | Account for descriptors attached to dropped bytes. | open_at_head | HEAD |
-| 48 | Major | `tests/wlsynth.py:313` | Contain synthetic decode failures to the affected connection. | open_at_head | HEAD |
-| 49 | Minor | `src/appjail/wlproxy.py:198` | Reject a reused object ID before `_track` changes the recorded type. | open_at_head | HEAD |
-| 50 | Major | `tests/compositors/proxy_report.py:36` | Handle the string form of `attacks`. | open_at_head | HEAD |
-| 51 | Major | `tests/wlsynth.py:194` | Wake the selector for pauses that have already expired. | open_at_head | HEAD |
-| 52 | Major | `src/appjail/jail.py:122` | Handle launcher death before the watchdog opens the FIFO. | open_code_unchanged | v0.1.0 |
-| 53 | Major | `src/appjail/cmd_update.py:64` | Allow a digestless candidate to prove tier 1 after download. | open_code_unchanged | v0.1.0 |
-| 54 | Major | `tests/test_reuse.py:20` | Add license metadata for `.coderabbit.yaml` before enabling this check. | open_code_unchanged | v0.1.0 |
-| 55 | Minor | `src/appjail/cmd_apps.py:101` | Attempt permission-store cleanup separately from document cleanup. | open_code_unchanged | v0.3.0 |
-| 56 | Major | `src/appjail/gui/app.py:103` | Limit the output processed in each poll. | open_code_unchanged | v0.3.0 |
-| 57 | Major | `src/appjail/gui/apps.py:37` | Handle invalid UTF-8 as an unreadable manifest. | open_code_unchanged | v0.3.0 |
-| 58 | Major | `src/appjail/gui/worker.py:41` | Keep the output reader alive after the GUI closes. | open_code_unchanged | v0.3.0 |
-| 59 | Major | `src/appjail/linger.py:31` | Keep unreaped processes in the lifetime check. | open_code_unchanged | v0.3.4 |
-| 60 | Major | `src/appjail/jail.py:274` | Keep timeout monitoring active until output capture finishes. | open_code_unchanged | v0.4.0 |
-
-The remaining A findings are in `findings-triaged.json` (filter `class == "A_still_relevant"`).
+- **Trivial** `tests/test_runner.py:817` (PR34:45, HEAD): Use a distinct socket in the proxy test double.
+  - The proxy test double in test_runner.py yields the upstream socket itself, and the tests assert that same path.
+- **Trivial** `tests/test_termfilter_native.py:146` (PR34:46, HEAD): Check that the filter drains input after a failed write.
+  - The terminal-gone test feeds 100001 bytes, which is only about two read chunks, and asserts the return code.
+- **Trivial** `tests/test_wlproxy_synth.py:603` (PR36:16, HEAD): Run all four bad-client cases under concurrent load.
+  - Same code as PR34:15.
+- **Trivial** `tests/test_attest.py:170` (PR1:17, v0.1.0): Set a dummy host token before testing credential isolation.
+  - The credential-isolation test does not set a sentinel GITHUB_TOKEN.
+- **Trivial** `tests/test_github.py:115` (PR1:19, v0.1.0): Test redirect refusal at the transport boundary.
+  - The redirect test replaces _urllib_fetch, so the real transport is not exercised. Also quoted in: `src/appjail/github.py`.
+- **Trivial** `tests/test_tools.py:54` (PR1:20, v0.1.0): Test a same-size download with the wrong digest.
+  - test_mismatching_download_keeps_nothing uses a body of another size (evil*10), which fails the size check before the hash.
+- **Trivial** `tests/test_gui_smoke.py:240` (PR14:3, v0.3.6): Keep hit preparation in the source-to-form test.
+  - test_gui_smoke patches app.apps.search_hits (line 801), which bypasses the hit cleaning in apps.py.
+- **Trivial** `tests/test_gui_smoke.py:630` (PR31:6, v0.7.1): Observe the older search callback before asserting freshness.
+  - The stale-search test sleeps and polls for the second result only; it does not record that the older callback was delivered.
+- **Trivial** `tests/test_fetcher_url.py:118` (PR4:26, v0.2.0): Make the response omit `Content-Length` in this test.
+  - test_download_any_cap_without_content_length only sets HTTP/1.0; Handler still sends Content-Length.
+- **Trivial** `tests/test_manifest.py:90` (PR4:27, v0.2.0): Use URL fixtures for the URL rejection cases.
+  - The URL source rejection cases are parametrised through make(), which also sets asset_pattern.
+- **Trivial** `tests/test_pngclean.py:94` (PR17:13, v0.5.0): Keep the header square to test the decompressed-length check.
+  - test_image_data_that_is_not_what_the_header_promises_is_refused rewrites IHDR to 32 by 33, which is refused as non-square before the data length is checked. Also quoted in: `src/appjail/desktop.py`, `src/appjail/gui/icons.py`.
+- **Trivial** `tests/test_fetcher_url.py:327` (PR24:13, v0.6.1): Test handler wiring through both consumers.
+  - test_the_openers_of_check_and_download_use_the_pinned_handlers only calls pinned_handlers. Also quoted in: `src/appjail/fetcher.py`.
 
 ## B. May apply elsewhere
 
@@ -138,6 +555,10 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
   - No pin any more, but indexstore.install is a read-modify-write of state.json with no lock: a rollback between the preview and the install is not detected Also quoted in: `tests/test_index_e2e.py`.
 - **Minor** `src/appjail/cmd_index.py:55` (PR1:27, v0.1.0, pattern_persists): Concurrent index updates can leave the pin on a pruned snapshot.
   - No prune loop any more, but indexstore.install/rollback take no lock, so two concurrent index updates can interleave state.json and previous.json Also quoted in: `tests/test_index_e2e.py`.
+- **Minor** `src/appjail/cmd_index.py:146` (PR5:4, v0.2.1, pattern_persists): Exclude active operations from cleanup.
+  - The work-* directories are gone, but sweep removes every .*.tmp file in the index tree, which includes the temporary file of a concurrent writer
+- **Minor** `.github/scripts/bump_tools.py:165` (PR16:0, v0.4.0, pattern_persists): Retry PR creation when the update branch already exists.
+  - open_pr now deletes the pushed branch when gh pr create fails, but a failure of git push or gh label create after the branch exists (run() raises) still leaves a branch without a pull request
 - **Minor** `DESIGN.md:43` (PR1:51, v0.1.0, pattern_persists): Distinguish owner-account identity from repository identity.
   - DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there
 - **Minor** `DESIGN.md:169` (PR1:53, v0.1.0, pattern_persists): The update install does commit the manifest, so DESIGN.md:169 is wrong.
@@ -158,77 +579,107 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
   - DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there
 - **Minor** `DESIGN.md:36` (PR16:3, v0.4.0, pattern_persists): Line 36 says `channel` is GitHub-only, but only non-stable values are.
   - DESIGN.md is now an 18-line pointer; the statement moved into docs/ and should be rechecked there
-- **Major** `src/appjail/portal.py:42` (PR1:36, v0.1.0, no_longer_relevant): Distinct app names can map to the same portal application ID, which lets one app receive another app's document grants.
-  - portal.app_id escapes '_' and '-' injectively Also quoted in: `docs/develop/source-tour.md`, `src/appjail/runner.py`, `src/appjail/runtimejail.py`, `tests/test_cmd_portals.py`.
-- **Major** `.claude/hooks/host_exec_guard.py:285` (PR32:9, v0.7.2, no_longer_relevant): Close the `sed` write and exec bypasses.
-  - _sed now denies the write, exec and unknown-option forms Also quoted in: `tests/test_claude_hook.py`.
-- **Major** `src/appjail/cmd_add.py:218` (PR4:4, v0.2.0, no_longer_relevant): Keep a fresh install from replacing or deleting another install.
-  - store.app_lock serialises the per-app transaction Also quoted in: `docs/develop/architecture.md`, `docs/develop/source-tour.md`.
-- **Minor** `docs/reference/policy.md:54` (PR18:0, v0.6.0, no_longer_relevant): Refuse `JAVA_TOOL_OPTIONS` like the other loader hooks.
-  - JAVA_TOOL_OPTIONS is in grants.ENV_REFUSED_HOOKS and docs/reference/policy.md Also quoted in: `src/appjail/grants.py`, `tests/policy_tables.py`, `tests/test_env.py`.
-- **Major** `docs/guide/gui.md:18` (PR30:11, v0.7.0, no_longer_relevant): Closing the window can end apps that write output later.
-  - docs/guide/gui.md now says apps run in their own session and closing the window does not close them Also quoted in: `tests/test_wlproxy_synth.py`.
-- **Major** `docs/index.md:32` (PR17:88, v0.5.0, no_longer_relevant): Describe the host-side processing and extraction mounts.
-  - docs/index.md Containment paragraph now describes the download, extraction and app steps Also quoted in: `docs/develop/architecture.md`, `src/appjail/appimage.py`.
-- **Minor** `src/appjail/manifest.py:415` (PR1:14, v0.1.0, no_longer_relevant): Give each manifest writer a unique temporary file.
-  - store.atomic_write uses a random temp name per writer Also quoted in: `src/appjail/indexstore.py`, `src/appjail/relay.py`.
-- **Minor** `src/appjail/appimage.py:193` (PR1:2, v0.1.0, no_longer_relevant): Recover from inaccessible directories during removal.
-  - appimage.py makes directories accessible before removal Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_apps.py`.
-- **Minor** `src/appjail/cmd_update.py:109` (PR1:5, v0.1.0, no_longer_relevant): Stop the batch when the attestation lookup hits a rate limit.
-  - cmd_update handles github.RateLimited Also quoted in: `docs/develop/architecture.md`, `docs/develop/source-tour.md`, `src/appjail/github.py`, `tests/test_cli_update.py`.
-- **Minor** `src/appjail/cmd_apps.py:74` (PR1:22, v0.1.0, no_longer_relevant): Report incomplete removal before deleting the manifest.
-  - cmd_remove uses remove_tree(strict=True) and keeps the manifest when something is left Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_desktop.py`, `src/appjail/cmd_index.py`, `tests/test_cli_update.py`.
-- **Minor** `src/appjail/cmd_update.py:30` (PR1:28, v0.1.0, no_longer_relevant): Skip the repository lookup for pinned apps.
-  - Pinned apps return early in update_github before any repository lookup of releases Also quoted in: `docs/develop/source-tour.md`, `src/appjail/cmd_add.py`.
-- **Minor** `src/appjail/runner.py:60` (PR1:37, v0.1.0, no_longer_relevant): Concurrent first launches of one app can break each other's extraction.
-  - app_lock serialises extraction Also quoted in: `src/appjail/appimage.py`.
-- **Minor** `src/appjail/store.py:70` (PR16:8, v0.4.0, no_longer_relevant): Tolerate concurrent creation of shared parent directories.
-  - store.make_private tolerates FileExistsError Also quoted in: `src/appjail/relay.py`, `tests/test_relay_stress.py`.
-- **Minor** `README.md:112` (PR6:1, v0.2.0, no_longer_relevant): Document the full-download fallback.
-  - README.md was rewritten; the reported sentence is no longer there (text search) Also quoted in: `src/appjail/cmd_updateimage.py`.
-- **Major** `src/appjail/manifest.py:204` (PR1:13, v0.1.0, no_longer_relevant): Reject writable parents of protected startup files.
-  - grants.py walks PERSIST_HOME_FILES and refuses a writable directory that holds one (e.g. ~/.config/git) Also quoted in: `docs/reference/policy.md`, `src/appjail/grants.py`.
-- **Minor** `docs/compositor-assessment/ASSESSMENT.md:378` (PR17:101, v0.5.0, no_longer_relevant): Describe the current unknown-interface rule.
-  - The unknown-interface wording is no longer in ASSESSMENT.md Also quoted in: `src/appjail/wayland.py`, `tests/test_wayland.py`.
-- **Minor** `src/appjail/indexsync.py:201` (PR1:35, v0.1.0, no_longer_relevant): Make interrupted snapshot publication recoverable.
-  - the file no longer exists at HEAD Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_index.py`, `tests/test_index_e2e.py`.
 
 ## C. No longer relevant
 
+- Minor `tests/test_claude_hook.py:58` (PR34:44, HEAD): Numeric `gh pr close` and `gh pr reopen` skip the ask rule.
+  - Closing and reopening a numbered pull request is allowed on purpose: CLAUDE.md says a bump-tools pull request is closed and reopened to start CI, and tests/test_claude_hook.py lists both as allowed
+- Minor `tests/test_wlproxy_synth.py:676` (PR36:17, HEAD): Stop mutating when the session is empty.
+  - The mutation loop now breaks when data is empty
+- Minor `tests/bench/bench.py:662` (PR36:34, HEAD): Limit the last FD window to the remaining count.
+  - Both counts passed to fd_echoes (20000 and 5000 with --quick) are multiples of the window of 200, so the last window never overshoots
+- Major `src/appjail/appimage.py:125` (PR1:0, v0.1.0): Reject a symlinked extraction root before `check_tree` walks it.
+  - check_tree lstat()s the root and refuses anything that is not a real directory before chmod
+- Major `tests/test_reuse.py:20` (PR1:44, v0.1.0): Add license metadata for `.coderabbit.yaml` before enabling this check.
+  - .coderabbit.yaml exists only in the replay repository, not in appjail; the finding is about the scratch copy
 - Major `src/appjail/jail.py:209` (PR1:11, v0.1.0): Bound stdout and stderr from untrusted extraction.
   - jail.run bounds the captured output (max_output)
+- Major `src/appjail/portal.py:42` (PR1:36, v0.1.0): Distinct app names can map to the same portal application ID, which lets one app receive another app's document grants.
+  - portal.app_id escapes '_' and '-' injectively
 - Major `src/appjail/cmd_add.py:218` (PR1:3, v0.1.0): Serialize the complete per-app update transaction.
   - store.app_lock serialises the per-app transaction
 - Major `src/appjail/cmd_update.py:121` (PR1:31, v0.1.0): An update can leave an old root under a new pin when `run` overlaps it.
   - A run lock (store.run_lock_path) and app_lock now cover the swap; the update flow was rewritten
+- Minor `src/appjail/github.py:94` (PR1:8, v0.1.0): Convert transport failures into `GitHubError`.
+  - github.Client._request wraps OSError and HTTPException in GitHubError
 - Major `src/appjail/cmd_update.py:102` (PR1:30, v0.1.0): Do not skip a recorded quarantine hash when the pending candidate changes.
   - install_release compares the recorded hash for the same candidate key and blocks on a change (CHANGED DURING QUARANTINE); a new key restarts the quarantine
+- Minor `src/appjail/manifest.py:415` (PR1:14, v0.1.0): Give each manifest writer a unique temporary file.
+  - store.atomic_write uses a random temp name per writer
+- Minor `tests/test_runner.py:324` (PR1:45, v0.1.0): Put the isolation sentinel in a fixture-owned home.
+  - The test with the ~/appjail-secret-test sentinel is no longer in tests/test_runner.py
 - Minor `src/appjail/appimage.py:132` (PR1:1, v0.1.0): Make directories accessible before traversal.
   - appimage.py chmods each directory before os.walk descends
+- Minor `src/appjail/appimage.py:193` (PR1:2, v0.1.0): Recover from inaccessible directories during removal.
+  - appimage.py makes directories accessible before removal
+- Minor `src/appjail/cmd_update.py:109` (PR1:5, v0.1.0): Stop the batch when the attestation lookup hits a rate limit.
+  - cmd_update handles github.RateLimited
+- Minor `src/appjail/cmd_apps.py:74` (PR1:22, v0.1.0): Report incomplete removal before deleting the manifest.
+  - cmd_remove uses remove_tree(strict=True) and keeps the manifest when something is left
+- Minor `src/appjail/cmd_update.py:30` (PR1:28, v0.1.0): Skip the repository lookup for pinned apps.
+  - Pinned apps return early in update_github before any repository lookup of releases
+- Minor `src/appjail/dbusproxy.py:90` (PR1:32, v0.1.0): Close the readiness descriptor when proxy startup fails.
+  - __enter__ closes read_fd and calls _stop on any failure
+- Minor `src/appjail/runner.py:60` (PR1:37, v0.1.0): Concurrent first launches of one app can break each other's extraction.
+  - app_lock serialises extraction
+- Minor `tests/test_index_e2e.py:54` (PR1:41, v0.1.0): Initialize the pinned snapshot in this test's setup.
+  - The pinned-snapshot model is gone; the test installs PINNED explicitly with --commit
+- Minor `tests/vm/create.sh:32` (PR1:49, v0.1.0): Preserved guests fail SSH silently after the key rename.
+  - The key rename was a one-time migration of early guests; create.sh now generates id_appjail with the disk
 - Minor `README.md:23` (PR1:54, v0.1.0): Disclose the download jail's host-network fallback.
   - Without pasta the download jails and network apps are refused (docs/understand/desktop/network.md); no host-network fallback
 - Minor `README.md:24` (PR1:55, v0.1.0): Disclose the unrestricted Wayland fallback.
   - README.md was rewritten; the reported sentence is no longer there (text search)
+- Minor `.github/workflows/pypi.yml:4` (PR1:21, v0.1.0): Replace the account username with a placeholder.
+  - The workflow comment names the public repository owner, which appears in every URL of the project; it is not a local username or private data
+- Minor `src/appjail/cmd_index.py:41` (PR1:25, v0.1.0): Use a private staging directory for each update.
+  - The per-commit staging path is gone; download_catalog uses store.new_staging_dir()
 - Minor `README.md:123` (PR1:56, v0.1.0): Make tier-4 hash protection conditional on consent.
   - README.md was rewritten; the reported sentence is no longer there (text search)
+- Major `src/appjail/manifest.py:204` (PR1:13, v0.1.0): Reject writable parents of protected startup files.
+  - grants.py walks PERSIST_HOME_FILES and refuses a writable directory that holds one (e.g. ~/.config/git)
 - Minor (review summary, no file) (PR1:57, v0.1.0): Distinct valid installation names can map to the same portal application ID. When both apps have portals enabl
   - portal.app_id escapes _ and - injectively, so distinct names give distinct IDs (same as PR1:36)
 - Minor `src/appjail/cmd_index.py:15` (PR1:24, v0.1.0): Read search results and commit information from one snapshot.
   - The pinned-snapshot index model (indexsync, PINNED) no longer exists
 - Minor `tests/vm/test.sh:10` (PR1:50, v0.1.0): Preserve pytest argument boundaries across SSH.
   - tests/vm/test.sh quotes each argument
+- Minor `src/appjail/indexsync.py:201` (PR1:35, v0.1.0): Make interrupted snapshot publication recoverable.
+  - indexsync, PINNED and the tree snapshots do not exist at HEAD
+- Major `src/appjail/cmd_portals.py:28` (PR3:3, v0.1.2): Revoking one app's grants can revoke grants of an app with a colliding name.
+  - portal.app_id is injective, so foo-bar and foo_bar no longer share an identity
 - Minor `README.md:129` (PR3:1, v0.1.2): Separate the talk and ownership restrictions in the D-Bus row.
   - README.md was rewritten; the reported sentence is no longer there (text search)
+- Minor `src/appjail/portal.py:146` (PR3:4, v0.1.2): A document deleted during enumeration aborts the whole grant listing.
+  - granted_documents reads the permission store table through _entries; there is no per-document Lookup any more
 - Minor (review summary, no file) (PR3:5, v0.1.2): Distinct installed names can normalize to the same portal ID. AppJail checks install uniqueness by local name,
   - portal.app_id escapes _ and - injectively, so distinct names give distinct IDs (same as PR1:36)
+- Major `src/appjail/updater.py:129` (PR6:18, v0.2.0): A concurrent URL update can install bytes that do not match the pinned digest.
+  - install_pending copies the pending image and re-hashes the copy against the digest it read; a concurrent replacement makes it drop the candidate and stop instead of installing mismatched bytes
+- Minor `src/appjail/cmd_addimage.py:62` (PR4:5, v0.2.0): Injection
+  - The finding is only the title "Injection" with no text, so it cannot be assessed
+- Major `src/appjail/cmd_update.py:157` (PR4:13, v0.2.0): Do not silently ignore `--channel pinned` for URL apps.
+  - update_app aborts when --channel or --pattern is given for a file or URL app, so the pinned channel is no longer silently ignored
+- Major `src/appjail/cmd_add.py:218` (PR4:4, v0.2.0): Keep a fresh install from replacing or deleting another install.
+  - store.app_lock serialises the per-app transaction
 - Major `src/appjail/indexstore.py:180` (PR4:25, v0.2.0): A failed install can leave a source without a current catalog file.
   - indexstore.install replaces files atomically and never moves current.json
 - Major `src/appjail/cmd_updateimage.py:291` (PR4:17, v0.2.0): Verify the staged copy before installing a pending image.
   - install_pending copies the pending image and re-hashes the copy before installing
+- Minor `src/appjail/cmd_index.py:142` (PR4:8, v0.2.0): An AM fetch failure stops `index update` before the remaining sources.
+  - appjail no longer fetches the AM repository; fetch_am does not exist
+- Minor `src/appjail/desktop.py:267` (PR4:20, v0.2.0): SVG icon conversion timeouts abort the whole install.
+  - svg_to_png turns JailError and OSError into DesktopError, which install catches
 - Minor `README.md:172` (PR4:1, v0.2.0): Document when a waiting URL update needs `--sha256` again.
+  - README.md was rewritten; the reported sentence is no longer there (text search)
+- Minor `src/appjail/cmd_open.py:28` (PR4:10, v0.2.0): A hung notification can hide the file-open error.
+  - notify suppresses OSError and subprocess.SubprocessError, which includes TimeoutExpired
+- Minor `README.md:112` (PR6:1, v0.2.0): Document the full-download fallback.
   - README.md was rewritten; the reported sentence is no longer there (text search)
 - Minor `README.md:104` (PR4:0, v0.2.0): Make the install examples runnable.
   - README.md was rewritten; the reported sentence is no longer there (text search)
+- Trivial `tests/test_cmd_index.py:135` (PR6:19, v0.2.0): Test the non-`am` `--commit` guard, which this test does not exercise.
+  - The test was rewritten (test_commit_option_applies_to_the_built_in_source_only) and the AM source is gone
 - Minor `CLAUDE.md:19` (PR5:0, v0.2.1): CLAUDE.md gives two push triggers for commits.
   - CLAUDE.md now states one push rule
 - Major `src/appjail/indexstore.py:203` (PR5:6, v0.2.1): Keep registered source directories outside the sweep.
@@ -245,30 +696,80 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
   - README.md was rewritten; the reported sentence is no longer there (text search)
 - Minor `README.md:46` (PR7:5, v0.2.2): Limit the `passt` requirement to isolated networking.
   - The README no longer states the passt requirement this way; the requirement is in docs/reference/permissions.md
+- Major `src/appjail/portal.py:48` (PR8:13, v0.3.0): Legacy app names keep their old portal identity, so a new name can inherit its grants.
+  - The encoding at HEAD is injective (_u and _h escapes). The finding is about portal records made under the earlier mapping, which only matter for installs older than v0.3.0
+- Minor `src/appjail/gui/argv.py:75` (PR8:8, v0.3.0): Re-add retained directory grants when removing the same path.
+  - merge_dirs keys grants by path, so a manifest cannot hold both ~/a and ~/a:rw
+- Minor `src/appjail/cmd_index.py:81` (PR8:2, v0.3.0): Keep updating other sources when the HEAD lookup fails.
+  - The AM path and its HEAD lookup are gone; fetch_repo catches GitHubError and the client wraps network errors (github.py line 130)
 - Major (review summary, no file) (PR8:15, v0.3.0): The new encoding separates current app names but does not separate old and new portal identities. A new ID can
   - The ID encoding at HEAD is injective; the old-to-new identity transition concerns installs made before v0.3.0 only
 - Minor `README.md:100` (PR8:0, v0.3.0): Limit the ask-first guarantee to commands that prompt.
   - README.md was rewritten; the reported sentence is no longer there (text search)
 - Minor `README.md:295` (PR10:0, v0.3.2): Qualify the owner-change warning for conflict entries.
   - README.md was rewritten; the reported sentence is no longer there (text search)
+- Minor `src/appjail/desktop.py:296` (PR12:0, v0.3.4): Check that the menu entry references the cached icon.
+  - install_icon removes the stale PNGs when no new icon results, and install passes icon=size is not None
+- Minor `src/appjail/gui/app.py:254` (PR14:0, v0.3.6): Read portal grants outside the Tk thread.
+  - The portal grants are read by a worker call and delivered to the dialog through the calls queue
+- Minor `src/appjail/permargs.py:109` (PR15:0, v0.3.7): Reject an invalid `--display-size` before the GitHub asset downloads.
+  - permissions_from_args calls display_size(args.display_size, "--display-size") before any download
 - Minor `src/appjail/valid.py:14` (PR15:1, v0.3.7): Validation accepts Unicode digits that the X geometry parser rejects.
   - DISPLAY_SIZE_RE uses [0-9] classes
 - Major `src/appjail/console.py:80` (PR16:6, v0.4.0): Serialized JSON output is truncated at 2000 characters.
   - console.json prints with max_len=None
+- Minor `.github/scripts/release_notes.py:83` (PR16:2, v0.4.0): Exclude merged PR branch commits from the custom notes.
+  - release_notes.pull_request_commits collects the commits of each Merge pull request merge and commits() skips them
+- Minor `src/appjail/store.py:70` (PR16:8, v0.4.0): Tolerate concurrent creation of shared parent directories.
+  - store.make_private tolerates FileExistsError
+- Major `src/appjail/fetcher.py:90` (PR17:69, v0.5.0): Validate the decoded host before following a redirect.
+  - Pinned.connect resolves self.host (urllib's decoded Request.host) and refuses private addresses at connect time, so a percent-encoded private host is refused even if _Guard's own check misses it
 - Major `src/appjail/audiomode.py:80` (PR17:2, v0.5.0): Refuse direct Pulse access when the server cannot be identified.
   - audiomode.usable_pulse refuses when the serving program cannot be identified
 - Major `docs/understand/desktop/network.md:24` (PR17:96, v0.5.0): The network page overstates isolation for host addresses on other interfaces.
   - network.md and permissions.md now say the LAN stays reachable and loopback and the host's own addresses do not
+- Minor `docs/understand/principles.md:7` (PR17:39, v0.5.0): Distinguish pinned helpers from application code.
+  - Rule 1 now says the downloaded programs, pinned helpers included, are run only inside a jail and never sourced
+- Minor `docs/understand/principles.md:49` (PR17:41, v0.5.0): Describe the host-side metadata parsing.
+  - Rule 1 now speaks of programs and scripts executed, and says catalogs are parsed as data; host-side JSON parsing no longer contradicts it
+- Minor `docs/understand/principles.md:79` (PR17:43, v0.5.0): Qualify the candidate-hash guarantee.
+  - principles.md now says update offers to hash the candidate, so the guarantee is conditional on accepting
+- Minor `docs/understand/principles.md:25` (PR17:99, v0.5.0): Limit the claim about fetching code to self-updates.
+  - Rule 2 now names the pinned helper binaries and says only appjail itself is never fetched
+- Major `docs/index.md:32` (PR17:88, v0.5.0): Describe the host-side processing and extraction mounts.
+  - docs/index.md Containment paragraph now describes the download, extraction and app steps
 - Major `docs/guide/gui.md:17` (PR17:116, v0.5.0): Apps that write output after the window closes can stop.
   - docs/guide/gui.md now says apps run in their own session and closing the window does not close them
+- Minor `docs/understand/acquisition/jailed-steps.md:10` (PR17:53, v0.5.0): Qualify the claim that downloaded code never runs.
+  - Rule 1 says the programs run only inside a jail, which covers the extractor fallback
+- Minor `tests/test_private_audio.py:198` (PR17:14, v0.5.0): Check that the host tone was audible before failing the recording test.
+  - The recording test now records the host reference concurrently and fails only when the host source was sounding
+- Minor `docs/understand/principles.md:11` (PR17:40, v0.5.0): Limit the execution rule to code outside the jail.
+  - Rule 1 was reworded: programs are run, never sourced, and only inside a jail
 - Minor `docs/guide/files.md:93` (PR17:83, v0.5.0): Make the udev example match its description.
   - The udev example is no longer in docs/guide/files.md
+- Minor `docs/compositor-assessment/ASSESSMENT.md:378` (PR17:101, v0.5.0): Describe the current unknown-interface rule.
+  - The unknown-interface wording is no longer in ASSESSMENT.md
+- Minor `docs/reference/policy.md:54` (PR18:0, v0.6.0): Refuse `JAVA_TOOL_OPTIONS` like the other loader hooks.
+  - JAVA_TOOL_OPTIONS is in grants.ENV_REFUSED_HOOKS and docs/reference/policy.md
 - Minor `src/appjail/cmd_apps.py:172` (PR18:2, v0.6.0): Check that the private home was deleted before reporting success.
   - cmd_reset uses remove_tree(strict=True)
+- Minor `src/appjail/store.py:64` (PR24:12, v0.6.1): Allow concurrent creation of the lock directory.
+  - _open_lock uses make_private, which tolerates FileExistsError
+- Major `docs/guide/gui.md:18` (PR30:11, v0.7.0): Closing the window can end apps that write output later.
+  - docs/guide/gui.md now says apps run in their own session and closing the window does not close them
+- - `src/appjail/cmd_desktop.py` (PR30:55, v0.7.0): Exclude URL schemes from the removed-file-type report.
+  - The finding has no text (title only) and cannot be assessed
+- - `src/appjail/gui/app.py` (PR30:56, v0.7.0): Exclude URL schemes from the file-type selection guard.
+  - The finding has no text (title only) and cannot be assessed
+- Minor `src/appjail/gui/app.py:165` (PR31:0, v0.7.1): Preserve the user's palette choice when the probe finishes.
+  - follow() ignores the late desktop answer once the user used the switch (self.switched)
 - Major `.claude/hooks/host_exec_guard.py:33` (PR32:1, v0.7.2): Split commands on merged punctuation tokens such as `;\n`, `&\n` and `&&\n`.
   - _tokens splits runs of punctuation with PUNCTUATION.findall
 - Major `.claude/hooks/host_exec_guard.py:205` (PR32:4, v0.7.2): A relative script path can run a file that the hook does not check.
   - The hook resolves a relative script against the known cwd or asks (_script)
+- Major `.claude/hooks/host_exec_guard.py:285` (PR32:9, v0.7.2): Close the `sed` write and exec bypasses.
+  - _sed now denies the write, exec and unknown-option forms
 - Major `.claude/hooks/host_exec_guard.py:71` (PR32:2, v0.7.2): Do not recognize heredocs inside quoted arguments.
   - Heredoc recognition is covered by the table, including a heredoc inside a quoted ssh argument
 - Major `.claude/hooks/host_exec_guard.py:195` (PR32:3, v0.7.2): Reject standalone environment changes that affect later commands.
@@ -276,14 +777,37 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
 - Major `.claude/hooks/host_exec_guard.py:300` (PR32:11, v0.7.2): Check unquoted heredoc bodies without shell quote rules.
   - Unquoted heredoc bodies are checked as expansions (tests/test_claude_hook.py `cat <<EOF $(id)`)
 
-## D. Unclear (not checked)
+## U. Unverified (not yet read against HEAD)
 
-- Minor `src/appjail/cmd_index.py:41` (PR1:25, v0.1.0): Use a private staging directory for each update.
+- Minor `docs/decisions/desktop/wayland-proxy.md:83` (PR34:0, HEAD): Distinguish hiding a global from rejecting its bind.
+- Minor `docs/understand/desktop/wayland.md:59` (PR34:1, HEAD): Limit the resource guarantee to each connection.
+- Minor `docs/compositor-assessment/proxy-ubuntu-26.04.json:369` (PR34:24, HEAD): The "Passes" column in the assessment table omits what it does not judge.
+- Minor `docs/decisions/isolation/tree-check.md:35` (PR34:25, HEAD): The change-time claim does not cover repeated writes through a shared mapping.
+- Minor `README.md:104` (PR34:5, HEAD): Separate grantable interfaces from requests that stay blocked.
+- Minor `docs/develop/wayland-proxy-design.md:4` (PR35:0, HEAD): Update the proxy's status.
+- Minor `docs/develop/wayland-proxy-design.md:32` (PR35:1, HEAD): Align the version-cap scope with the decision.
+- Minor (review summary, no file) (PR35:16, HEAD): A failed full check can leave a still-eligible positive record. If verify detects an AppImage pin mismatch tha
+- Minor (review summary, no file) (PR35:17, HEAD): The host guard used to reject PR close and reopen. Its new exception accepts either verb independently for a n
+- Minor (review summary, no file) (PR35:18, HEAD): The new runner treats a cached cloud image’s existence as sufficient for unattended creation and boot. The exi
+- Minor (review summary, no file) (PR35:19, HEAD): The new sequential runner uses a shared per-guest file as proof that it owns shutdown. Another invocation can 
+- Minor `docs/develop/wayland-proxy-design.md:48` (PR35:2, HEAD): Keep the proxy in the `full_wayland` description.
+- Trivial (review summary, no file) (PR35:20, HEAD): The documented clock-rollback fallback can delay the full check instead of performing it promptly. When the st
+- Major `docs/develop/wayland-proxy-design.md:79` (PR35:3, HEAD): Account for descriptors attached to dropped bytes.
+- Major `docs/develop/wayland-proxy-design.md:88` (PR35:4, HEAD): The design allows one upstream connection for several clients.
+- Minor `docs/guide/compositors.md:32` (PR35:5, HEAD): Limit the KWin guarantee to the measured version.
+- Minor `docs/decisions/desktop/wayland-proxy.md:22` (PR36:27, HEAD): State that Landlock is conditional.
+- Minor `docs/develop/wayland-proxy-design.md:112` (PR36:29, HEAD): State the frame-rate loss, not the remaining frame rate.
+- Minor `docs/guide/compositors.md:33` (PR36:30, HEAD): Qualify when the `full_wayland` warning appears.
+- Minor `docs/understand/desktop/wayland.md:105` (PR36:31, HEAD): Distinguish a hidden feature from a rejected bind.
+- Minor `docs/decisions/acquisition/evidence-tiers.md:43` (PR37:10, HEAD): Limit the conclusion to signatures the survey can observe.
+- Minor `docs/decisions/deferred.md:25` (PR37:11, HEAD): Limit the GPG claim to signatures the survey observed.
+- Minor `docs/develop/performance-evidence.md:126` (PR37:12, HEAD): Add the command needed to reproduce the C++ results.
+- Minor (review summary, no file) (PR37:17, HEAD): The new Bash housekeeping rules allow destructive operations without a hook prompt on paths classified as sess
+- Minor (review summary, no file) (PR37:18, HEAD): The new host extraction route checks the selected destination directory and asks for approval, but it does not
 - Minor (review summary, no file) (PR1:58, v0.1.0): An update writes the permissions from the manifest it loaded before the release lookup and confirmation. If th
 - Minor (review summary, no file) (PR1:59, v0.1.0): The updater replaces the tree, image, markers, and manifest separately. If the process is forcibly terminated 
 - Minor (review summary, no file) (PR1:60, v0.1.0): Catalogue install and rollback update the recorded commits before switching the tree used by search. A failure
 - Trivial (review summary, no file) (PR1:61, v0.1.0): When an asset without a GitHub digest fails comparison against the recorded quarantine hash, the updater corre
-- Minor `src/appjail/cmd_update.py:132` (PR1:7, v0.1.0): Start each candidate's quarantine when that candidate is first seen.
 - Minor (review summary, no file) (PR3:6, v0.1.2): When revocation fails or stops partway through, removal can leave grants in the host portal and still delete t
 - Minor (review summary, no file) (PR4:29, v0.2.0): A generated desktop handler binds the user's file consent to an app name, not to a particular installation. If
 - Trivial (review summary, no file) (PR5:11, v0.2.1): The documented format break intentionally refuses bare owner/repo entries. Beyond refusing old input, head can
@@ -293,7 +817,6 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
 - Minor (review summary, no file) (PR8:20, v0.3.0): Closing a confirmation dialog cancels safely, but closing the main window after consent can exit while a daemo
 - Trivial (review summary, no file) (PR8:21, v0.3.0): A custom source named appjail-db was valid before the upgrade. The new registry reader rejects that entry as m
 - Trivial (review summary, no file) (PR9:2, v0.3.1): The deferred menu-entry request is not tied to the Add command that owns it. The GUI saves the app-name snapsh
-- Minor `src/appjail/cmd_index.py:226` (PR10:1, v0.3.2): Show the full revision in status.
 - Trivial (review summary, no file) (PR11:3, v0.3.3): Continuing from an untouched editor can revoke an existing handler’s writable-file access. At the merge base, 
 - Trivial (review summary, no file) (PR11:4, v0.3.3): An installed app’s refused MIME declarations can make its host-side editor extend beyond the screen. The new d
 - Trivial (review summary, no file) (PR11:5, v0.3.3): The GUI uses display text as the MIME identifier it sends back to the CLI. The shared filter accepts MIME iden
@@ -308,34 +831,139 @@ The remaining A findings are in `findings-triaged.json` (filter `class == "A_sti
 - Minor (review summary, no file) (PR15:2, v0.3.7): AppJail can proceed with rootful launch without the window manager that is meant to provide focus and stacking
 - Minor (review summary, no file) (PR15:3, v0.3.7): Switching back to Wayland or rootless Xwayland does not restore manifest compatibility with the merge base. Th
 - Trivial (review summary, no file) (PR16:12, v0.4.0): The new helper-pin bot treats a remote branch as proof that it already proposed the update. If a run stops aft
+- Minor `docs/understand/problem.md:60` (PR17:100, v0.5.0): Exclude file updates from the quarantine claim.
 - Minor `docs/compositor-assessment/ASSESSMENT.md:431` (PR17:102, v0.5.0): Wait for SSH before waiting for cloud-init.
+- Minor `docs/decisions/catalog/strict-data.md:13` (PR17:103, v0.5.0): Describe the limits on the update review.
+- Minor `docs/decisions/desktop/camera.md:10` (PR17:104, v0.5.0): Document the GPU exception to the sysfs limit.
+- Minor `docs/decisions/desktop/menu-entries.md:12` (PR17:105, v0.5.0): Qualify the script-type exclusion.
+- Major `docs/decisions/desktop/portal-identity.md:24` (PR17:106, v0.5.0): Document that portal cleanup can fail.
+- Minor `docs/decisions/isolation/default-grants.md:13` (PR17:107, v0.5.0): Qualify the microphone grant for Pulse mode.
+- Minor `docs/decisions/isolation/refused-paths.md:9` (PR17:108, v0.5.0): Limit the claim to known secret paths.
 - Minor `docs/decisions/project/gui.md:11` (PR17:109, v0.5.0): Document the menu-entry confirmation default.
 - Minor `docs/decisions/project/output.md:10` (PR17:110, v0.5.0): State that pipes also receive warnings.
 - Minor `docs/decisions/project/related-projects.md:49` (PR17:111, v0.5.0): Re-check the feature comparisons for this release.
+- Minor `docs/decisions/updates/quarantine.md:17` (PR17:112, v0.5.0): Qualify the tier 4 hash comparison.
+- Major `docs/decisions/updates/url-check.md:14` (PR17:113, v0.5.0): Do not promise quarantine for `--verify` updates.
+- Major `docs/decisions/updates/url-check.md:15` (PR17:114, v0.5.0): Correct the `--verify` full-download claim.
 - Minor `docs/guide/gui.md:15` (PR17:115, v0.5.0): Document the limit on dialog review text.
 - Minor (review summary, no file) (PR17:123, v0.5.0): A binary-only rollback cannot recover apps whose manifests now persist mic, camera, full_wayland, or a nondefa
-- Minor `tests/test_private_audio.py:198` (PR17:14, v0.5.0): Check that the host tone was audible before failing the recording test.
-- Minor `tests/test_private_audio.py:359` (PR17:16, v0.5.0): The module docstring says tunnels stop following defaults after connection.
-- Minor `docs/understand/principles.md:11` (PR17:40, v0.5.0): Limit the execution rule to code outside the jail.
+- Minor `docs/guide/files.md:17` (PR17:21, v0.5.0): Explain how to downgrade a writable grant.
+- Minor `docs/guide/files.md:48` (PR17:22, v0.5.0): Limit the stated key-file protection to the home directory.
+- Minor `docs/stylesheets/appjail.css:10` (PR17:23, v0.5.0): Link hover and focus text in the default scheme falls below 4.5:1 contrast.
+- Minor `docs/understand/acquisition/evidence.md:51` (PR17:24, v0.5.0): Describe the optional quarantine hash check.
+- Minor `docs/understand/acquisition/jailed-steps.md:39` (PR17:25, v0.5.0): Separate catalog redirect handling from app handling.
+- Minor `docs/understand/acquisition/manifest.md:48` (PR17:26, v0.5.0): Document when manifest history is unavailable.
+- Minor `docs/understand/acquisition/untrusted-text.md:26` (PR17:27, v0.5.0): Qualify the claim that every line is cleaned.
+- Minor `docs/understand/catalog/index.md:35` (PR17:28, v0.5.0): State the limit on displayed source changes.
+- Minor `docs/understand/desktop/audio.md:39` (PR17:29, v0.5.0): Qualify the PulseAudio refusal guarantee.
+- Minor `docs/understand/desktop/audio.md:42` (PR17:30, v0.5.0): Describe fallback without a usable host socket.
+- Minor `docs/understand/desktop/index.md:30` (PR17:31, v0.5.0): Show the `full_wayland` exception.
+- Minor `docs/understand/desktop/index.md:45` (PR17:32, v0.5.0): Show the Pulse mode microphone exception.
+- Minor `docs/understand/desktop/index.md:50` (PR17:33, v0.5.0): Show the `network_host` path.
+- Minor `docs/understand/desktop/index.md:72` (PR17:34, v0.5.0): Qualify the diagram's restrictions for opt-in grants.
+- Minor `docs/understand/desktop/portals.md:46` (PR17:35, v0.5.0): Describe removal's portal-cleanup failure case.
+- Minor `docs/understand/isolation/filesystem.md:57` (PR17:36, v0.5.0): Limit the filename protection claim to the home directory.
+- Minor `docs/understand/isolation/index.md:65` (PR17:37, v0.5.0): Include one-run grants in the diagram caption.
+- Minor `docs/understand/isolation/seccomp.md:43` (PR17:38, v0.5.0): Qualify the `clone3` restriction.
+- Minor `docs/understand/updates/blocks.md:8` (PR17:44, v0.5.0): Describe a block as preventing installation, not all side effects.
+- Minor `docs/understand/updates/blocks.md:15` (PR17:45, v0.5.0): Limit remove-and-add recovery to owner or evidence changes.
+- Minor `docs/understand/updates/url-and-file.md:29` (PR17:46, v0.5.0): Qualify when `--verify` forces a download.
+- Minor `docs/decisions/project/commit-hygiene.md:11` (PR17:48, v0.5.0): The e-mail rule admits any address that contains "noreply".
+- Minor `docs/develop/ci-release.md:9` (PR17:49, v0.5.0): Correct the push triggers.
+- Major `docs/develop/ci-release.md:20` (PR17:50, v0.5.0): Specify a prerelease suffix that the build accepts.
+- Minor `docs/understand/acquisition/evidence.md:78` (PR17:51, v0.5.0): Use a primary source for trust on first use.
+- Minor `docs/understand/acquisition/index.md:63` (PR17:52, v0.5.0): The figure caption says every failed check stops the install. Attestation failures do not.
+- Major `docs/understand/acquisition/jailed-steps.md:71` (PR17:55, v0.5.0): Document the writable extraction tmpfs.
+- Major `docs/understand/acquisition/manifest.md:43` (PR17:56, v0.5.0): State the display default separately.
+- Minor `docs/understand/acquisition/manifest.md:46` (PR17:57, v0.5.0): Qualify the update failure guarantee.
+- Minor `docs/understand/acquisition/sources.md:40` (PR17:58, v0.5.0): Describe `--prerelease` as allowing prereleases.
+- Minor `docs/understand/desktop/portals.md:24` (PR17:59, v0.5.0): Include the single-file grant alternative.
+- Minor `docs/understand/isolation/filesystem.md:41` (PR17:60, v0.5.0): Limit the symlink guarantee to `AppRun`.
+- Minor `README.md:55` (PR17:61, v0.5.0): The install step fails on a fresh supported system.
 - Minor `SECURITY.md:10` (PR17:62, v0.5.0): Include later supported systems.
+- Major `SECURITY.md:15` (PR17:63, v0.5.0): The documented vulnerability reporting route is disabled.
+- Minor `SECURITY.md:18` (PR17:64, v0.5.0): Give reporters a way to provide the manifest.
+- Minor `SECURITY.md:40` (PR17:65, v0.5.0): Clarify the baseline for tier 5.
+- Minor `docs/decisions/acquisition/attestations.md:17` (PR17:71, v0.5.0): The decision does not hold for tier-1 updates.
+- Minor `docs/decisions/acquisition/evidence-tiers.md:19` (PR17:72, v0.5.0): Limit the same-account claim to pinned GitHub sources.
+- Minor `docs/decisions/acquisition/private-redirects.md:7` (PR17:73, v0.5.0): Document the host-network fallback.
+- Minor `docs/decisions/desktop/audio-graph.md:25` (PR17:74, v0.5.0): Document when microphone fallback is unavailable.
+- Minor `docs/develop/assessing-compositors.md:60` (PR17:75, v0.5.0): Use `weston-nested` for the Weston clipboard check.
+- Minor `docs/develop/source-tour.md:18` (PR17:76, v0.5.0): Qualify the terminal-filtering guarantee.
+- Minor `docs/develop/source-tour.md:67` (PR17:77, v0.5.0): Describe the file and URL evidence paths separately.
+- Minor `docs/develop/source-tour.md:154` (PR17:78, v0.5.0): Add boolean permissions to both registries.
+- Minor `docs/develop/testing.md:33` (PR17:79, v0.5.0): Explain recovery from a failed image verification.
+- Minor `docs/develop/testing.md:85` (PR17:80, v0.5.0): Distinguish image refusal from tree recovery.
+- Minor `docs/guide/appearance.md:15` (PR17:81, v0.5.0): Correct the claim that no host variable reaches the app.
+- Minor `docs/guide/dbus.md:58` (PR17:82, v0.5.0): Warn that the single-instance name can be refused.
+- Minor `docs/guide/installing.md:46` (PR17:84, v0.5.0): Correct the helper-tool sentence.
+- Minor `docs/guide/menu-entry.md:14` (PR17:85, v0.5.0): Correct the menu-entry Exec and multi-file statements.
+- Minor `docs/guide/searching.md:28` (PR17:86, v0.5.0): The catalog redirect note omits the private-URL exception.
+- Minor `docs/guide/updates.md:13` (PR17:87, v0.5.0): Document the hash needed to complete a URL update.
+- Minor `docs/reference/catalog-format.md:40` (PR17:89, v0.5.0): State which oversized fields are rejected.
+- Minor `docs/reference/commands.md:5` (PR17:90, v0.5.0): List the confirmation exceptions.
+- Major `docs/reference/commands.md:45` (PR17:91, v0.5.0): Describe portal revocation as best effort.
+- Minor `docs/reference/commands.md:165` (PR17:92, v0.5.0): Document the exit status of a declined update.
+- Minor `docs/reference/files.md:35` (PR17:93, v0.5.0): Clarify when the session-bus fallback applies.
+- Minor `docs/reference/output.md:8` (PR17:94, v0.5.0): Document the exit-status exception for `run`.
+- Minor `docs/reference/output.md:16` (PR17:95, v0.5.0): Document the desktop confirmation's Yes default.
+- Minor `docs/understand/desktop/wayland.md:15` (PR17:97, v0.5.0): The clipboard sentence states a stronger guarantee than the core protocol gives.
+- Minor `docs/understand/isolation/index.md:28` (PR17:98, v0.5.0): Qualify the restrictions in the diagram.
+- Minor `docs/understand/desktop/wayland.md:39` (PR18:1, v0.6.0): Limit the Cinnamon statement to version 6.4.
 - Minor (review summary, no file) (PR18:10, v0.6.0): An environment-only edit saves a complete manifest derived from the permissions read before confirmation. If a
 - Minor (review summary, no file) (PR18:11, v0.6.0): Fedora trust-store support binds the whole host /etc/pki tree, not just the CA trust data needed for TLS. On a
 - Trivial (review summary, no file) (PR18:12, v0.6.0): The decision permits removable-media mounts, but the launch check accepts any qualifying resolved path under t
 - Trivial (review summary, no file) (PR18:14, v0.6.0): Saving a nonempty environment table keeps the manifest at schema 1 but produces a key the merge-base reader re
+- Minor `docs/decisions/isolation/refused-paths.md:14` (PR18:16, v0.6.0): Enforce or qualify the mount-point exception.
 - - `README.md` (PR18:17, v0.6.0): The README names only the Debian package for the GUI.
 - Minor (review summary, no file) (PR18:9, v0.6.0): Reset promises an empty private home on the next launch, but deletion errors are ignored and completion is rep
+- Minor `docs/understand/desktop/wayland.md:39` (PR24:10, v0.6.1): Distinguish Cinnamon 6.8 from Cinnamon 6.4.
 - Minor (review summary, no file) (PR24:14, v0.6.1): The new run lock measures the launcher’s lifetime, not confirmed jail exit. On abrupt launcher death, the kern
 - Minor (review summary, no file) (PR24:15, v0.6.1): The new pending.AppImage.part file is shared by all update attempts for an app, and cleanup can unlink it whil
 - Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:16, v0.6.1): Qualify the owner-pinning guarantee.
+- Minor `CLAUDE.md:9` (PR24:2, v0.6.1): The network rule for the tooling container omits `image`.
+- Minor `docs/decisions/acquisition/private-redirects.md:29` (PR24:3, v0.6.1): The intranet exception skips the connection and redirect checks, so a public connection can reach a LAN address through a redirect.
+- Minor `docs/decisions/deferred.md:34` (PR24:4, v0.6.1): Correct the Webcamoid camera result.
 - Minor `docs/decisions/desktop/camera.md:32` (PR24:5, v0.6.1): Reconcile the portal measurement with the earlier result.
+- Minor `docs/decisions/project/flatpak-comparison.md:23` (PR24:6, v0.6.1): Include the Pulse audio mode.
 - Minor `docs/decisions/project/flatpak-comparison.md:31` (PR24:7, v0.6.1): State when quarantine does not apply.
+- Minor `docs/guide/troubleshooting.md:27` (PR24:8, v0.6.1): State that the command must be retried.
+- Minor `docs/understand/acquisition/jailed-steps.md:84` (PR24:9, v0.6.1): Qualify the DNS-rebinding protection.
 - Minor `docs/decisions/deferred.md:28` (PR25:2, v0.6.1): Correct the file-association status.
+- Minor `docs/decisions/project/flatpak-comparison.md:26` (PR25:4, v0.6.1): Qualify the key-file protection.
+- Minor `docs/develop/contributing.md:27` (PR25:5, v0.6.1): Contributor-written docs get only the maintainer's copyright line.
+- Minor `docs/develop/writing-docs.md:10` (PR25:6, v0.6.1): Add the tooling-image setup command.
 - Trivial (review summary, no file) (PR25:9, v0.6.1): The documented read-write exception for live preview lets Zensical see source edits and write generated output
+- Minor `docs/compositor-assessment/ASSESSMENT.md:589` (PR30:1, v0.7.0): Preserve the historical survey when reproducing results.
+- Minor `docs/develop/url-handler-evidence.md:266` (PR30:10, v0.7.0): Qualify the unchanged-URL conclusion.
+- Minor `docs/guide/menu-entry.md:37` (PR30:12, v0.7.0): Distinguish local file URLs from refused schemes.
+- Minor `docs/guide/permissions.md:39` (PR30:13, v0.7.0): Clarify how to start the debugger.
+- Minor `docs/reference/commands.md:70` (PR30:15, v0.7.0): Distinguish terminal input from piped input.
+- Minor `docs/reference/output.md:8` (PR30:17, v0.7.0): Describe the status for relayed links.
+- Minor `docs/reference/permissions.md:25` (PR30:18, v0.7.0): Describe the accessibility grant's additional effects.
+- Minor `docs/understand/acquisition/untrusted-text.md:33` (PR30:19, v0.7.0): Describe filtering per stream.
+- Minor `docs/decisions/desktop/a11y-bus.md:29` (PR30:2, v0.7.0): Include the other session-bus permissions.
+- Minor `docs/understand/desktop/dbus.md:54` (PR30:20, v0.7.0): Distinguish the accessibility names that are refused.
+- Minor `docs/understand/desktop/dbus.md:77` (PR30:21, v0.7.0): Document that other connections remain visible.
+- Minor `docs/understand/desktop/index.md:72` (PR30:22, v0.7.0): Include the accessibility proxy's other permitted effects.
+- Minor `docs/understand/desktop/menu-entries.md:35` (PR30:23, v0.7.0): Qualify when links use the relay.
+- Minor `docs/understand/isolation/bubblewrap.md:77` (PR30:24, v0.7.0): State when terminal input is detached.
+- Minor `docs/understand/isolation/filesystem.md:58` (PR30:25, v0.7.0): Folder grants do not refuse key-named files.
+- Minor `docs/understand/isolation/resource-limits.md:35` (PR30:26, v0.7.0): Do not promise exit status 137 for every OOM kill.
+- Minor `docs/decisions/desktop/a11y-bus.md:36` (PR30:3, v0.7.0): Correct the `org.a11y` refusal claim.
+- Minor `docs/decisions/desktop/url-handlers.md:96` (PR30:4, v0.7.0): Links are dropped after about 15 seconds of refused forks.
+- Minor `docs/decisions/isolation/host-view.md:27` (PR30:5, v0.7.0): Correct the measured-system list.
 - Minor (review summary, no file) (PR30:53, v0.7.0): When a scheme is revoked after cmd_open validates a URL but before runner loads the manifest for a fresh launc
 - Minor (review summary, no file) (PR30:54, v0.7.0): When an old launch closes the last reader, another launch can replace the now-stale FIFO under the directory l
-- - `src/appjail/gui/app.py` (PR30:56, v0.7.0): Exclude URL schemes from the file-type selection guard.
+- Minor `docs/develop/a11y-evidence.md:70` (PR30:6, v0.7.0): Keep the listener active for the raw-bus comparison.
+- Minor `docs/develop/a11y-evidence.md:120` (PR30:7, v0.7.0): Test the deregistration broadcast before reporting its removal.
+- Minor `docs/develop/host-view-evidence.md:177` (PR30:8, v0.7.0): Add the text-screen-trained htop run.
+- Minor `docs/develop/url-handler-evidence.md:40` (PR30:9, v0.7.0): Label this table as the pre-relay baseline.
+- Major `src/appjail/gui/theme.py:248` (PR31:4, v0.7.1): Scrollbar thumbs cannot be dragged.
 - Trivial (review summary, no file) (PR31:7, v0.7.1): The portal-grant read no longer blocks Tk, but its completion opens a blocking Portals dialog inside the share
 - Trivial (review summary, no file) (PR31:8, v0.7.1): A newer search replaces the visible results but does not replace the work. Each request starts a separate work
+- Minor `docs/develop/testing.md:93` (PR32:12, v0.7.2): Qualify the claims about what the guard denies.
+- Trivial `tests/test_claude_hook.py:105` (PR32:13, v0.7.2): Add multi-line and attached-option cases to the policy tables.
 - Trivial (review summary, no file) (PR33:7, v0.7.3): The icon decision says a private-copy write failure must be a note, not an install or update failure. The firs
 - Trivial (review summary, no file) (PR33:8, v0.7.3): An interruption after AppJail commits the new tree and manifest but before it removes the previous private ico
 
