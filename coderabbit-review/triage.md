@@ -900,7 +900,7 @@ Checked by hand: 560 findings (418 confirmed relevant, 0 pattern persists, 142 n
   - Also check: reference/commands.md:90 still says list --json prints permissions included, without the unreadable-manifest case Also quoted in: `src/appjail/cli.py`, `src/appjail/cmd_apps.py`.
 - **Minor** `README.md:123` (PR1:56, v0.1.0, no_longer_relevant): Make tier-4 hash protection conditional on consent.
   - evidence.md now says the quarantine hash check does not apply if you decline the first download
-  - Also check: decisions/updates/quarantine.md:15-17 (PR17:112) and understand/updates/blocks.md:25 (the tier 4 candidate row) assume a recorded hash
+  - Also check: decisions/updates/quarantine.md:15-17 (PR17:112) and understand/updates/blocks.md (the tier 4 candidate row of the table) assume a recorded hash
 - **Minor** `README.md:211` (PR7:8, v0.2.2, no_longer_relevant): Describe manifest history as best effort.
   - understand/updates/history.md and decisions/updates/history.md now say history is best effort: without git or inside another repository there is no history and no error
   - Also check: problem.md:88, acquisition/manifest.md:52 and develop/source-tour.md:82 still say run warns when a manifest was changed outside appjail, without that condition

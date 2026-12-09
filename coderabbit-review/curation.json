@@ -290,7 +290,7 @@
   "PR1:56": {
     "verdict": "fixed",
     "note": "evidence.md now says the quarantine hash check does not apply if you decline the first download.",
-    "elsewhere": "decisions/updates/quarantine.md:15-17 (PR17:112) and understand/updates/blocks.md:25 (the tier 4 candidate row) assume a recorded hash"
+    "elsewhere": "decisions/updates/quarantine.md:15-17 (PR17:112) and understand/updates/blocks.md (the tier 4 candidate row of the table) assume a recorded hash"
   },
   "PR7:8": {
     "verdict": "fixed",
