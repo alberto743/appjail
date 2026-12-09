@@ -2083,5 +2083,193 @@
   "PR17:103": {
     "verdict": "relevant",
     "note": "strict-data.md says an update shows every changed source, while cmd_index.show_diff prints at most 20 source changes."
+  },
+  "PR31:4": {
+    "verdict": "pattern_persists",
+    "note": "gui/theme.py still names the elements Vertical.Thumb.pill and Horizontal.Thumb.pill; whether Tk then starts a drag could not be tested on the host."
+  },
+  "PR34:5": {
+    "verdict": "relevant",
+    "note": "README Limits still say an app loses a feature unless you accept it per app, while guide/compositors.md says the focus requests stay dropped even with full_wayland."
+  },
+  "PR35:5": {
+    "verdict": "relevant",
+    "note": "guide/compositors.md still says on KWin 6.8 and later the app has no privileged interface, without the measured-version limit."
+  },
+  "PR30:2": {
+    "verdict": "relevant",
+    "note": "a11y-bus.md still says that without dbus_filter the app has no session bus."
+  },
+  "PR30:3": {
+    "verdict": "relevant",
+    "note": "The name policy blocks org.freedesktop.a11y but not org.a11y.Bus as a talk name, while the docs say the app gets neither bus nor address."
+  },
+  "PR30:20": {
+    "verdict": "relevant",
+    "note": "dbus.md says without a grant an app gets neither the bus nor its address, while grants.py does not refuse org.a11y.Bus in dbus_filter."
+  },
+  "PR30:13": {
+    "verdict": "relevant",
+    "note": "permissions.md gives perms --allow devel and run --raw -- ... without saying the arguments after -- go to AppRun, not to a debugger."
+  },
+  "PR17:23": {
+    "verdict": "relevant",
+    "note": "appjail.css still sets --md-accent-fg-color to #0284c7 for the default scheme (the contrast ratio was not measured here)."
+  },
+  "PR17:25": {
+    "verdict": "relevant",
+    "note": "jailed-steps.md describes the plain-http step and --sha256 for catalogs and apps together, while cmd_index only warns for a catalog redirect through http."
+  },
+  "PR17:44": {
+    "verdict": "relevant",
+    "note": "blocks.md says nothing is downloaded or recorded, while its own table has a block after the download and a clock restart."
+  },
+  "PR17:57": {
+    "verdict": "relevant",
+    "note": "manifest.md says a failure never leaves a manifest that points at nothing, which a killed process in swap_in can."
+  },
+  "PR17:59": {
+    "verdict": "relevant",
+    "note": "portals.md still says the portal is the only way to give an app a file without choosing a folder, though run --file does it."
+  },
+  "PR17:79": {
+    "verdict": "relevant",
+    "note": "tests/vm/create.sh and testing.md say nothing about removing a cached image after a failed download or checksum."
+  },
+  "PR17:80": {
+    "verdict": "obsolete",
+    "note": "The coverage sentence about the modified tree is gone from testing.md; evidence.md says the tree is extracted again."
+  },
+  "PR17:84": {
+    "verdict": "relevant",
+    "note": "installing.md still says two kinds of AppImage need a helper, though gh verifies attestations."
+  },
+  "PR17:85": {
+    "verdict": "relevant",
+    "note": "guide/menu-entry.md says the entry always starts the app through appjail run, and that one file is given, while the entry runs open with %F when file types are chosen."
+  },
+  "PR17:98": {
+    "verdict": "relevant",
+    "note": "The isolation diagram text says no nested namespaces and a Landlock scope for every app."
+  },
+  "PR17:37": {
+    "verdict": "relevant",
+    "note": "The caption says the grants exist only when the manifest asks, though run --file and --dir grant for one run."
+  },
+  "PR17:104": {
+    "verdict": "relevant",
+    "note": "runtimejail binds the whole sysfs trees with gpu (sysfs=not perms.gpu), and camera.md states the narrow bind without that exception."
+  },
+  "PR17:82": {
+    "verdict": "relevant",
+    "note": "guide/dbus.md recommends --add-dbus-own with the application id, while grants.check_dbus_own refuses names in desktop service namespaces."
+  },
+  "PR17:111": {
+    "verdict": "relevant",
+    "note": "related-projects.md says the feature claims were not re-read."
+  },
+  "PR17:92": {
+    "verdict": "relevant",
+    "note": "cmd_update returns 1 only for blocked or failed results, so a declined update exits 0."
+  },
+  "PR17:29": {
+    "verdict": "fixed",
+    "note": "audiomode.usable_pulse refuses a socket whose server is PulseAudio or cannot be identified."
+  },
+  "PR17:49": {
+    "verdict": "fixed",
+    "note": "ci-release.md and ci.yml agree that the push trigger is main only."
+  },
+  "PR17:105": {
+    "verdict": "relevant",
+    "note": "desktop._MIME_DENY is a list of named types, so text/javascript passes."
+  },
+  "PR24:8": {
+    "verdict": "fixed",
+    "note": "troubleshooting.md now says close it, then try again."
+  },
+  "PR24:5": {
+    "verdict": "fixed",
+    "note": "camera.md now says the portal works only from PipeWire 1.6.9 and was measured on Fedora 45."
+  },
+  "PR24:4": {
+    "verdict": "fixed",
+    "note": "camera.md and deferred.md state the Webcamoid enumeration limit."
+  },
+  "PR30:12": {
+    "verdict": "relevant",
+    "note": "menu-entry.md says file and anything that is not a valid link are refused, though local file URLs are opened as files."
+  },
+  "PR17:89": {
+    "verdict": "relevant",
+    "note": "catalog.py rejects a name that does not match NAME_RE and cuts source before parse_source, so the sentence that long texts are cut applies only to description and note."
+  },
+  "PR35:1": {
+    "verdict": "relevant",
+    "note": "wayland-proxy-design.md line 32 caps every forwarded global while the decision at the end caps only the sensitive interfaces."
+  },
+  "PR30:8": {
+    "verdict": "relevant",
+    "note": "host-view-evidence.md has the htop command trained on strace-key and no command with --train tui for the text-screen result."
+  },
+  "PR30:9": {
+    "verdict": "relevant",
+    "note": "url-handler-evidence.md section What appjail does today still says scheme types are dropped and links refused."
+  },
+  "PR30:10": {
+    "verdict": "relevant",
+    "note": "url-handler-evidence.md concludes the URL arrives unchanged, while its own KDE table shows %20 decoded and the scheme lower-cased."
+  },
+  "PR4:29": {
+    "verdict": "relevant",
+    "note": "desktop entries are matched by the X-Appjail-App marker with the app name only."
+  },
+  "PR24:14": {
+    "verdict": "relevant",
+    "note": "store.refuse_if_running measures the launcher lock, as the finding describes."
+  },
+  "PR17:107": {
+    "verdict": "relevant",
+    "note": "default-grants.md says microphone is an explicit grant, with no mention of the pulse mode exception."
+  },
+  "PR17:108": {
+    "verdict": "relevant",
+    "note": "refused-paths.md states the refusal without the path-based limit."
+  },
+  "PR37:10": {
+    "verdict": "fixed",
+    "note": "evidence-tiers.md states the blind spot of the survey and gives an upper bound."
+  },
+  "PR37:12": {
+    "verdict": "relevant",
+    "note": "performance-evidence.md mentions --native-term in the table but gives no build or run command for the C++ row."
+  },
+  "PR35:3": {
+    "verdict": "fixed",
+    "note": "wayland-proxy-design.md now says the proxy drops only messages that carry no fd and forwards each read's fds with its bytes."
+  },
+  "PR30:21": {
+    "verdict": "relevant",
+    "note": "dbus.md says the proxy refuses calls that see other applications, and does not say the unique names and other connections stay visible (--sloppy-names)."
+  },
+  "PR17:72": {
+    "verdict": "fixed",
+    "note": "evidence-tiers.md now separates the pinned owner account for GitHub from a hash given with --sha256 for a URL or file."
+  },
+  "PR17:64": {
+    "verdict": "relevant",
+    "note": "appjail perms prints only the permission lines, so SECURITY.md asking for the manifest with it omits the source, hash and tier."
+  },
+  "PR30:1": {
+    "verdict": "obsolete",
+    "note": "ASSESSMENT.md no longer has the step that overwrites results-debian-13.json; the commands write to /tmp."
+  },
+  "PR34:24": {
+    "verdict": "relevant",
+    "note": "The Passes column header in the ASSESSMENT.md tables is unchanged and the page does not say what it does not judge."
+  },
+  "PR5:11": {
+    "verdict": "pattern_persists",
+    "note": "indexstore refuses to remove the built-in source and load() raises IndexProblem on an unreadable current snapshot; the legacy-catalog replacement path itself was not traced."
   }
 }
