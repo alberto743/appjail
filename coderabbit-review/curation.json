@@ -1515,5 +1515,127 @@
   "PR17:54": {
     "verdict": "relevant",
     "note": "principles.md still says the cap comes with an exact Content-Length."
+  },
+  "PR34:1": {
+    "verdict": "relevant",
+    "note": "docs/understand/desktop/wayland.md still says an app that floods the proxy can only slow itself down."
+  },
+  "PR36:31": {
+    "verdict": "fixed",
+    "note": "The Limits section says a binding of a hidden global loses the feature, and the proxy rules list says it ends the connection of a client that binds a name it was not shown."
+  },
+  "PR17:97": {
+    "verdict": "relevant",
+    "note": "wayland.md line 15 still says the clipboard is read only when the user pastes.",
+    "elsewhere": "docs/understand/desktop/clipboard-related pages"
+  },
+  "PR24:10": {
+    "verdict": "relevant",
+    "note": "wayland.md line 39 says GNOME and Cinnamon sockets list none of the privileged interfaces while its own table lists Cinnamon 6.8 with privileged kinds."
+  },
+  "PR18:1": {
+    "verdict": "relevant",
+    "note": "Same sentence in wayland.md line 39, not limited to Cinnamon 6.4."
+  },
+  "PR30:22": {
+    "verdict": "relevant",
+    "note": "The diagram label in desktop/index.md still reads the app's own window only."
+  },
+  "PR17:31": {
+    "verdict": "relevant",
+    "note": "The diagram label says no privileged interfaces without the full_wayland exception."
+  },
+  "PR17:32": {
+    "verdict": "relevant",
+    "note": "The diagram label says a mic only with mic, without the pulse mode exception."
+  },
+  "PR17:33": {
+    "verdict": "relevant",
+    "note": "The diagram label says outbound only, not your host, with no network_host path."
+  },
+  "PR17:34": {
+    "verdict": "relevant",
+    "note": "The diagram labels still show the default paths only."
+  },
+  "PR24:9": {
+    "verdict": "relevant",
+    "note": "jailed-steps.md Limits still states the DNS-rebinding protection unconditionally."
+  },
+  "PR17:27": {
+    "verdict": "fixed",
+    "note": "untrusted-text.md now says Console applies the cleaner to every line and every prompt."
+  },
+  "PR30:25": {
+    "verdict": "relevant",
+    "note": "filesystem.md still lists any folder that contains a key-named file as refused, while its Limits section says a key file in a granted folder stays visible."
+  },
+  "PR17:94": {
+    "verdict": "fixed",
+    "note": "output.md and commands.md now say run and open return the app's own status once it has started."
+  },
+  "PR30:17": {
+    "verdict": "relevant",
+    "note": "The exit-status text in output.md and commands.md says only that an app which started returns its own status, with no word on a link relayed to a running app."
+  },
+  "PR17:95": {
+    "verdict": "relevant",
+    "note": "output.md still says prompts default to No while cmd_desktop.py asks Write the menu entry with default=True."
+  },
+  "PR17:90": {
+    "verdict": "relevant",
+    "note": "output.md lists the unconfirmed commands but not the Yes default of desktop NAME."
+  },
+  "PR17:62": {
+    "verdict": "relevant",
+    "note": "SECURITY.md names Debian 13, Ubuntu 26.04 and Fedora 45 without saying later releases are supported."
+  },
+  "PR17:65": {
+    "verdict": "obsolete",
+    "note": "SECURITY.md no longer has the tier 5 sentence."
+  },
+  "PR32:12": {
+    "verdict": "relevant",
+    "note": "testing.md still calls the allowed tools read-only and the awk and sed programs read-only, while the guard has open write and exec forms.",
+    "elsewhere": ".claude/hooks/host_exec_guard.py"
+  },
+  "PR35:4": {
+    "verdict": "fixed",
+    "note": "The design page now says it is built and the proxy connects to the compositor once per client."
+  },
+  "PR35:0": {
+    "verdict": "fixed",
+    "note": "wayland-proxy-design.md now opens with the status that the design is built."
+  },
+  "PR35:2": {
+    "verdict": "fixed",
+    "note": "The page now says full_wayland keeps the proxy and shows the privileged globals."
+  },
+  "PR36:29": {
+    "verdict": "relevant",
+    "note": "The language table row in wayland-proxy-design.md still says a sixth of the frame rate while the measurement text says it loses about a sixth."
+  },
+  "PR25:4": {
+    "verdict": "relevant",
+    "note": "flatpak-comparison.md home row still says key files are refused as a blanket rule, which the filesystem Limits section contradicts."
+  },
+  "PR24:6": {
+    "verdict": "relevant",
+    "note": "The sound row says the capture node exists only with mic, with no pulse-mode exception."
+  },
+  "PR17:61": {
+    "verdict": "relevant",
+    "note": "README.md lists pipx install appjail (or pip install --user) while the distribution package lists do not include pipx."
+  },
+  "PR17:78": {
+    "verdict": "fixed",
+    "note": "source-tour.md now names BOOL_PERMS and PERM_KEYS in the recipe."
+  },
+  "PR37:11": {
+    "verdict": "obsolete",
+    "note": "evidence-tiers.md now words it as at most about 4 percent with an upper bound."
+  },
+  "PR17:76": {
+    "verdict": "fixed",
+    "note": "Console now cleans prompts, as untrusted-text.md states."
   }
 }
