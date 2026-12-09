@@ -1971,5 +1971,93 @@
   "PR18:16": {
     "verdict": "relevant",
     "note": "refused-paths.md states the /run/media/USER exception, which grants._removable_media judges by path only."
+  },
+  "PR17:28": {
+    "verdict": "relevant",
+    "note": "cmd_index.show_diff prints at most 20 source changes and a count of the rest, and catalog/index.md does not state the limit."
+  },
+  "PR17:26": {
+    "verdict": "relevant",
+    "note": "manifest.md Limits do not say that history is best effort and absent when the config directory is inside another repository (history._inside_another_repo)."
+  },
+  "PR17:73": {
+    "verdict": "relevant",
+    "note": "private-redirects.md does not mention the APPJAIL_ALLOW_HOST_NETWORK fallback of the download jail, which only jailed-steps.md Limits has."
+  },
+  "PR17:74": {
+    "verdict": "relevant",
+    "note": "audio-graph.md says an app with mic gets the host's Pulse socket when no Pulse server exists, which cannot be."
+  },
+  "PR17:30": {
+    "verdict": "relevant",
+    "note": "audio.md has the same fallback sentence, no Pulse server to tunnel to."
+  },
+  "PR17:77": {
+    "verdict": "relevant",
+    "note": "source-tour.md says add --file and add --url follow the same steps with imagesrc.py, but they do not call gather_evidence."
+  },
+  "PR17:75": {
+    "verdict": "fixed",
+    "note": "assessing-compositors.md and ASSESSMENT.md now measure weston nested in a headless sway or Xvfb window."
+  },
+  "PR17:36": {
+    "verdict": "relevant",
+    "note": "grants.sensitive_reason checks the secret suffixes on the path relative to the home only, and filesystem.md states the filename rule without that limit."
+  },
+  "PR17:102": {
+    "verdict": "relevant",
+    "note": "ASSESSMENT.md runs cloud-init status --wait right after start.sh, with no wait for SSH."
+  },
+  "PR17:55": {
+    "verdict": "relevant",
+    "note": "jail.py base arguments mount --tmpfs /tmp writable in the jail, outside the watched work directory, and jailed-steps.md states the 4 GiB limit without that."
+  },
+  "PR24:3": {
+    "verdict": "relevant",
+    "note": "fetcher.any_guard decides refuse_private from one name lookup of the URL host, and the connection resolves again."
+  },
+  "PR17:21": {
+    "verdict": "relevant",
+    "note": "grants.merge_dirs keeps rw when a path has both modes, and guide/files.md does not say how to lower a grant."
+  },
+  "PR30:19": {
+    "verdict": "relevant",
+    "note": "termfilter.plan filters per stream when stdout or stderr is a terminal and closes only a terminal stdin, which untrusted-text.md does not describe."
+  },
+  "PR30:24": {
+    "verdict": "relevant",
+    "note": "With both outputs redirected termfilter.plan returns None and the app keeps the terminal stdin; bubblewrap.md says input is detached without that condition."
+  },
+  "PR30:15": {
+    "verdict": "relevant",
+    "note": "Piped stdin is kept when the output is a terminal; commands.md says input is closed."
+  },
+  "PR35:16": {
+    "verdict": "relevant",
+    "note": "runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays."
+  },
+  "PR17:60": {
+    "verdict": "relevant",
+    "note": "appimage.check_tree skips every symlink without looking at its target, and filesystem.md says no symbolic link leaves the tree; only AppRun is resolved."
+  },
+  "PR17:56": {
+    "verdict": "relevant",
+    "note": "manifest.md says a missing permission key means no, while display defaults to wayland."
+  },
+  "PR17:93": {
+    "verdict": "obsolete",
+    "note": "reference/files.md now lists DBUS_SESSION_BUS_ADDRESS with its unix:path rule and the fallback to XDG_RUNTIME_DIR/bus."
+  },
+  "PR17:87": {
+    "verdict": "fixed",
+    "note": "guide/updates.md now documents --sha256 for a URL or file app and --verify."
+  },
+  "PR30:6": {
+    "verdict": "relevant",
+    "note": "tests/a11y/run.sh waits for the keystroke listener to exit before the raw-bus run (section 3), so the raw column has no registered listener."
+  },
+  "PR30:7": {
+    "verdict": "relevant",
+    "note": "The section 4 drop list in tests/a11y/run.sh has EventListenerRegistered but not EventListenerDeregistered."
   }
 }
