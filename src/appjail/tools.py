@@ -42,15 +42,15 @@ TOOLS = {
         "https://github.com/mhx/dwarfs/releases/download/v0.15.10/dwarfs-universal-small-0.15.10-Linux-x86_64",
         2195213, "c68ace6ad391a420044803967f9d845e74d7201d5273c001194dcecbb803dfd9",
         "extracting DwarFS AppImages"),
-    # GitHub CLI v2.106.0: used only for `gh attestation verify --bundle` (Sigstore verification), inside a
+    # GitHub CLI v2.107.0: used only for `gh attestation verify --bundle` (Sigstore verification), inside a
     # jail, on bundles appjail fetched itself. Not packaged in Debian 13 in a usable version.
     "gh": Tool(
         "gh",
-        "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz",
-        15101741, "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033",
+        "https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz",
+        15217140, "3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270",
         "verifying build attestations (evidence tier 1)",
-        member="gh_2.106.0_linux_amd64/bin/gh", exe_size=41373856,
-        exe_sha256="8b9e0e460b7373a42296b83d2683b12af7f2c6e0c7007d01252fc066acbf83cb"),
+        member="gh_2.107.0_linux_amd64/bin/gh", exe_size=41676960,
+        exe_sha256="65e098a13a11574c11336202c5fb2bf7dea32988af63786a9f70ce9e12ac7514"),
 }
 
 
