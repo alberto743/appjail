@@ -328,5 +328,30 @@
     "status": "fixed",
     "ref": "the commit 'Read commands in the host guard as Bash expands them'",
     "note": "quotes in an expanding heredoc body are text"
+  },
+  "PR48:1": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "quotes start afresh inside $(...) and backticks when lines are joined"
+  },
+  "PR48:2": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "no process substitution in a heredoc body"
+  },
+  "PR48:3": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "an expanding heredoc body is joined before its substitutions are checked"
+  },
+  "PR48:4": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "a comment ends at its newline and is dropped"
+  },
+  "PR48:5": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "an expansion to nothing asks and is checked as dropped"
   }
 }

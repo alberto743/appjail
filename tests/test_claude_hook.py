@@ -35,6 +35,10 @@ ALLOWED = [
     "git status",
     "git log --oneline -5 -- src/appjail/gui/app.py",
     "git log --oneline \\\n  -5 -- src",  # a backslash-newline continues the command
+    "echo \"$(echo 'a\\\nb')\"",  # in single quotes inside a substitution a backslash-newline is text
+    "cat <<EOF\n<(rm -rf ~) >(rm -rf ~)\nEOF",  # a heredoc body has no process substitution: this is text
+    "echo $(true)#x \\\nrm -rf /outside",  # after a substitution a `#` goes on with the word: rm is echoed
+    "ls # it's a note",  # a quote in a comment is text
     "O=--oneline; git log \"$O\" -1",  # an expansion the hook reads, to an option it allows
     "git -C /work/appjail diff --stat",
     "git config core.hooksPath",
@@ -134,6 +138,7 @@ ALLOWED = [
 
 ASKED = [
     "git log \"$UNKNOWN\" -1",  # it may expand to an option
+    "E=; uniq in $E out",  # bash drops the empty word: out may be the second operand
     "tar tf \"$UNKNOWN\"",  # it may name an archive on another host
     "tests/vm/new.sh",  # not tracked, or changed since HEAD
     "GUEST=ubuntu tests/vm/new.sh",
@@ -353,6 +358,13 @@ DENIED = [
     "echo 'unbalanced",
     "cat <<EOF\n$(id)\nEOF",
     "cat <<EOF\n'$(id)\nEOF",  # in a body a quote is text: the substitution runs
+    "cat <<EOF\n$\\\n(rm -rf /outside)\nEOF",  # a body joins its lines too: this is $(rm -rf /outside)
+    "cat <<EOF\n<(x) $(rm -rf /outside)\nEOF",
+    "echo a # note \\\nrm -rf /outside",  # a comment ends at its newline: the next line runs
+    "(true)#x \\\nrm -rf /outside",  # after a group, a `#` starts a comment
+    "echo a # it's \\\nrm -rf /outside",  # a quote in a comment is text
+    "echo \"$(true 'a' # x \\\n)\"; rm -rf /outside",
+    "X=; git $X -c core.fsmonitor=x status",  # bash drops the empty word: -c is a global option
     "cat <<EOF\nnever closed",
     "echo x \\\n> /etc/x",  # one command across the line: its redirection is checked
     # options as getopt reads them: abbreviated, attached, in a cluster

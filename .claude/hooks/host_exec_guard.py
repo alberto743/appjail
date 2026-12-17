@@ -245,8 +245,11 @@ def _heredocs(text):
 
 def _join_lines(text):
     """The text with each backslash-newline outside single quotes removed, as bash does before it splits words: a
-    command continued on the next line is one command."""
+    command continued on the next line is one command. A comment ends at its newline, backslash or not; inside
+    $(...) and `...` the quotes start afresh (a `'` there is a quote even within outer double quotes)."""
     out, i, quote = [], 0, None
+    nest = []  # for each open substitution: the quote around it, its closer, and the parentheses open inside it
+    closed = -1  # where the last substitution closed
     while i < len(text):
         c = text[i]
         if c == "\\" and quote != "'" and i + 1 < len(text):
@@ -254,11 +257,52 @@ def _join_lines(text):
                 out.append(text[i:i + 2])
             i += 2
             continue
-        if c == "'" and quote != '"':
+        # a `#` that starts a word starts a comment, which bash drops; after the `)` of a substitution it does not
+        if quote is None and c == "#" and (i == 0 or text[i - 1] in " \t\n;&|(<>" or (text[i - 1] == ")"
+                                                                                     and closed != i - 1)):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end  # dropped: a backslash in it escapes nothing, quotes in it are text
+            continue
+        if quote != "'" and text.startswith("$(", i):
+            nest.append([quote, ")", 0])
+            quote = None
+            out.append("$(")
+            i += 2
+            continue
+        if c == "`" and quote != "'":
+            if nest and nest[-1][1] == "`" and quote is None:
+                quote = nest.pop()[0]
+            else:
+                nest.append([quote, "`", 0])
+                quote = None
+        elif quote is None and nest and nest[-1][1] == ")" and c in "()":
+            if c == "(":
+                nest[-1][2] += 1
+            elif nest[-1][2]:
+                nest[-1][2] -= 1
+            else:
+                quote = nest.pop()[0]
+                closed = i
+        elif c == "'" and quote != '"':
             quote = None if quote == "'" else "'"
         elif c == '"' and quote != "'":
             quote = None if quote == '"' else '"'
         out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _join_body(body):
+    """An expanding heredoc body as bash reads it: each backslash-newline removed (quotes are text there), so a
+    `$\\⏎(` is a substitution; an escaped backslash stays a pair."""
+    out, i = [], 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            if body[i + 1] != "\n":
+                out.append(body[i:i + 2])
+            i += 2
+            continue
+        out.append(body[i])
         i += 1
     return "".join(out)
 
@@ -295,7 +339,8 @@ def _substitutions(text, check, ask, body=False):
             out.append("0")
             i = end + 2
             continue
-        if c in "$<>" and text.startswith("(", i + 1) and (c == "$" or quote is None):
+        # <(...) and >(...) are process substitutions only in a command: a heredoc body has none
+        if c in "$<>" and text.startswith("(", i + 1) and (c == "$" or (not body and quote is None)):
             depth, j = 1, i + 2
             while j < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[j], 0)
@@ -705,7 +750,7 @@ def _read_only_args(name, args, ctx):
     values = []
     for a in args:
         value = _expand(a, ctx)
-        if value is None or _bare_glob(a):
+        if value is None or _bare_glob(a) or _vanishes(a, value):
             ctx.ask(f"{name} {_raw(a)!r}: an argument the hook cannot read before bash expands it")
             return
         values.append(value)
@@ -832,6 +877,12 @@ def _awk(args, ctx):
         ctx.ask("awk with a program that could run a command or write a file")
 
 
+def _vanishes(word, value):
+    """Whether a word that is not empty as written expands to nothing: bash drops it when it is unquoted, which the
+    hook cannot tell once the quotes are gone."""
+    return value == "" and _raw(word) != ""
+
+
 def _resolved(name, args, ctx):
     """The arguments as bash hands them to the program: each expanded where the hook can; one it cannot read (an
     unknown variable, a substitution, a bare pattern) asks, since it may become an option, and is checked as written."""
@@ -841,6 +892,9 @@ def _resolved(name, args, ctx):
         if value is None or _bare_glob(a):
             ctx.ask(f"{name} {_raw(a)!r}: an argument the hook cannot read before bash expands it")
             value = str(a)
+        elif _vanishes(a, value):  # unquoted, bash drops it and the next word moves up: checked as dropped
+            ctx.ask(f"{name} {_raw(a)!r}: an expansion to nothing, which bash drops unless it is quoted")
+            continue
         if value == a:
             out.append(a)  # nothing to expand: the word as it was, with what it says is quoted
             continue
@@ -1090,8 +1144,8 @@ def _unknown_dir(ctx):
 def _check(command, ctx):
     text, expanding = _heredocs(command)
     for body in expanding:  # when the body is read is not tracked: from a directory the hook does not know
-        _substitutions(body, lambda inner: (_check(inner, _unknown_dir(ctx.fork())), SUBST + "0\x00")[1], ctx.ask,
-                       body=True)
+        _substitutions(_join_body(body), lambda inner: (_check(inner, _unknown_dir(ctx.fork())), SUBST + "0\x00")[1],
+                       ctx.ask, body=True)
     text = _substitutions(_join_lines(text), lambda inner: _queue(ctx, inner), ctx.ask)
     for item in _commands(_tokens(text), ctx):
         if item[0] == "open":

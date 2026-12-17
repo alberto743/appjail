@@ -118,10 +118,14 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
       and the repository scripts.
 
   Substitutions such as `$(...)` are checked as commands of their own, from the directory their command runs in;
-  the body of a heredoc is data, except the substitutions of one with an unquoted delimiter, which Bash runs whatever
-  quotes the body holds. A backslash-newline joins two lines into one command, as in Bash. The arguments of `git` and
-  `tar` are checked as Bash hands them over: an expansion the hook cannot read asks, since it may become an option or
-  a remote archive. Relative names are read from the directory Bash starts in, which Claude Code keeps
+  the body of a heredoc is data, except the `$(...)`, backtick and arithmetic substitutions of one with an unquoted
+  delimiter, which Bash runs whatever quotes the body holds, after joining its backslash-newlines (`<(...)` is text
+  there). A backslash-newline joins two lines into one command, as in Bash, except inside single quotes and at the end
+  of a comment, which ends at its newline; a comment is dropped, as Bash drops it. The arguments of `git`, `tar` and
+  the read-only tools are checked as Bash hands them over: an expansion the hook cannot read asks, since it may become
+  an option or a remote archive, and so does one that expands to nothing, which Bash drops unless it is quoted (the
+  hook cannot tell which: it checks the command without the word). Relative names are read from the directory Bash
+  starts in, which Claude Code keeps
   from one command to the next. When one command has several outcomes the worst wins (deny, then ask), and an error
   of the hook itself denies.
 - `permissions.disableBypassPermissionsMode` removes the mode where hooks are not documented to hold, and deny rules
