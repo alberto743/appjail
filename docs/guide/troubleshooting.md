@@ -36,6 +36,7 @@
 | `APP is running; close it, then try again` | `remove`, `reset`, an update of the app and `verify` extracting its tree again wait until it is closed. With `linger`, every process of the app counts. |
 | `another appjail command is working on APP` | Another command is adding, updating, extracting or removing that app, and did not finish within a minute (a large app can take longer to extract). Run the command again when it has finished. |
 | `APP was changed by another appjail command since this one read it` | While you answered a question or a download ran, another command (`perms`, `update`, `add` with the same name) changed that app. Nothing was saved, so the other change stands. Run the command again: it shows the current state. |
+| A grant `is refused` ... (`appjail perms APP --rm-... ...` removes it) | The app was given that folder, D-Bus name, portal or scheme by an earlier appjail, which allowed it; this one does not. Run the command shown; `appjail perms APP` lists every such grant. |
 | `refusing to run`: the stored AppImage does not match the pinned sha256 | The file on disk was changed. Remove and add the app again from its source. |
 | After a disk error, or after restoring `~/.local/share/appjail` from a backup | A start compares only the metadata of the stored AppImage and the extracted tree, and hashes them every 30 days. `appjail verify` hashes them now: a modified tree is extracted again, an AppImage that no longer matches its pin is reported. |
 

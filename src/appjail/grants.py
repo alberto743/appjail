@@ -313,10 +313,11 @@ def check_dir(entry):
     return entry
 
 
-def normalize_dir(spec, home, cwd):
+def normalize_dir(spec, home, cwd, check=True):
     """Canonical `permissions.dirs` entry for a user-typed PATH[:ro|:rw].
 
-    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved.
+    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved. `check=False` skips
+    check_dir, for an entry that is only looked up among the saved ones (`perms --rm-dir`).
     """
     path, mode = spec, ""
     if spec.endswith((":ro", ":rw")):
@@ -334,7 +335,7 @@ def normalize_dir(spec, home, cwd):
     if path.startswith(home + os.sep):
         path = "~/" + path[len(home) + 1:]
     entry = path + (":rw" if mode == ":rw" else "")
-    return check_dir(string(entry, "directory"))
+    return check_dir(string(entry, "directory")) if check else string(entry, "directory")
 
 
 def split_file_mode(spec):

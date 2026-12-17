@@ -26,7 +26,7 @@ def permission_state(p, env=()):
 
 
 def load_permissions(name):
-    m = manifest.load(store.manifest_path(name))
+    m = manifest.load(store.manifest_path(name), lenient=True)
     return permission_state(m.permissions, m.env)
 
 
@@ -34,7 +34,7 @@ def card(name):
     """What the detail pane shows for an app, as cleaned text: {"name", "subtitle", "grants" (the flags granted),
     "badges" [(kind, text)], "lines" (what `list --long` prints besides the flags), "error"}."""
     try:
-        m = manifest.load(store.manifest_path(name))
+        m = manifest.load(store.manifest_path(name), lenient=True)
     except (manifest.ManifestError, OSError) as e:
         return {"name": name, "subtitle": "", "grants": [], "badges": [], "lines": [],
                 "error": textsafe.clean(f"unreadable manifest ({e})", 300)}
@@ -102,7 +102,7 @@ def rows():
     result = []
     for name in updater.installed():
         try:
-            m = manifest.load(store.manifest_path(name))
+            m = manifest.load(store.manifest_path(name), lenient=True)
         except (manifest.ManifestError, OSError) as e:
             result.append((name, "", "", "", "", textsafe.clean(f"unreadable manifest ({e})", 120)))
             continue
@@ -127,7 +127,7 @@ def portal_grants(name, host_env=None):
     the manifest and the count of document grants of the permission store (or why they cannot be read)."""
     host_env = dict(os.environ if host_env is None else host_env)
     try:
-        interfaces = manifest.load(store.manifest_path(name)).permissions.portal_interfaces
+        interfaces = manifest.load(store.manifest_path(name), lenient=True).permissions.portal_interfaces
     except (manifest.ManifestError, OSError) as e:
         return [textsafe.clean(f"unreadable manifest ({e})", 300)], []
     header = ["Portal interfaces: " + (", ".join(interfaces) if interfaces else "none beyond the defaults")]

@@ -27,7 +27,7 @@ test can find, with a list of the known exceptions that shrinks as they are fixe
 | **Display text is not data** | `textsafe.clean` | text shortened or filtered for display is never passed back to a command, compared or stored; keep the raw value and validate it first |
 | **Resolve before normalizing** | `grants`, `permargs`, `cmd_open` | `os.path.normpath` collapses `link/..` before the link is seen: resolve the path, never normalize one that will be bound or opened |
 | **Bounded waits, owned resources released** | `jail`, `wlproxy`, `relay` | every wait and every sleep has an upper bound, except the wait for the app the user runs, which lasts as long as the app; each error path closes the descriptors, processes and threads it took |
-| **Old saved state stays repairable** | `manifest.loads` | a value that a newer version refuses still loads, so that `perms` can remove it; launch refuses it |
+| **Old saved state stays repairable** | `manifest.loads(lenient=True)`, `manifest.refused` | a value that a newer version refuses still loads, so that `perms` can remove it; launch refuses it |
 | **A guarantee names its exceptions** | `docs/understand/` | a sentence that promises something states its exceptions or links to the Limits section that does |
 
 ## From the command line to a command

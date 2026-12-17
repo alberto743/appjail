@@ -441,6 +441,29 @@ def test_a_new_app_is_not_installed_over_one_added_meanwhile(h):
         install.check_unchanged("app", None)
 
 
+def refused_grants(path):
+    """The manifest as an earlier appjail could have saved it: a folder and a D-Bus name this one refuses."""
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(
+        m.permissions, dirs=("~/Documents",), dbus_filter=("org.example.Fine",))))
+    path.write_text(path.read_text().replace('"~/Documents"', '"~/.ssh"')
+                    .replace('"org.example.Fine"', '"org.freedesktop.a11y.Manager"'))
+
+
+def test_a_grant_refused_since_it_was_saved_can_be_shown_and_removed(h):
+    path = installed(h)
+    refused_grants(path)
+    with pytest.raises(manifest.ManifestError, match="--rm-"):
+        manifest.load(path)  # what a launch and an update read: refused, naming the way out
+    shown = perms(h).text
+    assert "perms app --rm-dir ~/.ssh" in shown and "perms app --rm-dbus org.freedesktop.a11y.Manager" in shown
+    with pytest.raises(manifest.ManifestError):
+        perms(h, "--allow", "gpu")  # a save keeps every grant the policy refuses: none is saved
+    perms(h, "--rm-dir", "~/.ssh", "--rm-dbus", "org.freedesktop.a11y.Manager")
+    p = manifest.load(path).permissions
+    assert p.dirs == () and p.dbus_filter == ()
+
+
 def test_perms_declined_or_invalid_changes_nothing(h, tmp_path):
     path = installed(h)
     before = path.read_text()

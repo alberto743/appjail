@@ -115,7 +115,7 @@ def check_unchanged(name, seen):
     over it would undo that change."""
     path = store.manifest_path(name)
     try:
-        current = manifest.load(path) if path.exists() else None
+        current = manifest.load(path, lenient=True) if path.exists() else None  # compared, not used
     except (OSError, ValueError) as e:  # ManifestError is a ValueError
         raise Abort(f"cannot read the manifest of '{name}': {e}") from e
     if current != seen or (seen is None and store.app_dir(name).exists()):

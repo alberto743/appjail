@@ -373,5 +373,40 @@
     "status": "fixed",
     "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
     "note": "perms saves through install.save_manifest"
+  },
+  "PR12:1": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR8:18": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR16:11": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR18:13": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR12:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR17:8": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR8:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
   }
 }

@@ -102,7 +102,7 @@ def cmd_list(console, long=False, as_json=False, table=False):
         apps = []
         for name in names:
             try:
-                apps.append(list_json(name, manifest.load(store.manifest_path(name))))
+                apps.append(list_json(name, manifest.load(store.manifest_path(name), lenient=True)))
             except (manifest.ManifestError, OSError) as e:
                 apps.append({"name": name, "error": f"unreadable manifest ({e})"})
         console.json(apps)
@@ -112,7 +112,7 @@ def cmd_list(console, long=False, as_json=False, table=False):
     rows, details = [], {}
     for name in names:
         try:
-            m = manifest.load(store.manifest_path(name))
+            m = manifest.load(store.manifest_path(name), lenient=True)
         except (manifest.ManifestError, OSError) as e:
             rows.append((name, "", f"(unreadable manifest: {e})", "", "", ""))
             continue
@@ -143,7 +143,7 @@ def revoke_portal_grants(name, mpath, console):
         portal.forget_permissions(app, os.environ)
     except RunError as e:
         try:
-            had_portals = manifest.load(mpath).permissions.portals
+            had_portals = manifest.load(mpath, lenient=True).permissions.portals
         except (manifest.ManifestError, OSError):
             had_portals = False
         if had_portals:
@@ -236,7 +236,8 @@ def dir_changes(args, dirs):
         drop = set()
         for spec in args.rm_dir:
             try:
-                entry = grants.normalize_dir(spec, Path.home(), Path.cwd())
+                # not checked against the policy: a grant it now refuses must still be removable
+                entry = grants.normalize_dir(spec, Path.home(), Path.cwd(), check=False)
             except manifest.ManifestError as e:
                 raise Abort(f"--rm-dir {spec}: {e}") from e
             drop.add(entry.partition(":")[0])
@@ -274,8 +275,12 @@ def cmd_perms(args, console):
     name = manifest.check_name(args.app)
     if not store.manifest_path(name).is_file():
         raise Abort(f"unknown app '{name}'")
-    m = manifest.load(store.manifest_path(name))
+    m = manifest.load(store.manifest_path(name), lenient=True)  # a refused grant can be shown and removed
     p = m.permissions
+    for key, entry, reason in manifest.refused(m):  # saved by an earlier appjail: the app does not start until removed
+        flag = manifest.GRANT_FLAGS[key]
+        console.warn(f"{reason}; the app does not start with it: "
+                     f"`appjail perms {name} --rm-{flag} {entry.partition(':')[0] if key == 'dirs' else entry}`")
     changes = flag_changes(args)
     dirs = dir_changes(args, p.dirs)
     if dirs != p.dirs:

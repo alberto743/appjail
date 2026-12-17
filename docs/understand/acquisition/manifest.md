@@ -39,6 +39,11 @@ version control.
 - **Strict schema.** An unknown key, a wrong type, a control character, a malformed hash, URL or date, or a name that
   does not match the file name makes the manifest invalid; appjail refuses to use it rather than guess. Keys that do not
   belong to the source's kind (an owner id on a URL app) are refused too.
+- **A grant refused later stays removable.** A folder, a D-Bus name, a portal interface or a URL scheme that an
+  earlier appjail accepted may be refused by a later one. The manifest still loads for the commands that show or
+  remove grants (`perms`, `list`, `show`, `remove`, the window): `perms` names each such grant and the `--rm-...`
+  option that removes it. A launch, an update and any other save refuse it, so the app does not start until it is
+  removed.
 - **Permissions default to denied.** A missing key in `[permissions]` means no; the writer always records the main
   switches explicitly, so a manifest shows what was decided.
 - **Environment.** An optional `[env]` table gives the app variables it needs to start, set by `add --env` or
