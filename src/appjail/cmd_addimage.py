@@ -84,7 +84,7 @@ def cmd_add_file(args, console, svc=None, now=None):
             name=name, source=f"file:{real.name}", version=version_of(digest), sha256=digest, evidence_tier=tier,
             published_at=timestamp(now), permissions=perms, env=env)
         check_record(record, "this file")
-        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)
+        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback, expect=None)
     finish_add(console, args, record, entries, size)
 
 
@@ -139,5 +139,5 @@ def cmd_add_url(args, console, svc=None, now=None):
             name=name, source=f"url:{url}", version=version_of(digest), sha256=digest, evidence_tier=tier,
             published_at=timestamp(now), fingerprint=url_fingerprint(staged, info), permissions=perms, env=env)
         check_record(record, "this download")
-        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)
+        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback, expect=None)
     finish_add(console, args, record, entries, size)

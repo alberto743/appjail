@@ -14,7 +14,7 @@ import shutil
 from dataclasses import replace
 from urllib.parse import urlsplit
 
-from . import history, manifest, store, updater
+from . import history, store, updater
 from .cmd_addimage import private_redirects
 from .console import INDENTED_LABEL, Abort, human_size
 from .errors import JailError
@@ -35,6 +35,7 @@ from .install import (
     NEED_SQUASHFS,
     check_record,
     finish_update,
+    save_manifest,
     show_change,
     show_quarantine,
     swap_in,
@@ -58,7 +59,7 @@ def confirm_installed_hash(run, expected):
     if expected is None or expected != m.sha256:
         return False
     if m.evidence_tier == 5:
-        manifest.dump(store.manifest_path(run.name), replace(m, evidence_tier=4))
+        save_manifest(run.name, m, replace(m, evidence_tier=4))
         history.record(f"tier {run.name} 5 -> 4 (--sha256 matches the installed file)")
         run.console.out("  --sha256 matches the installed file: evidence tier 5 → 4")
     else:
@@ -71,7 +72,7 @@ def install(run, staged, stage, record):
     name = run.name
     if not run.svc.extract_ok():
         raise Abort(NEED_SQUASHFS)
-    entries, size = swap_in(name, staged, stage, record, run.svc.extract, False)
+    entries, size = swap_in(name, staged, stage, record, run.svc.extract, False, expect=run.m)
     return finish_update(run, record, entries, size)
 
 
@@ -157,7 +158,7 @@ def refresh_validators(run, res):
     etag, modified = res.get("etag"), res.get("last_modified")
     f = run.m.fingerprint
     if (etag or modified) and (etag, modified) != (f.etag, f.last_modified):
-        manifest.dump(store.manifest_path(run.name), replace(run.m, fingerprint=replace(f, etag=etag, last_modified=modified)))
+        save_manifest(run.name, run.m, replace(run.m, fingerprint=replace(f, etag=etag, last_modified=modified)))
         history.record(f"validators {run.name}")  # otherwise `run` would report this as an edit made outside appjail
 
 

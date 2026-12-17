@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (368 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (365 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,7 +25,7 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 43 findings
+## P1: 40 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
@@ -36,12 +36,10 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/catalog.py:129` `PR5:1`: Do not truncate source identifiers before validation.
   - catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text.
 
-### commands and desktop integration (10)
+### commands and desktop integration (9)
 
 - **Major** `src/appjail/permargs.py:101` `PR17:9`: `perms --deny mic` saves a pulse-mode app without disclosing that capture stays available.
   - Same code as PR17:67: the warning is skipped when the app was already in pulse mode.
-- **Major** `src/appjail/cmd_apps.py:157` `PR1:23`: Prevent permission edits and updates from overwriting each other.
-  - cmd_perms dumps the manifest it loaded before the confirmation, with no app_lock and no re-read, so an update that lands in between is overwritten (and the reverse for update). Also: The same load, confirm, dump pattern exists in cmd_desktop (file types, schemes) and cmd_portals-related edits
 - **Major** `src/appjail/history.py:55` `PR1:33`: Keep unrelated manifest edits out of AppJail's history commits.
   - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
 - **Major** `src/appjail/cmd_open.py:22` `PR6:6`: Preserve the selected file when resolving symlinks.
@@ -101,12 +99,10 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/relay.py:92` `PR30:30`: Preserve accepted link bytes when decoding the FIFO.
   - relay decodes FIFO lines with decode("utf-8", "replace") while send encodes with surrogateescape.
 
-### state, races and rollback (review-summary notes) (13)
+### state, races and rollback (review-summary notes) (11)
 
 - **Minor** (review-summary note) `PR35:16`: runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive
   - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
-- **Minor** (review-summary note) `PR1:58`: The update writes the permissions of the manifest it loaded before the confirmation.
-  - The update writes the permissions of the manifest it loaded before the confirmation.
 - **Minor** (review-summary note) `PR1:59`: install.swap_in replaces tree, image, markers and manifest in separate steps, so a kill between them leaves th
   - install.swap_in replaces tree, image, markers and manifest in separate steps, so a kill between them leaves the old manifest with a new image.
 - **Minor** (review-summary note) `PR1:60`: indexstore register, install and rollback take no lock and update the recorded commit separately from the tree
@@ -117,8 +113,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - cmd_apps.revoke_portal_grants runs the document and the PermissionStore steps in one try, so a failure of the first skips the second.
 - **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
   - indexstore replaces current.json and state.json in two writes with no lock.
-- **Minor** (review-summary note) `PR18:10`: cmd_apps perms dumps the manifest read before the edit with no lock, so a concurrent revoke can be undone.
-  - cmd_apps perms dumps the manifest read before the edit with no lock, so a concurrent revoke can be undone.
 - **Minor** (review-summary note) `PR18:11`: jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data.
   - jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data.
 - **Minor** (review-summary note) `PR30:53`: cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a
@@ -836,11 +830,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 50 findings
+## Closed: 53 findings
 
 | Status | Count |
 |---|---|
-| fixed | 46 |
+| fixed | 49 |
 | limit | 4 |
 
 - `PR34:6` `src/appjail/runner.py:115`: fixed, a193df9
@@ -860,6 +854,7 @@ Test, tooling and development-documentation hygiene.
 - `PR35:6` `src/appjail/appimage.py:75`: limit, docs/decisions/isolation/tree-check.md
 - `PR35:9` `src/appjail/runner.py:90`: fixed, a193df9
 - `PR1:15` `src/appjail/updater.py:31`: fixed, 6a6f552
+- `PR1:23` `src/appjail/cmd_apps.py:157`: fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR5:5` `src/appjail/indexstore.py:193`: fixed, 1037795
 - `PR8:12` `src/appjail/indexstore.py:24`: fixed, 1037795
 - `PR4:21` `src/appjail/fetcher.py:152`: fixed, ee0f3b7
@@ -892,5 +887,7 @@ Test, tooling and development-documentation hygiene.
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
+- `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
+- `PR18:10` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
 

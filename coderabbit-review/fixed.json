@@ -353,5 +353,25 @@
     "status": "fixed",
     "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
     "note": "an expansion to nothing asks and is checked as dropped"
+  },
+  "PR17:63": {
+    "status": "wontfix",
+    "ref": "repository settings",
+    "note": "no change needed: the maintainer confirmed on 2026-12-17 that GitHub private vulnerability reporting is enabled, so the route SECURITY.md documents works"
+  },
+  "PR1:23": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "perms and update re-read under the app lock and stop if the manifest changed"
+  },
+  "PR1:58": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "swap_in(expect=m) refuses a stale update"
+  },
+  "PR18:10": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "perms saves through install.save_manifest"
   }
 }

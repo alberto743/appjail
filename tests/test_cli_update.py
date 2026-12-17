@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -399,6 +400,45 @@ def test_perms_display_size(h):
     assert "display-size" in c.text and "1600x900" in c.text
     with pytest.raises(manifest.ManifestError):
         perms(h, "--display-size", "10x10")
+
+
+class Meddling(Script):
+    """A console that, at its first question, lets another appjail command grant network access to the app first."""
+
+    def ask(self, prompt):
+        if not getattr(self, "meddled", False):
+            self.meddled = True
+            path = store.manifest_path("app")
+            m = manifest.load(path)
+            with store.app_lock("app"):
+                manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, network=True)))
+        return super().ask(prompt)
+
+
+def test_a_permission_edit_does_not_undo_one_made_during_its_confirmation(h):
+    path = installed(h)
+    c = Meddling(["y"])
+    with pytest.raises(Abort, match="changed by another appjail command"):
+        cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--allow", "gpu"]), c)
+    p = manifest.load(path).permissions
+    assert p.network and not p.gpu  # the other command's grant stays, and this edit was not saved over it
+
+
+def test_an_update_does_not_undo_a_permission_edit_made_during_it(h):
+    path = installed(h)
+    c = Meddling(["y", "y"])
+    args = cli.build_parser().parse_args(["update", "app", "--quarantine", "0"])
+    code = cli.cmd_update(args, FakeClient(release_=release2()), c, Services(download=h.download(NEW_IMAGE),
+                          extract=h.extract, extract_ok=lambda: True), now=T0)
+    m = manifest.load(path)
+    assert code == 1 and "changed by another appjail command" in c.text
+    assert m.sha256 == SHA and m.permissions.network
+
+
+def test_a_new_app_is_not_installed_over_one_added_meanwhile(h):
+    installed(h)
+    with pytest.raises(Abort, match="changed by another appjail command"):
+        install.check_unchanged("app", None)
 
 
 def test_perms_declined_or_invalid_changes_nothing(h, tmp_path):

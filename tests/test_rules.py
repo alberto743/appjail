@@ -154,13 +154,7 @@ def test_sleeps_are_bounded():
 DUMP_ALLOWED = {
     ("install.py", "_swap_in"): "only called by swap_in, inside store.app_lock",
 }
-DUMP_KNOWN = {
-    ("cmd_apps.py", "cmd_perms"),                  # PR1:23, PR18:10
-    ("cmd_update.py", "apply_channel"),            # PR1:58 class
-    ("cmd_update.py", "apply_pattern"),            # PR1:58 class
-    ("cmd_updateimage.py", "confirm_installed_hash"),  # PR1:58 class
-    ("cmd_updateimage.py", "refresh_validators"),  # PR1:58 class
-}
+DUMP_KNOWN = set()
 
 
 def _under_app_lock(chain):

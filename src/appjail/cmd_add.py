@@ -123,5 +123,5 @@ def cmd_add(args, client, console, svc=None, now=None):
             owner_id=info.owner_id, permissions=perms, env=env,
             channel="pinned" if args.tag else "prerelease" if args.prerelease else "stable")
         check_record(record, "this release")
-        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback)
+        entries, size = swap_in(name, staged, stage, record, svc.extract, fallback, expect=None)
     finish_add(console, args, record, entries, size)

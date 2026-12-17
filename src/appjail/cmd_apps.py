@@ -22,6 +22,7 @@ from . import (
 from .cmd_desktop import forget, refresh_schemes
 from .console import Abort, human_size
 from .errors import RunError
+from .install import save_manifest
 from .permargs import (
     ENV_IN_CLEAR,
     PERMISSION_FLAGS,
@@ -298,7 +299,7 @@ def cmd_perms(args, console):
     warn_new_grants(console, p, new.permissions)
     if not args.yes and not console.confirm("Save these permissions?"):
         raise Abort("canceled")
-    manifest.dump(store.manifest_path(name), new)
+    save_manifest(name, m, new)  # unless another command changed it during the confirmation
     history.record(f"permissions {name}")
     console.out("Saved. The pinned release is unchanged.")
     if new.permissions.schemes != p.schemes:
