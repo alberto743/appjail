@@ -498,5 +498,35 @@
     "status": "fixed",
     "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
     "note": "pulse mode without a Pulse socket gives a note"
+  },
+  "PR18:4": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "trust-store paths only; the private-key folders stay outside"
+  },
+  "PR18:11": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "as PR18:4"
+  },
+  "PR18:12": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "LABEL must be a mount point and the opened path off the /run file system"
+  },
+  "PR18:16": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "enforced at launch and documented"
+  },
+  "PR18:8": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "fixture removes only the empty directories it created"
+  },
+  "PR6:6": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "a .. is resolved with realpath; normalize_dir refuses an unresolved one"
   }
 }

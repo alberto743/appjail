@@ -85,12 +85,10 @@ def _check(found, allowed, known):
 # Resolve before normalizing: os.path.normpath collapses `link/..` before the link is seen.
 NORMPATH_ALLOWED = {
     ("grants.py", "check_dir"): "compares a saved path with its normal form to refuse one that is not normal",
+    ("grants.py", "normalize_dir"): "refuses a '..' first, so only '.' and repeated slashes go, which cross no link",
+    ("permargs.py", "absolute"): "only for a path without '..'; one with '..' is resolved with realpath",
 }
-NORMPATH_KNOWN = {
-    ("grants.py", "normalize_dir"),   # PR6:6 also-check
-    ("permargs.py", "files_from_args"),  # PR6:6 also-check
-    ("cmd_open.py", "file_spec"),     # PR6:6
-}
+NORMPATH_KNOWN = set()
 
 
 def test_no_normpath_before_binding():

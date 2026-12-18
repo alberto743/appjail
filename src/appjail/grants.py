@@ -316,7 +316,8 @@ def check_dir(entry):
 def normalize_dir(spec, home, cwd, check=True):
     """Canonical `permissions.dirs` entry for a user-typed PATH[:ro|:rw].
 
-    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved. `check=False` skips
+    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved, so a '..' is refused:
+    the caller resolves it first (permargs.resolved_dir). `check=False` skips
     check_dir, for an entry that is only looked up among the saved ones (`perms --rm-dir`).
     """
     path, mode = spec, ""
@@ -328,6 +329,8 @@ def normalize_dir(spec, home, cwd, check=True):
         raise ManifestError("a directory path with ':' in it cannot be granted (':' separates the mode)")
     if path.startswith("~/"):
         path = os.path.join(str(home), path[2:])
+    if ".." in path.split("/"):  # the caller resolves it (permargs.resolved_dir): as text it can cross a link wrongly
+        raise ManifestError("a directory path with '..' in it must be resolved first")
     path = os.path.normpath(os.path.join(str(cwd), path))
     home = os.path.normpath(str(home))
     if path == home or home.startswith(path.rstrip(os.sep) + os.sep) or path == os.sep:

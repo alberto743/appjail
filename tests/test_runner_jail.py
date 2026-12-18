@@ -122,19 +122,26 @@ def drive(tmp_path):
     image = tmp_path / "drive.img"
     subprocess.run(["truncate", "-s", "20M", str(image)], check=True)
     subprocess.run([mkfs, "-n", "PHOTOS", str(image)], check=True, capture_output=True)
-    existed = Path("/run/media").exists()
-    mount = Path("/run/media") / user / "PHOTOS"
+    mount = Path("/run/media") / user / f"PHOTOS-{os.getpid()}"
+    assert not mount.exists(), f"{mount} is left from an earlier run: remove it"
+    # only the directories this fixture creates are removed afterwards, deepest first, and only when empty
+    created = [p for p in (mount, mount.parent, mount.parent.parent) if not p.exists()]
     subprocess.run(["sudo", "install", "-d", "-o", str(os.getuid()), str(mount)], check=True)
+
+    def clean():
+        for p in created:
+            subprocess.run(["sudo", "rmdir", str(p)], check=False, capture_output=True)
+
     mounted = subprocess.run(["sudo", "mount", "-o", f"loop,uid={os.getuid()},gid={os.getgid()}", str(image), str(mount)], capture_output=True)
     if mounted.returncode:
-        subprocess.run(["sudo", "rm", "-rf", str(mount.parent) if existed else "/run/media"], check=False)
+        clean()
         pytest.skip(f"cannot loop-mount a FAT image: {mounted.stderr.decode().strip()}")
     (mount / "photo.txt").write_text("on the drive")
     try:
         yield mount
     finally:
-        subprocess.run(["sudo", "umount", str(mount)], check=False)
-        subprocess.run(["sudo", "rm", "-rf", str(mount.parent) if existed else "/run/media"], check=False)
+        subprocess.run(["sudo", "umount", str(mount)], check=False, capture_output=True)  # the test may have done it
+        clean()
 
 
 @integration
@@ -145,6 +152,13 @@ def test_a_drive_under_run_media_is_granted_to_its_own_user_and_nothing_else_of_
     assert proc.stdout == "on the drivewritten\n" and (drive / "new.txt").read_text() == "more\n"
     refused = [d for d in (drive.parent, Path("/run/media"), Path("/run")) if _refused(sandbox, runtime, d)]
     assert refused == [drive.parent, Path("/run/media"), Path("/run")]
+
+
+@integration
+def test_the_directory_left_where_a_drive_was_is_not_granted(sandbox, runtime, drive):
+    subprocess.run(["sudo", "umount", str(drive)], check=True)  # the drive is gone; its mount point stays, part of /run
+    with pytest.raises(RunError, match="is not a mounted volume"):
+        run_in_jail(sandbox, runtime, dirs=(f"{drive}:rw",))
 
 
 def _refused(sandbox, runtime, directory):

@@ -29,8 +29,12 @@ from .textsafe import clean
 FETCHER = Path(__file__).with_name("fetcher.py")
 SYSTEM_DIRS = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64")
 ETC_FILES = ("/etc/hosts", "/etc/nsswitch.conf", "/etc/host.conf", "/etc/gai.conf", "/etc/localtime")
-# The trust store: Debian and Ubuntu keep it in /etc/ssl, Fedora in /etc/pki (and /etc/ssl/certs is a link into it).
-ETC_DIRS = ("/etc/ssl", "/etc/ca-certificates", "/etc/pki")
+# The trust store and OpenSSL's configuration, not the folders around them: /etc/ssl/private and /etc/pki/tls/private
+# hold private keys, and a read-only bind is still readable. Debian and Ubuntu keep the store in /etc/ssl/certs (links
+# into /usr/share/ca-certificates), Fedora in /etc/pki/ca-trust, with /etc/pki/tls/certs and /etc/ssl/certs links into it.
+TRUST_PATHS = ("/etc/ssl/certs", "/etc/ssl/cert.pem", "/etc/ssl/openssl.cnf", "/etc/ca-certificates",
+               "/etc/pki/ca-trust", "/etc/pki/tls/certs", "/etc/pki/tls/cert.pem", "/etc/pki/tls/openssl.cnf",
+               "/etc/pki/java")
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
@@ -198,9 +202,11 @@ def etc_args(private_net=False):
     for f in ETC_FILES:
         if os.path.exists(f):
             args += ["--ro-bind", os.path.realpath(f), f]
-    for d in ETC_DIRS:
-        if os.path.isdir(d):
-            args += ["--ro-bind", d, d]
+    for p in TRUST_PATHS:
+        if os.path.islink(p):  # kept a link: its target is in the list too, at the same place in the jail
+            args += ["--symlink", os.readlink(p), p]
+        elif os.path.exists(p):
+            args += ["--ro-bind", p, p]
     if private_net and find_pasta():
         args += ["--ro-bind", str(_pasta_resolv_conf()), "/etc/resolv.conf"]
     elif os.path.exists("/etc/resolv.conf"):  # usually a symlink into /run: bind its content, not the link

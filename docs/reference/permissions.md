@@ -50,7 +50,9 @@ others) removes one.
 | `schemes` | URL schemes the app is offered as a handler of, and the relay that delivers links to it while it runs (at most 16, lower case, never `file`; needs `/usr/bin/python3`) | `--add-scheme`, `--rm-scheme` | `--scheme` |
 
 Directory entries are checked against the [paths that can never be granted](../guide/files.md#what-cannot-be-granted)
-when they are given and again, on the folder really opened, at every start.
+when they are given and again, on the folder really opened, at every start. A typed path (`--dir`, `--add-dir`,
+`--file`, and `open`) is made absolute against the current folder; one with `..` in it is first resolved through its
+links, since `link/..` is the folder around the link's target, not around the link.
 
 ## For one run
 

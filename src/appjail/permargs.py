@@ -19,13 +19,32 @@ def show_permissions(console, perms):
     warn_new_grants(console, manifest.Permissions(), perms)
 
 
+def absolute(cwd, path):
+    """`path` made absolute against `cwd`. A '..' is resolved through the links before it (os.path.realpath): dropped as
+    text, `link/..` would name the folder around the link's name, not around its target, and the grant another place."""
+    joined = os.path.join(str(cwd), str(path))
+    if ".." in joined.split("/"):
+        return os.path.realpath(joined)
+    return os.path.normpath(joined)
+
+
+def resolved_dir(spec, home, cwd):
+    """A typed PATH[:ro|:rw] with a '..' in it resolved (see absolute), the rest left as typed for normalize_dir."""
+    path, mode = (spec[:-3], spec[-3:]) if spec.endswith((":ro", ":rw")) else (spec, "")
+    if ".." not in path.split("/"):
+        return spec
+    if path.startswith("~/"):
+        path = os.path.join(str(home), path[2:])
+    return absolute(cwd, path) + mode
+
+
 def dirs_from_args(specs, home=None, cwd=None):
     """Canonical, existing directories for --dir options."""
     home, cwd = home or Path.home(), cwd or Path.cwd()
     out = []
     for spec in specs:
         try:
-            entry = grants.normalize_dir(spec, home, cwd)
+            entry = grants.normalize_dir(resolved_dir(spec, home, cwd), home, cwd)
         except manifest.ManifestError as e:
             raise Abort(f"--dir {spec}: {e}") from e
         host = Path(home) / entry[2:] if entry.startswith("~/") else Path(entry)
@@ -42,7 +61,7 @@ def files_from_args(specs, cwd=None):
     out = []
     for spec in specs:
         path, mode = grants.split_file_mode(spec)
-        full = Path(os.path.normpath(cwd / path))
+        full = Path(absolute(cwd, path))
         if not full.is_file():
             raise Abort(f"--file {spec}: not a regular file")
         out.append(f"{full}:{'rw' if mode else 'ro'}")

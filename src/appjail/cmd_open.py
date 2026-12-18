@@ -10,13 +10,12 @@ no terminal, so a refusal is also shown as a notification when notify-send exist
 """
 
 import contextlib
-import os
 import shutil
 import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import desktop, grants, manifest, relay, runner, store
+from . import desktop, grants, manifest, permargs, relay, runner, store
 from .console import Abort
 from .errors import JailError, RunError
 from .textsafe import clean
@@ -24,7 +23,7 @@ from .textsafe import clean
 
 def file_spec(path, rw):
     """A --file entry for a path from the file manager; the mode is always explicit so a name ending in :rw stays read-only."""
-    return f"{os.path.normpath(Path.cwd() / path)}:{'rw' if rw else 'ro'}"
+    return f"{permargs.absolute(Path.cwd(), path)}:{'rw' if rw else 'ro'}"
 
 
 # Notification servers that support body markup read a subset of HTML (<a href>, <img>, <b>): a file name could become a

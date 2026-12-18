@@ -143,7 +143,8 @@ reused by another file.
   file and renaming it over the old one fail on such a file. Grant its folder, or use the portal file chooser.
 - A folder whose path contains `:` cannot be granted (the character separates the mode).
 - `/run` is a system tree and is refused whole, except a mount point below your own `/run/media/USER` (where udisks
-  mounts removable media on Fedora; Debian and Ubuntu use `/media/USER`) and what is inside it. See
+  mounts removable media on Fedora; Debian and Ubuntu use `/media/USER`) and what is inside it, while a volume is
+  mounted there: the directory left at that place when the drive is gone is refused at launch. See
   [removable media](../../guide/files.md#removable-media-usb-drives-sd-cards).
 - A secret is recognized by where it is, not by what it is: a key file kept in an ordinary folder you grant is visible
   to the app.
