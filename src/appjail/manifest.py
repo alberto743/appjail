@@ -262,8 +262,30 @@ def _env(table):
     return tuple(sorted(table.items()))
 
 
-def validate(m):
-    """Return m after checking every field; raise ManifestError otherwise."""
+# The grants that are lists of names, each with its check and the `perms --rm-...` flag that removes one.
+GRANT_LISTS = (("dbus_filter", check_dbus_name), ("dbus_own", check_dbus_own),
+               ("portal_interfaces", check_portal_interface), ("dirs", check_dir), ("schemes", check_scheme))
+GRANT_FLAGS = {"dbus_filter": "dbus", "dbus_own": "dbus-own", "portal_interfaces": "portal", "dirs": "dir",
+               "schemes": "scheme"}
+
+
+def refused(m):
+    """The listed grants of `m` that the policy refuses: (key, entry, reason) for each. An earlier appjail may have
+    saved one that a later one refuses; the manifest still loads leniently, so that `perms` can show and remove it,
+    while a launch, an update and a save refuse it."""
+    out = []
+    for key, check in GRANT_LISTS:
+        for entry in getattr(m.permissions, key):
+            try:
+                check(entry)
+            except ManifestError as e:
+                out.append((key, entry, str(e)))
+    return out
+
+
+def validate(m, lenient=False):
+    """Return m after checking every field; raise ManifestError otherwise. `lenient` accepts listed grants that the
+    policy refuses (see `refused`), for the commands that show or remove them; their shape is still checked."""
     match(m.name, NAME_RE, "name")
     _source(m)
     string(m.version, "version", 128)
@@ -290,21 +312,16 @@ def validate(m):
     for key, check in zip(LIMIT_KEYS, (memory_max, cpu_quota, tasks_max)):
         if getattr(p, key) != "":
             check(getattr(p, key))
-    for n in p.dbus_filter:
-        check_dbus_name(n)
-    for n in p.dbus_own:
-        check_dbus_own(n)
-    for n in p.portal_interfaces:
-        check_portal_interface(n)
     _portal_consistency(p)
     _network_consistency(p)
     _audio_consistency(p)
     for d in p.dirs:
-        check_dir(string(d, "permissions.dirs entry"))
+        string(d, "permissions.dirs entry")
     if len(p.schemes) > MAX_SCHEMES or len(set(p.schemes)) != len(p.schemes):
         raise ManifestError(f"permissions.schemes holds at most {MAX_SCHEMES} different entries")
-    for s in p.schemes:
-        check_scheme(s)
+    if not lenient and (bad := refused(m)):
+        key, _, reason = bad[0]
+        raise ManifestError(f"{reason} (`appjail perms {m.name} --rm-{GRANT_FLAGS[key]} ...` removes it)")
     if not isinstance(m.env, tuple) or not all(isinstance(e, tuple) and len(e) == 2 for e in m.env):
         raise ManifestError("env must be a table")
     check_env_table(m.env)
@@ -319,7 +336,7 @@ def check_name(name):
     return name
 
 
-def loads(text):
+def loads(text, lenient=False):
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -338,13 +355,14 @@ def loads(text):
         published_at=data["published_at"], owner_id=data.get("owner_id"), channel=data.get("channel", "stable"),
         fingerprint=_fingerprint(data["fingerprint"]) if "fingerprint" in data else None,
         permissions=_permissions(data.get("permissions", {})), env=_env(data.get("env", {})),
-    ))
+    ), lenient)
 
 
-def load(path):
-    """The manifest at `path`, which must be named after its app: the commands find an app's files by that name."""
+def load(path, lenient=False):
+    """The manifest at `path`, which must be named after its app: the commands find an app's files by that name.
+    `lenient`: see `validate`."""
     path = Path(path)
-    m = loads(path.read_text(encoding="utf-8"))
+    m = loads(path.read_text(encoding="utf-8"), lenient)
     if m.name != path.stem:
         raise ManifestError(f"the manifest of '{m.name}' is in a file named {path.name}")
     return m

@@ -14,7 +14,9 @@ One exception is made to the system trees: the mount points of removable media b
 where udisks mounts drives on Fedora (Debian and Ubuntu use `/media/USER`, which is not a system tree). The rest of
 `/run` holds the user's session bus, sockets and keyring, so it stays refused, as do `/run/media` and `/run/media/USER`
 themselves and another user's directory there. The name is checked when the app starts, against the account running it;
-a stored entry or a typed path is accepted for any name, because the policy does no I/O.
+a stored entry or a typed path is accepted for any name, because the policy does no I/O. At start the LABEL directory
+must also be a mount point and the granted path must not be on the file system of `/run/media/USER`: with the drive
+unplugged, the directory left at its place is part of `/run`, and the grant is refused.
 
 **Consequences.** Some legitimate grants need a narrower path. An override would turn every refusal into a question of
 whether to type it, which is the kind of decision [principle

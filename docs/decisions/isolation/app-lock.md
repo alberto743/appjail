@@ -21,6 +21,12 @@ process that holds them exits, so none can go stale:
   to take it exclusively while they hold `NAME.lock`, and refuse when a launch holds it; since a launch needs
   `NAME.lock` to start, none can begin between that check and the change.
 
+`NAME.lock` is not held while a command waits for an answer or a download, which can take as long as the user
+likes. A command that writes the manifest after one (`perms`, `update`, an `add` of a name checked earlier) reads
+it again under `NAME.lock` and saves only if it is still the one the command read and showed; otherwise it stops
+with nothing saved, and the change made in the meantime stands. Merging the two changes was rejected: the user
+approved a change shown against the old manifest, not against the new one.
+
 The descriptors are close-on-exec and never passed to the jail, so an app cannot hold its own lock. The process list
 was rejected: a jail has no name the host can match reliably. A file of instances was rejected: it outlives a launcher
 that is killed.

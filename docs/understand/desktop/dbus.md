@@ -46,8 +46,9 @@ remote-desktop interface on GNOME Shell; through `org.freedesktop.Notifications`
   rest of that connection is unreachable.
 - **The owner check.** Any other granted name reaches its whole connection. Before starting the proxy, `run` asks the
   bus who owns each granted name and each refused one, and refuses to start when one connection owns both, naming them.
-  It fails closed when the owners cannot be read. Names the app may *own* are checked the same way: the proxy's own
-  policy includes talking to whoever owns the name at the moment.
+  It fails closed when the owners cannot be read: only the bus's answer that a name has no owner leaves a name out; a
+  timeout or any other error stops the launch. Names the app may *own* are checked the same way, also when they are
+  confined talk names: the proxy's own policy includes talking to whoever owns the name at the moment.
 - **Refused names.** Names that hand over the desktop are refused when you grant them and when a manifest is loaded:
   the bus itself, systemd, the desktop shells and compositors, the session manager, `dconf`, GVfs, the screensaver, the
   clipboard manager, global shortcuts, the portals' own names and the accessibility names (the accessibility bus has

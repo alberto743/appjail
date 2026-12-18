@@ -8,7 +8,7 @@ import hashlib
 from urllib.parse import urlsplit
 
 from . import catalog, github, index, indexstore, jail, manifest, store
-from .catalog import IndexProblem
+from .catalog import CatalogMissing, IndexProblem
 from .console import Abort, human_size, report_failure
 from .errors import JailError
 from .imagesrc import regular_file
@@ -128,7 +128,10 @@ def review_and_install(source, text, console, now=None, commit=""):
     console.out(f"{source.name}: {len(new.apps)} apps, {human_size(len(text.encode('utf-8')))}"
                 + (f", revision {new.revision}" if new.revision else "") + (f", commit {commit[:12]}" if commit else "")
                 + f", sha256 {digest[:16]}")
-    old = indexstore.load(source.name)
+    try:
+        old = indexstore.load(source.name)
+    except CatalogMissing:  # deleted, or in the layout of an earlier appjail: fetched again, with nothing to compare
+        old = None
     if old is not None:
         show_diff(console, now_entry.get("commit") or now_entry.get("revision") or "the current catalog",
                   indexstore.diff(old, new))
@@ -160,8 +163,7 @@ def show_diff(console, since, d):
 
 def cmd_index_update(args, console, client=None, download_url=jail.download_url, now=None):
     """Refresh one source or all of them; the status is 1 if any failed or was declined for a problem."""
-    for notice in indexstore.sweep():
-        console.note(notice)
+    indexstore.sweep()
     for problem in indexstore.problems():
         console.warn(problem)
     names = [args.name] if args.name else list(indexstore.sources())

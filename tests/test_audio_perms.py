@@ -112,6 +112,12 @@ def test_pulse_mode_warns_that_the_microphone_cannot_be_denied(h):
     assert "which also lets the app record from the microphone" in c.text
 
 
+def test_denying_the_microphone_in_pulse_mode_warns_that_it_stays(h):
+    h.add(extra=["--allow", "mic", "--audio-mode", "pulse"])
+    c = perms(h, "--deny", "mic")
+    assert "which also lets the app record from the microphone" in c.text
+
+
 def test_pulse_mode_does_not_warn_when_the_microphone_is_granted_anyway(h):
     h.add(extra=["--allow", "mic"])
     c = perms(h, "--audio-mode", "pulse")

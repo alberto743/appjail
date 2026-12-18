@@ -10,9 +10,11 @@ from appjail import (
     appimage,
     cli,
     cmd_add,
+    cmd_open,
     github,
     install,
     manifest,
+    permargs,
     runtimejail,
     store,
     treecheck,
@@ -264,6 +266,32 @@ def test_a_read_only_file_named_like_a_mode_suffix_stays_that_file_and_read_only
     with runtimejail.Grants((), [entry], tmp_path / "nohome") as opened:
         item = opened.items[0]
         assert (item.real, item.dest, item.rw) == (str((tmp_path / "x:rw").resolve()), str((tmp_path / "x:rw").resolve()), False)
+
+
+def test_a_dot_dot_after_a_link_names_the_place_around_its_target(tmp_path, monkeypatch):
+    """`link/..` is the folder around the link's target: dropping the two as text would grant the folder around the link."""
+    work, other = tmp_path / "work", tmp_path / "other"
+    (other / "sub").mkdir(parents=True)
+    work.mkdir()
+    (work / "link").symlink_to(other / "sub")
+    (other / "notes.txt").write_text("the target's neighbor")
+    (work / "notes.txt").write_text("the link's neighbor")
+    (other / "docs").mkdir()
+    (work / "docs").mkdir()
+    assert cli.files_from_args(["link/../notes.txt:rw"], cwd=work) == (f"{other / 'notes.txt'}:rw",)
+    assert permargs.dirs_from_args(["link/../docs"], home=tmp_path, cwd=work) == ("~/other/docs",)
+    monkeypatch.chdir(work)
+    assert cmd_open.file_spec("link/../notes.txt", False) == f"{other / 'notes.txt'}:ro"
+    assert cli.files_from_args(["./notes.txt"], cwd=work) == (f"{work / 'notes.txt'}:ro",)  # no '..': kept as typed
+
+
+def test_a_link_target_named_like_a_mode_is_not_read_as_one(tmp_path):
+    (tmp_path / "actual").mkdir()
+    (tmp_path / "actual:rw").mkdir()
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "docs").symlink_to(tmp_path / "actual:rw")
+    with pytest.raises(Abort, match="':' in it cannot be granted"):  # not `actual`, read-write
+        permargs.dirs_from_args(["sub/../docs"], home=tmp_path, cwd=tmp_path)
 
 
 @pytest.mark.parametrize("spec", ["missing.txt", "."])

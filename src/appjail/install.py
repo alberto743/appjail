@@ -105,13 +105,43 @@ def ask_extractor(console, extract_ok):
     return True
 
 
-def swap_in(name, staged, stage, record, extract, fallback):
+CHANGED = ("'{name}' was changed by another appjail command since this one read it; nothing was saved. "
+           "Run the command again to see the current state.")
+
+
+def check_unchanged(name, seen):
+    """Under the app's lock: the saved manifest is still `seen`, the one this command read and showed (None: the app
+    does not exist). Another command may have changed it in the meantime, during a confirmation or a download; saving
+    over it would undo that change."""
+    path = store.manifest_path(name)
+    try:
+        current = manifest.load(path, lenient=True) if path.exists() else None  # compared, not used
+    except (OSError, ValueError) as e:  # ManifestError is a ValueError
+        raise Abort(f"cannot read the manifest of '{name}': {e}") from e
+    if current != seen or (seen is None and store.app_dir(name).exists()):
+        raise Abort(CHANGED.format(name=name))
+
+
+def save_manifest(name, seen, new):
+    """Write `new` in place of `seen` under the app's lock, if the saved manifest is still `seen`."""
+    with store.app_lock(name):
+        check_unchanged(name, seen)
+        manifest.dump(store.manifest_path(name), new)
+
+
+def swap_in(name, staged, stage, record, extract, fallback, *, expect):
     """Extract `staged` inside `stage`, then put image, tree, markers and manifest (last) in place, under the app's lock
     (a launch must not extract its tree while it is being swapped). Refused while the app runs: its jail binds the old
-    tree, which is deleted with the stage."""
+    tree, which is deleted with the stage. `expect` is the manifest the command reviewed (None for a new app): if the
+    saved one differs, nothing is changed."""
     with store.app_lock(name):
+        check_unchanged(name, expect)
         if store.app_dir(name).exists():
             store.refuse_if_running(name)
+        if expect is None:
+            # a menu entry left by an earlier app of this name (removed outside appjail) carries what you allowed that
+            # app: files opened read-write, the links it handled. A new app starts without it.
+            desktop.remove(name)
         return _swap_in(name, staged, stage, record, extract, fallback)
 
 

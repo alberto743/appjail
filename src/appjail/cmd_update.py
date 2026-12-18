@@ -18,6 +18,7 @@ from .install import (
     download_verified,
     finish_update,
     gather_evidence,
+    save_manifest,
     show_change,
     show_quarantine,
     swap_in,
@@ -43,8 +44,9 @@ def hash_candidate(asset, download):
 def apply_channel(name, m, args, console):
     """`--channel` changes the policy and saves it; returns the manifest with it applied."""
     if args.channel and args.channel != m.channel:
-        m = replace(m, channel=args.channel)
-        manifest.dump(store.manifest_path(name), m)
+        new = replace(m, channel=args.channel)
+        save_manifest(name, m, new)
+        m = new
         history.record(f"channel {name} {m.channel}")
         console.out(f"  update channel is now {m.channel}")
     return m
@@ -57,7 +59,7 @@ def apply_pattern(name, m, args, console):
         return m
     new = replace(m, asset_pattern=args.pattern)
     check_record(new, "this pattern")
-    manifest.dump(store.manifest_path(name), new)
+    save_manifest(name, m, new)
     history.record(f"pattern {name} {args.pattern}")
     console.out(f"  asset pattern is now {args.pattern}")
     return new
@@ -124,7 +126,7 @@ def install_release(run, client, info, release, asset, key):
         record = replace(m, version=release.tag, sha256=digest, published_at=release.published_at,
                          evidence_tier=tier, source=manifest.github_source(info.full_name), owner_id=info.owner_id)
         check_record(record, "this release")
-        entries, size = swap_in(name, staged, stage, record, svc.extract, False)
+        entries, size = swap_in(name, staged, stage, record, svc.extract, False, expect=m)
     return finish_update(run, record, entries, size)
 
 

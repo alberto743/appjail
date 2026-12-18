@@ -20,9 +20,9 @@ application, with nothing to restrict.
 ## Why it matters
 
 Portals invert the usual question. Instead of "may this app read my Documents folder?", the app may ask for one
-document, and the answer is your choice in the dialog. That is the only way to give an app a file it needs without
-deciding in advance which folder it may see. But a portal can only restrict an app it recognizes as sandboxed, and only
-offer the dialogs its backend implements.
+document, and the answer is your choice in the dialog. Besides `run --file`, which gives one file for one launch, it is
+the way to give an app a file it needs without deciding in advance which folder it may see. But a portal can only
+restrict an app it recognizes as sandboxed, and only offer the dialogs its backend implements.
 
 ## How appjail uses it
 
@@ -40,8 +40,11 @@ offer the dialogs its backend implements.
   it. Nothing depends on Flatpak; this is a compatibility shim.
 - **The document portal** is started if needed, and only the app's own view of it is bound into the jail.
 - **Taking back.** `appjail portals NAME` lists the files the app received and revokes them (`--revoke`,
-  `--revoke-all`), through the portal itself, so the files disappear from the app's view at once. `remove` also deletes
-  the app's remembered portal decisions, so a later app with the same name starts with none.
+  `--revoke-all`), through the portal itself, so the files disappear from the app's view at once. `remove` also tries to
+  delete the app's grants and its remembered portal decisions, so a later app with the same name starts with none. This
+  is best effort: when the portal services do not answer, the removal goes on and says which step failed, and
+  `appjail portals NAME` still works after the app is gone: `--revoke-all` then revokes the grants left and forgets the
+  remembered decisions, unless an app of that name was added meanwhile.
 
 ### The portals appjail knows
 

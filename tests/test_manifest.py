@@ -257,15 +257,13 @@ def test_dump_and_load_are_atomic(tmp_path):
     ("/home/u/Docs:ro", "~/Docs"),
     ("~/Docs", "~/Docs"),
     ("Docs", "~/work/Docs"),
-    ("../x/", "~/x"),
     ("/mnt/data:rw", "/mnt/data:rw"),
-    ("/home/u/Docs/../Music", "~/Music"),
 ])
 def test_normalize_dir(spec, expected):
     assert grants.normalize_dir(spec, "/home/u", "/home/u/work") == expected
 
 
-@pytest.mark.parametrize("spec", ["/", "~/", "/home/u", "..", "~/..", "", ":rw", "/a\nb", "/home"])
+@pytest.mark.parametrize("spec", ["/", "~/", "/home/u", "..", "~/..", "", ":rw", "/a\nb", "/home", "../x/", "/home/u/Docs/../Music"])
 def test_normalize_dir_rejects_broad_or_odd_paths(spec):
     with pytest.raises(ManifestError):
         grants.normalize_dir(spec, "/home/u", "/home/u/work")

@@ -85,12 +85,10 @@ def _check(found, allowed, known):
 # Resolve before normalizing: os.path.normpath collapses `link/..` before the link is seen.
 NORMPATH_ALLOWED = {
     ("grants.py", "check_dir"): "compares a saved path with its normal form to refuse one that is not normal",
+    ("grants.py", "normalize_dir"): "refuses a '..' first, so only '.' and repeated slashes go, which cross no link",
+    ("permargs.py", "absolute"): "only for a path without '..'; one with '..' is resolved with realpath",
 }
-NORMPATH_KNOWN = {
-    ("grants.py", "normalize_dir"),   # PR6:6 also-check
-    ("permargs.py", "files_from_args"),  # PR6:6 also-check
-    ("cmd_open.py", "file_spec"),     # PR6:6
-}
+NORMPATH_KNOWN = set()
 
 
 def test_no_normpath_before_binding():
@@ -100,8 +98,6 @@ def test_no_normpath_before_binding():
 
 # Checks fail closed: text from /proc (process names, socket paths) is not UTF-8 by contract.
 PROC_TEXT_KNOWN = {
-    ("audiomode.py", "_holders"),            # PR17:1 also-check
-    ("audiomode.py", "host_server"),         # PR17:1
     ("linger.py:SUPERVISOR", "stat"),        # same class: a process name that is not UTF-8 ends the supervisor
 }
 
@@ -154,13 +150,7 @@ def test_sleeps_are_bounded():
 DUMP_ALLOWED = {
     ("install.py", "_swap_in"): "only called by swap_in, inside store.app_lock",
 }
-DUMP_KNOWN = {
-    ("cmd_apps.py", "cmd_perms"),                  # PR1:23, PR18:10
-    ("cmd_update.py", "apply_channel"),            # PR1:58 class
-    ("cmd_update.py", "apply_pattern"),            # PR1:58 class
-    ("cmd_updateimage.py", "confirm_installed_hash"),  # PR1:58 class
-    ("cmd_updateimage.py", "refresh_validators"),  # PR1:58 class
-}
+DUMP_KNOWN = set()
 
 
 def _under_app_lock(chain):

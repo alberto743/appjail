@@ -13,6 +13,7 @@ Decisions about the platform appjail supports, its interface, and how it is buil
 | [Workflows pinned and kept narrow](workflows.md) | GitHub Actions, the CI runner |
 | [Release notes from the files touched](release-notes.md) | how release notes are grouped |
 | [Commit messages checked for personal data](commit-hygiene.md) | the hook and the CI check |
+| [No compatibility promise before 1.0](compatibility.md) | saved state across versions, downgrades and older layouts |
 | [An automated reviewer, told the project's rules](code-review.md) | CodeRabbit, its settings and how its findings are fixed |
 | [Related projects](related-projects.md) | other tools that cover parts of the same need |
 | [Flatpak compared](flatpak-comparison.md) | the security and functional gaps with Flatpak |
