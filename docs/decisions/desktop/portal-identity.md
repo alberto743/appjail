@@ -20,6 +20,7 @@ desktop, camera, location, background, ...) must be named one by one; spawning o
 are refused.
 
 **Consequences.** The permission store and the Background portal treat the app as a Flatpak app (an autostart entry
-would say `flatpak run`, which does nothing without Flatpak). `remove` deletes the app's document grants and its
-remembered portal decisions, so a later app with the same name starts with none. Only the GTK backend has been
-tested; the GNOME and KDE backends and their dialogs are still a manual check.
+would say `flatpak run`, which does nothing without Flatpak). `remove` tries to delete the app's document grants
+and its remembered portal decisions, so a later app with the same name starts with none; each step is tried on its own,
+a failure is reported and does not stop the removal, and `appjail portals NAME` revokes what is left after the app is
+gone. Only the GTK backend has been tested; the GNOME and KDE backends and their dialogs are still a manual check.

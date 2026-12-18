@@ -23,8 +23,8 @@ def names_for(doc, app, host_env):
 def cmd_portals(args, console, host_env=None):
     host_env = dict(os.environ if host_env is None else host_env)
     name = manifest.check_name(args.app)
-    if not store.manifest_path(name).is_file():
-        raise Abort(f"unknown app '{name}'")
+    if not store.manifest_path(name).is_file():  # removed, perhaps with a cleanup that failed: its grants can be revoked
+        console.note(f"no app named '{name}' is installed; these are the grants the portal keeps under its id")
     app = portal.app_id(name)
     try:
         granted = portal.granted_documents(app, host_env)

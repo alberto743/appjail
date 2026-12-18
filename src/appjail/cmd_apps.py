@@ -136,18 +136,28 @@ def cmd_list(console, long=False, as_json=False, table=False):
 
 def revoke_portal_grants(name, mpath, console):
     """Drop the app's document-portal grants and other remembered portal decisions, so a later app with the same name
-    starts with none. Only noted when the app had portals and the store is unreachable."""
+    starts with none. Best effort: each step is tried on its own, and a failure is told when the app had portals (the
+    services may simply not run otherwise); the removal goes on."""
     app = portal.app_id(name)
+    failures = []
     try:
         portal.revoke_documents(app, os.environ, portal.granted_documents(app, os.environ))
+    except RunError as e:
+        failures.append(f"its document-portal grants were not revoked ({e}); "
+                        f"`appjail portals {name} --revoke-all` retries")
+    try:
         portal.forget_permissions(app, os.environ)
     except RunError as e:
-        try:
-            had_portals = manifest.load(mpath, lenient=True).permissions.portals
-        except (manifest.ManifestError, OSError):
-            had_portals = False
-        if had_portals:
-            console.note(f"document-portal grants were not revoked ({e}); see `appjail portals`")
+        failures.append(f"its remembered portal decisions were not forgotten ({e}); the next app named {name} "
+                        "may find them")
+    if not failures:
+        return
+    try:
+        had_portals = manifest.load(mpath, lenient=True).permissions.portals
+    except (manifest.ManifestError, OSError):
+        had_portals = True  # unknown: say it
+    for failure in failures if had_portals else ():
+        console.warn(f"{name}: {failure}")
 
 
 def cmd_remove(args, console):

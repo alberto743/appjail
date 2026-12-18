@@ -47,7 +47,9 @@ An option that does not apply to the chosen source is refused, never ignored.
 
 ### `remove`
 
-`appjail remove APP [--yes]`: delete the app, its private home, its menu entry, and its portal grants and decisions.
+`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal
+grants and decisions: when the portal services do not answer, the removal goes on and says which step failed;
+`appjail portals APP --revoke-all` retries the grants later.
 Directories the app made unreadable are opened up first; if anything cannot be deleted the command fails, names the path
 and keeps the manifest, so it can be repeated. Refused while the app runs: close it first.
 

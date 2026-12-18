@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (353 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (346 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,7 +25,7 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 37 findings
+## P1: 34 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
@@ -36,7 +36,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/catalog.py:129` `PR5:1`: Do not truncate source identifiers before validation.
   - catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text.
 
-### commands and desktop integration (9)
+### commands and desktop integration (7)
 
 - **Major** `src/appjail/permargs.py:101` `PR17:9`: `perms --deny mic` saves a pulse-mode app without disclosing that capture stays available.
   - Same code as PR17:67: the warning is skipped when the app was already in pulse mode.
@@ -44,14 +44,10 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
 - **Major** `src/appjail/cmd_open.py:22` `PR6:6`: Preserve the selected file when resolving symlinks.
   - file_spec still uses os.path.normpath on the joined path, which collapses link/.. lexically before binding. Also: src/appjail/cmd_open.py file_spec and any other --file or --rw normalisation (grants.py dirs)
-- **Minor** `src/appjail/cmd_apps.py:101` `PR8:1`: Attempt permission-store cleanup separately from document cleanup.
-  - revoke_portal_grants runs revoke_documents and forget_permissions in one try; a failure in the first skips the second.
 - **Major** `src/appjail/linger.py:31` `PR12:2`: Keep unreaped processes in the lifetime check.
   - linger's live() skips zombie entries and reads /proc once per round, so a child forked between the listing and the stat is not seen.
 - **Major** `src/appjail/cmd_open.py:85` `PR30:29`: Make the relay decision atomic with launch ownership.
   - cmd_open sends links only if relay.send finds a FIFO; runner.launch then starts the app even when relay.serving yields None because another launch won the FIFO, so two simultaneous link opens can start two instances.
-- **Major** `src/appjail/cmd_portals.py:26` `PR3:2`: Allow grant cleanup after app removal.
-  - cmd_portals still aborts with `unknown app` when the manifest is gone, so grants of a removed app cannot be revoked.
 - **Minor** `src/appjail/desktop.py:384` `PR8:4`: Protect an existing icon before replacing or deleting it.
   - install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours.
 - **Minor** `src/appjail/cmd_open.py:47` `PR30:28`: Preserve filename bytes when decoding file URLs.
@@ -93,7 +89,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/relay.py:92` `PR30:30`: Preserve accepted link bytes when decoding the FIFO.
   - relay decodes FIFO lines with decode("utf-8", "replace") while send encodes with surrogateescape.
 
-### state, races and rollback (review-summary notes) (11)
+### state, races and rollback (review-summary notes) (10)
 
 - **Minor** (review-summary note) `PR35:16`: runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive
   - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
@@ -103,8 +99,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - indexstore register, install and rollback take no lock and update the recorded commit separately from the tree used by search.
 - **Minor** (review-summary note) `PR3:6`: The same revoke step in cmd_apps can fail and remove still deletes the manifest.
   - The same revoke step in cmd_apps can fail and remove still deletes the manifest.
-- **Minor** (review-summary note) `PR8:16`: cmd_apps.revoke_portal_grants runs the document and the PermissionStore steps in one try, so a failure of the 
-  - cmd_apps.revoke_portal_grants runs the document and the PermissionStore steps in one try, so a failure of the first skips the second.
 - **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
   - indexstore replaces current.json and state.json in two writes with no lock.
 - **Minor** (review-summary note) `PR18:11`: jail.ETC_DIRS binds the whole of /etc/pki, not only the trust data.
@@ -318,11 +312,11 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
-## P3: 98 findings
+## P3: 94 findings
 
 Documents that promise more than the code, and tests that can pass vacuously.
 
-### documentation (88)
+### documentation (84)
 
 - **Minor** `docs/understand/isolation/filesystem.md:58` `PR30:25`: Folder grants do not refuse key-named files.
   - filesystem.md still lists any folder that contains a key-named file as refused, while its Limits section says a key file in a granted folder stays visible.
@@ -332,10 +326,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - jail.py base arguments mount --tmpfs /tmp writable in the jail, outside the watched work directory, and jailed-steps.md states the 4 GiB limit without that.
 - **Major** `docs/understand/acquisition/manifest.md:43` `PR17:56`: State the display default separately.
   - manifest.md says a missing permission key means no, while display defaults to wayland.
-- **Major** `docs/reference/commands.md:45` `PR17:91`: Describe portal revocation as best effort.
-  - commands.md still says remove deletes the portal grants and decisions, though cmd_apps catches a failure of the cleanup and still deletes the app.
-- **Major** `docs/decisions/desktop/portal-identity.md:24` `PR17:106`: Document that portal cleanup can fail.
-  - portal-identity.md states the cleanup of remove without saying it can fail.
 - **Major** `docs/decisions/updates/url-check.md:14` `PR17:113`: Do not promise quarantine for `--verify` updates.
   - url-check.md describes --verify, while cmd_updateimage installs a verified pending candidate before its quarantine ends.
 - **Major** `docs/decisions/updates/url-check.md:15` `PR17:114`: Correct the `--verify` full-download claim.
@@ -402,8 +392,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - The diagram label says outbound only, not your host, with no network_host path.
 - **Minor** `docs/understand/desktop/index.md:72` `PR17:34`: Qualify the diagram's restrictions for opt-in grants.
   - The diagram labels still show the default paths only.
-- **Minor** `docs/understand/desktop/portals.md:46` `PR17:35`: Describe removal's portal-cleanup failure case.
-  - portals.md says remove deletes the grants without the failure case.
 - **Minor** `docs/understand/isolation/index.md:65` `PR17:37`: Include one-run grants in the diagram caption.
   - The caption says the grants exist only when the manifest asks, though run --file and --dir grant for one run.
 - **Minor** `docs/understand/principles.md:70` `PR17:42`: State the quarantine exceptions.
@@ -420,8 +408,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - principles.md still says the cap comes with an exact Content-Length.
 - **Minor** `docs/understand/acquisition/manifest.md:46` `PR17:57`: Qualify the update failure guarantee.
   - manifest.md says a failure never leaves a manifest that points at nothing, which a killed process in swap_in can.
-- **Minor** `docs/understand/desktop/portals.md:24` `PR17:59`: Include the single-file grant alternative.
-  - portals.md still says the portal is the only way to give an app a file without choosing a folder, though run --file does it.
 - **Minor** `docs/understand/isolation/filesystem.md:41` `PR17:60`: Limit the symlink guarantee to `AppRun`.
   - appimage.check_tree skips every symlink without looking at its target, and filesystem.md says no symbolic link leaves the tree; only AppRun is resolved.
 - **Minor** `README.md:55` `PR17:61`: The install step fails on a fresh supported system.
@@ -806,11 +792,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 65 findings
+## Closed: 72 findings
 
 | Status | Count |
 |---|---|
-| fixed | 56 |
+| fixed | 63 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -842,9 +828,13 @@ Test, tooling and development-documentation hygiene.
 - `PR1:6` `src/appjail/cmd_update.py:123`: fixed, a193df9
 - `PR35:11` `src/appjail/treecheck.py:44`: fixed, a193df9
 - `PR1:29` `src/appjail/cmd_update.py:64`: fixed, 6a6f552
+- `PR8:1` `src/appjail/cmd_apps.py:101`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR4:16` `src/appjail/cmd_updateimage.py:252`: fixed, 6a6f552
 - `PR4:33` `src/appjail/indexstore.py:58`: fixed, 1037795
 - `PR17:8` `src/appjail/grants.py:161`: fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR17:91` `docs/reference/commands.md:45`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:106` `docs/decisions/desktop/portal-identity.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR3:2` `src/appjail/cmd_portals.py:26`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR12:1` `src/appjail/grants.py:91`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR34:25` `docs/decisions/isolation/tree-check.md:35`: fixed, a193df9
 - `PR34:27` `src/appjail/treecheck.py:73`: limit, docs/decisions/isolation/tree-check.md
@@ -863,12 +853,15 @@ Test, tooling and development-documentation hygiene.
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
+- `PR17:35` `docs/understand/desktop/portals.md:46`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:59` `docs/understand/desktop/portals.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
+- `PR8:16` (review-summary note): fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR8:18` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR15:3` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'

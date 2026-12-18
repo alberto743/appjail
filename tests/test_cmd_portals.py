@@ -1,10 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import dataclasses
+
 import pytest
 
 from appjail import cli, manifest, portal, store
 from appjail.cli import Abort
+from appjail.errors import RunError
 
 from .helpers import Script, installed
 
@@ -88,12 +91,31 @@ def test_an_invalid_app_name_is_refused(h):
         cli.cmd_portals(cli.build_parser().parse_args(["portals", "../x"]), Script(), host_env={})
 
 
-def test_unknown_app_and_unreachable_store(h):
-    with pytest.raises(Abort, match="unknown app"):
-        run()
+def test_the_grants_of_a_removed_app_can_be_listed_and_revoked(h, docs):
+    c = run()  # no app of that name: what a remove whose cleanup failed leaves behind
+    assert "no app named 'app' is installed" in c.text and "2 document grant(s)" in c.text
+    run("--revoke-all", answers=["y"])
+    assert all(APP not in apps for apps in docs.docs.values())
+
+
+def test_an_unreachable_store(h):
     installed(h)
     with pytest.raises(Abort, match="no permission store"):
         run()
+
+
+def test_remove_tries_each_cleanup_step_and_says_which_failed(h, monkeypatch):
+    fake = FakeStore({}, {"devices": {"camera": {APP: ["yes"]}}})
+    monkeypatch.setattr(portal, "bus_call", fake)
+    monkeypatch.setattr(portal, "revoke_documents", lambda *a: (_ for _ in ()).throw(RunError("document portal down")))
+    path = installed(h)
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, portals=True)))
+    c = Script()
+    cli.cmd_remove(cli.build_parser().parse_args(["remove", "app", "--yes"]), c)
+    assert fake.tables["devices"] == {"camera": {}}  # the second step ran although the first failed
+    assert "document-portal grants were not revoked (document portal down)" in c.text
+    assert "appjail portals app --revoke-all" in c.text and not path.exists()
 
 
 def test_remove_revokes_the_grants(h, docs):

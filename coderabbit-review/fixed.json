@@ -433,5 +433,40 @@
     "status": "wontfix",
     "ref": "docs/decisions/project/compatibility.md",
     "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR8:1": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR8:16": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR3:2": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:91": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:106": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:35": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:59": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
   }
 }
