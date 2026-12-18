@@ -146,6 +146,31 @@ def test_owner_check_covers_owned_names():
     dbusproxy.check_owners(Permissions(dbus_own=("org.example.Alone",)), "/bus", owners)
 
 
+def test_an_owned_name_that_is_also_a_confined_talk_name_is_checked():
+    owners = lambda bus, wanted: {n: o for n, o in {**SHELL_OWNERS, "org.mpris.MediaPlayer2.x": ":1.5"}.items() if wanted(n)}
+    with pytest.raises(RunError, match="dbus_own entry org.mpris.MediaPlayer2.x is owned by the same process"):
+        dbusproxy.check_owners(Permissions(dbus_filter=("org.mpris.MediaPlayer2.x",),
+                                           dbus_own=("org.mpris.MediaPlayer2.x",)), "/bus", owners)
+
+
+@pytest.mark.parametrize(("stderr", "outcome"), [
+    ("Error org.freedesktop.DBus.Error.NameHasNoOwner: Could not get owner of name", {}),
+    ("Error org.freedesktop.DBus.Error.NoReply: Did not receive a reply", RunError)])
+def test_only_a_name_without_owner_is_left_out_of_the_owners(monkeypatch, stderr, outcome):
+    def run(argv, **kw):
+        if argv[-1].endswith(".ListNames"):
+            return subprocess.CompletedProcess(argv, 0, '   array [\n      string "org.example.Gone"\n   ]\n', "")
+        return subprocess.CompletedProcess(argv, 1, "", stderr)
+
+    monkeypatch.setattr(dbusproxy.os, "access", lambda *a: True)
+    monkeypatch.setattr(dbusproxy.subprocess, "run", run)
+    if outcome is RunError:  # a timeout says nothing about the owner: the launch check cannot pass on it
+        with pytest.raises(RunError, match="cannot check who owns org.example.Gone: .*NoReply"):
+            dbusproxy.bus_owners("/bus")
+    else:
+        assert dbusproxy.bus_owners("/bus") == outcome
+
+
 def test_dbus_own_without_proxy_socket_is_refused(sandbox, runtime):
     with pytest.raises(RunError, match="filtered bus socket"):
         runtimejail.runtime_args(**build(sandbox, runtime, dbus_own=("org.example.A",)))
