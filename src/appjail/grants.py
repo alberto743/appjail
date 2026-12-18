@@ -306,17 +306,19 @@ def check_dir(entry):
     if path in ("/", "~/") or ".." in path.split("/"):
         raise ManifestError(f"dirs entry {entry!r}: path is too broad or contains '..'")
     if os.path.normpath(path) != path.rstrip("/"):
-        raise ManifestError(f"dirs entry {entry!r}: path is not normalised (no '.', empty or repeated components)")
+        raise ManifestError(f"dirs entry {entry!r}: path is not normalized (no '.', empty or repeated components)")
     reason = directory_reason(path.rstrip("/") or path, mode, ANY_USER)
     if reason:
         raise ManifestError(f"dirs entry {entry!r} is refused: {reason}")
     return entry
 
 
-def normalize_dir(spec, home, cwd):
+def normalize_dir(spec, home, cwd, check=True):
     """Canonical `permissions.dirs` entry for a user-typed PATH[:ro|:rw].
 
-    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved.
+    Relative paths resolve against cwd; paths below home become `~/...`. No symlinks are resolved, so a '..' is refused:
+    the caller resolves it first (permargs.resolved_dir). `check=False` skips
+    check_dir, for an entry that is only looked up among the saved ones (`perms --rm-dir`).
     """
     path, mode = spec, ""
     if spec.endswith((":ro", ":rw")):
@@ -327,6 +329,8 @@ def normalize_dir(spec, home, cwd):
         raise ManifestError("a directory path with ':' in it cannot be granted (':' separates the mode)")
     if path.startswith("~/"):
         path = os.path.join(str(home), path[2:])
+    if ".." in path.split("/"):  # the caller resolves it (permargs.resolved_dir): as text it can cross a link wrongly
+        raise ManifestError("a directory path with '..' in it must be resolved first")
     path = os.path.normpath(os.path.join(str(cwd), path))
     home = os.path.normpath(str(home))
     if path == home or home.startswith(path.rstrip(os.sep) + os.sep) or path == os.sep:
@@ -334,7 +338,7 @@ def normalize_dir(spec, home, cwd):
     if path.startswith(home + os.sep):
         path = "~/" + path[len(home) + 1:]
     entry = path + (":rw" if mode == ":rw" else "")
-    return check_dir(string(entry, "directory"))
+    return check_dir(string(entry, "directory")) if check else string(entry, "directory")
 
 
 def split_file_mode(spec):

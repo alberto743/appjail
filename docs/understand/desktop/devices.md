@@ -39,7 +39,7 @@ most command-line tools, converters and editors render fine without a GPU.
 
 ## Connections
 
-- PipeWire cannot hide a camera from a client it does not recognise as sandboxed ([audio](audio.md)), which is why the
+- PipeWire cannot hide a camera from a client it does not recognize as sandboxed ([audio](audio.md)), which is why the
   camera is either device nodes or the portal, never the host's PipeWire.
 - A webcam's microphone is an audio device, covered by `mic`, not by `camera`.
 - Decision: [Camera: the capture nodes only](../../decisions/desktop/camera.md).

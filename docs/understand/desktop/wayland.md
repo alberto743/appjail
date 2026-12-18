@@ -65,7 +65,7 @@ they have.
   another client handed over, or it only describes the hardware. Anything in neither table is *unknown* and treated as
   privileged. An interface is judged by what it gives the app ([the three
   questions](../../decisions/desktop/wayland-allowlist.md)). A few are allowed as *accepted limits*, with the cost
-  written down: idle notification and inhibition, the colour profile and EDID of the outputs (a hardware fingerprint),
+  written down: idle notification and inhibition, the color profile and EDID of the outputs (a hardware fingerprint),
   and `gtk_shell1`'s window hints (see Limits).
 - **`full_wayland`** shows the privileged and unknown globals too, for a tool that really needs one (a screenshot tool,
   a panel). The proxy stays: the versions stay capped and the focus requests dropped. `run --unfiltered-wayland` gives
@@ -88,7 +88,7 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 ## Connections
 
 - On GNOME and Cinnamon the privileged operations are on D-Bus instead, so the [D-Bus name policy](dbus.md) is part of
-  the display defence.
+  the display defense.
 - X11-only apps run on a private Xwayland that is itself a client of the proxy's socket, so the filter covers them too:
   [X11 and the private Xwayland](xwayland.md).
 - The proxy is built like the D-Bus one: a helper in a jail of its own that lives as long as the app ([D-Bus and the
@@ -115,7 +115,7 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 - An app can learn when you are idle where the compositor offers idle notification (`ext_idle_notifier_v1`), and keep
   the screen from blanking or locking while its window is visible. KDE's older idle global is hidden, because its
   `simulate_user_activity` resets the idle timer without a window.
-- An app can read the hardware description of the outputs (make, model, EDID, serial numbers, colour profile), a
+- An app can read the hardware description of the outputs (make, model, EDID, serial numbers, color profile), a
   fingerprint.
 - On GNOME, `gtk_shell1` gives GNOME Shell a D-Bus name and object paths of the app's choosing, which the shell builds
   proxies to on the host session bus ([accepted limit](../../decisions/desktop/wayland-allowlist.md)).

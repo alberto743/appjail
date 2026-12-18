@@ -18,14 +18,14 @@ app's version, source, evidence tier and grants, with its actions in groups: run
 open a file; permissions and environment variables, and portals; the menu entry and its file types; updates and
 history; reset the app's private home and remove it. Double-click an app (or press Return) to run it. **Add** installs
 from GitHub, a URL or a file, with every permission option and limit; options that do not apply to the chosen source are
-greyed out, and the directories, D-Bus names, portals and URL schemes are one list at a time, each showing how many
+grayed out, and the directories, D-Bus names, portals and URL schemes are one list at a time, each showing how many
 entries it has; the app's environment variables have their own list, under the permissions. **Search** shows results
 from the catalogs, and "Add this app…" copies a hit into the Add form.
 **Tools** has the helpers, the version and the history of all apps.
 The window follows the desktop's dark or light preference (read from the Settings portal when it starts; it opens as
 the desktop was the last time and changes if the desktop changed since); the **Dark** switch at the bottom of the
 sidebar changes it until you close the window. An app's icon is the one appjail rewrote
-from it at `add` or `update`, with or without a menu entry; an app without a usable icon shows a coloured square (one
+from it at `add` or `update`, with or without a menu entry; an app without a usable icon shows a colored square (one
 installed before this version gets its icon at its next `update`, or from `appjail desktop`). The window opens at
 1200x840 (twice that on a desktop at 200 %, following the size of its text), or what the monitor it opens on allows;
 from a 1366x768 screen up, nothing in it scrolls, and a wide window puts the Add form in two columns. It remembers its
@@ -39,7 +39,7 @@ messages use the same look. Searching the catalogs and reading an app's portal
 grants happen in the background: the window stays responsive, and a newer search replaces one still running.
 
 It runs the same commands as the terminal and shows their output in the output pane, which opens when a command runs
-(**Show output** and **Hide output** in the status bar), with errors, warnings and notes in their own colours. Every
+(**Show output** and **Hide output** in the status bar), with errors, warnings and notes in their own colors. Every
 question a command asks appears as a dialog, with the facts the command printed just before it, and the same default
 answer: No, except when writing a menu entry you asked for. The window never answers for you. Apps started from it run
 in their own session, so closing the window does not close them. Every command-line option has a place in the window,

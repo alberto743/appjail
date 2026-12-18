@@ -1,7 +1,7 @@
 # A check of the extracted tree by metadata: design
 
 The design of work approved by the maintainer in December 2026, kept as the record of how it was planned. It is built:
-the decision is [The tree is checked by metadata](../decisions/isolation/tree-check.md), and the behaviour is described
+the decision is [The tree is checked by metadata](../decisions/isolation/tree-check.md), and the behavior is described
 on [the filesystem view](../understand/isolation/filesystem.md#the-extracted-tree) and
 [hashes and evidence](../understand/acquisition/evidence.md). Two things changed while building it: the snapshot is
 taken before the hashes and after the clock has passed the newest change time (a change in the same clock tick would
@@ -67,7 +67,7 @@ included; 69 to 186 ms for a tree of 20,000 small files.
 - `appimage.py`: the record and the walk (next to `tree_digest`, which stays for the full check).
 - `runner._prepare`: the metadata check first, the full check on a difference; `store.py`: the path of the record.
 - The places that write the tree digest today: extraction in `runner._prepare` and the update flow.
-- Docs: the filesystem view and hashes and evidence (behaviour), [the files reference](../reference/files.md) (the new
+- Docs: the filesystem view and hashes and evidence (behavior), [the files reference](../reference/files.md) (the new
   file), a decision page with the threat table above, the limits, and the deferred row removed.
 
 ## Tests

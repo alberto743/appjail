@@ -53,7 +53,7 @@ snapshot).
 
 ## What appjail does
 
-Two defences, each built on the assumption that the other can fail.
+Two defenses, each built on the assumption that the other can fail.
 
 **Provenance**: knowing what you run and noticing when it changes. You name the source and nothing else may choose it;
 the bytes are pinned by their SHA-256 hash and checked before every start (by their metadata, hashed again when it

@@ -124,7 +124,7 @@ started. The programs started after this point (bwrap, `pasta`, `xdg-dbus-proxy`
 | Output | Python copy | `termfilter` (Python) | C++ prototype |
 |---|---|---|---|
 | plain lines | 2722 MB/s | 18 MB/s | 223 MB/s |
-| dense colour sequences | 2883 MB/s | 17 to 18 MB/s | 214 MB/s |
+| dense color sequences | 2883 MB/s | 17 to 18 MB/s | 214 MB/s |
 
 100 MB through a pipe to `/dev/null` on the idle guest; the Python and C++ figures are the middle of three runs and
 differ by under 3 % between runs. The Python figures are higher than the 13.5 and 11.2 MB/s of an earlier run of the

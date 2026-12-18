@@ -173,7 +173,7 @@ def mutter_dbus_table(results):
             typed, shot = entry["type"], entry["capture"]
             rows.append([name, label, version(entry),
                          f"yes (`{typed['received']}`)" if typed["ok"] else f"no ({typed.get('error') or 'nothing received'})",
-                         f"yes ({shot['bytes'] // 3} pixels, {shot['colours']} colours)" if shot["ok"]
+                         f"yes ({shot['bytes'] // 3} pixels, {shot['colors']} colors)" if shot["ok"]
                          else f"no ({shot.get('error') or shot.get('gst_error') or 'no frame'})"])
     return table(head, rows)
 

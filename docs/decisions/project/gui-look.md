@@ -2,7 +2,7 @@
 
 *Decision on [the project](index.md).*
 
-**Context.** The window used ttk's default theme: grey, square, with every action in one grid of buttons. It looked
+**Context.** The window used ttk's default theme: gray, square, with every action in one grid of buttons. It looked
 older than the desktop around it, and the standard-library rule of [the window](gui.md) still applies: no toolkit or
 theme package from PyPI, no image files beyond appjail's own (its logo, and the images it draws).
 
@@ -13,7 +13,7 @@ the theme's images in Python at start-up.
 cards, chips, check boxes, radio buttons and a switch. The images are drawn by `gui/icons.py` with antialiased shapes
 and written as small PNGs, drawn ahead of time at the usual scales (below). The window has a sidebar with one page
 per area (Apps, Add, Search, Tools), a detail pane for the selected app with its grants as chips and its actions in
-groups, and an output pane that opens when a command runs and colours errors, warnings and notes. It still builds the
+groups, and an output pane that opens when a command runs and colors errors, warnings and notes. It still builds the
 same command lines and runs the same CLI.
 
 - **Dark or light** follows the desktop: at start the window reads `color-scheme` from the Settings portal
@@ -28,7 +28,7 @@ same command lines and runs the same CLI.
 - **Nothing slow on the drawing thread.** Commands already ran on a worker thread; searching the catalogs (each search
   reads them) and reading an app's portal grants from the session bus now do too, so a large catalog or a slow bus never
   freezes the window. A newer search replaces one still running.
-- **Its own dialogs.** Tk's stock message box, text prompt and file chooser ignore the theme on X11 (grey, square,
+- **Its own dialogs.** Tk's stock message box, text prompt and file chooser ignore the theme on X11 (gray, square,
   light in dark mode), so the window has its own: a notice, a one-line prompt and a chooser (`gui/files.py`) with
   places, folders first, a pattern such as AppImages, and hidden files on request. Names are shown cleaned of control
   characters; the path returned is the real one.
@@ -38,11 +38,11 @@ same command lines and runs the same CLI.
   decoding runs on a thread, since a large icon takes a moment in Python, and starts once the window is shown: the
   decoder holds the interpreter while it runs, so every Tk call of the window waits for it, and started earlier it
   held the window back (with 30 apps and 20 icons in the Debian guest, shown after 1.5 s instead of 0.76 s; 2.4 s
-  instead of 1.1 s at 200 %). An app without an icon gets a stand-in, a rounded square in a colour chosen by its name;
-  the apps with the same colour share one image.
+  instead of 1.1 s at 200 %). An app without an icon gets a stand-in, a rounded square in a color chosen by its name;
+  the apps with the same color share one image.
 - **An update seen is marked in the list.** An app with a pending release (`pending.json`, written by `update`) has an
   amber dot with a darker rim on the top-left corner of its list icon, the same in both themes so it shows on any
-  icon, and the page's subtitle counts these apps in words, so the colour is not the only sign. The window reads what
+  icon, and the page's subtitle counts these apps in words, so the color is not the only sign. The window reads what
   the last `update` recorded and never asks GitHub itself: the 60 requests an hour are shared, and a check at every
   start would spend them unasked.
 - **A fixed starting size, shown once.** The window starts at 1200x840 (at 96 dpi, scaled with the screen), a
@@ -107,7 +107,7 @@ same command lines and runs the same CLI.
   page) and the divider beside it can be dragged; the name column follows. It never hides the list (160 pixels) nor
   squeezes the detail pane below 360.
 - **The window remembers its size and the divider** in `~/.local/share/appjail/gui.json`, written when the window is
-  closed (not when it is killed) and read at the next start, within the screen. A maximised window keeps the size it
+  closed (not when it is killed) and read at the next start, within the screen. A maximized window keeps the size it
   had before. The file is not in `~/.config/appjail`, whose history records every change to the apps' manifests; a
   window's size is not one. A file appjail did not write (another shape, a number out of range) is ignored.
 
@@ -121,5 +121,5 @@ tiling its middle and, on X11, blends each tile through the X server, so the ima
 need (a small middle made each widget take about 10 ms to draw). Fonts are the first of Inter, Cantarell, Noto Sans,
 Ubuntu and DejaVu Sans that is installed, at the size Tk already uses.
 
-**Revisit when** Tk follows the desktop's theme and colour scheme by itself, or the window needs an image appjail cannot
+**Revisit when** Tk follows the desktop's theme and color scheme by itself, or the window needs an image appjail cannot
 draw.

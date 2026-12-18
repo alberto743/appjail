@@ -18,11 +18,12 @@ converted).
 | `~/.local/share/appjail/apps/NAME/icon.png` | the app's icon rewritten by appjail, made at `add` and `update`; the menu entry's icon and the window's are made from it |
 | `~/.local/share/appjail/apps/NAME/pending.json` | a candidate in quarantine (and `pending.AppImage` for URL apps) |
 | `~/.local/share/appjail/tools/` | the pinned helper tools |
-| `~/.local/share/appjail/index/sources.json` | the registered catalog sources |
-| `~/.local/share/appjail/index/NAME/` | per source: `current.json`, `previous.json` (for `index rollback`) and `state.json` (hash, revision, update time and, for appjail-db, the commit) |
-| `~/.local/share/appjail/staging/` | temporary directories, removed when the step ends |
+| `~/.local/share/appjail/index/sources.json` | the registered catalog sources; an entry that is malformed is skipped (`index status` says so, `index remove` drops it) |
+| `~/.local/share/appjail/index/NAME/` | per source: the current and the previous catalog (for `index rollback`), each named after its sha256, and `state.json`, which names them (hash, revision, update time and, for appjail-db, the commit): a change is committed when `state.json` is written, so an interrupted one leaves the source as it was; an earlier appjail's `current.json` and `previous.json` are not read, and the next `index update` fetches the catalog again ([no compatibility before 1.0](../decisions/project/compatibility.md)) |
+| `~/.local/share/appjail/staging/` | temporary directories, removed when the step ends; one marked `.appjail-keep` is kept: it holds an original that a failed rollback could put neither back nor in `rescue/`, and the error names it |
+| `~/.local/share/appjail/rescue/` | made only when an update fails and its rollback cannot put an app's previous image or tree back: it is moved here, named after the app and the time, and the error says so; appjail never deletes it ([how a swap is undone](../understand/updates/history.md)) |
 | `~/.local/share/appjail/gui.json` | `appjail-gui`'s window size and list width, and the desktop's last dark or light answer, written when the window closes; safe to delete ([why here](../decisions/project/gui-look.md)) |
-| `~/.local/share/appjail/locks/` | per app, `NAME.lock` (one change at a time) and `NAME.run` (held while the app runs); empty, kept after `remove` ([why](../decisions/isolation/app-lock.md)) |
+| `~/.local/share/appjail/locks/` | per app, `NAME.lock` (one change at a time) and `NAME.run` (held while the app runs); `.index.lock`, held while the index changes; empty, kept after `remove` ([why](../decisions/isolation/app-lock.md)) |
 | `~/.local/share/appjail/run/` | per running app with `schemes`, `NAME.link`: the FIFO that `open` writes links to, made by a launch and removed when it ends ([why](../decisions/desktop/url-handlers.md)) |
 | `${XDG_DATA_HOME:-~/.local/share}/applications/appjail-NAME.desktop` | an app's menu entry |
 | `${XDG_DATA_HOME:-~/.local/share}/icons/hicolor/*/apps/appjail-NAME.png` | its icon |
@@ -36,7 +37,7 @@ converted).
 | `APPJAIL_CONFIG_DIR` | replaces `~/.config/appjail` |
 | `APPJAIL_ALLOW_HOST_NETWORK` | `1`: without `pasta`, download, attestation and catalog jails share the host network (with a warning) instead of being refused; an app's jail is never affected |
 | `GITHUB_TOKEN` | raises the GitHub API rate limit; sent only to `api.github.com` |
-| `NO_COLOR` | no colour in the output (also when `TERM=dumb` or not on a terminal) |
+| `NO_COLOR` | no color in the output (also when `TERM=dumb` or not on a terminal) |
 | `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` | where the Wayland socket and the audio sockets are |
 | `DBUS_SESSION_BUS_ADDRESS` | the session bus (only `unix:path=` addresses; otherwise `$XDG_RUNTIME_DIR/bus`) |
 | `XDG_DATA_HOME`, `XDG_CONFIG_HOME` | where menu entries and icons go, and where `mimeapps.list` is read |

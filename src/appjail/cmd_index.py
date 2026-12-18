@@ -8,8 +8,8 @@ import hashlib
 from urllib.parse import urlsplit
 
 from . import catalog, github, index, indexstore, jail, manifest, store
-from .catalog import IndexProblem
-from .console import Abort, human_size
+from .catalog import CatalogMissing, IndexProblem
+from .console import Abort, human_size, report_failure
 from .errors import JailError
 from .imagesrc import regular_file
 
@@ -122,20 +122,25 @@ def review_and_install(source, text, console, now=None, commit=""):
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     now_entry = indexstore.current(source.name)
     if now_entry and now_entry["sha256"] == digest:
+        indexstore.install(source.name, text, now, digest, new, commit, expect=digest)  # records a new commit, if any
         console.out(f"{source.name}: already up to date ({len(new.apps)} apps).")
         return "current"
     console.out(f"{source.name}: {len(new.apps)} apps, {human_size(len(text.encode('utf-8')))}"
                 + (f", revision {new.revision}" if new.revision else "") + (f", commit {commit[:12]}" if commit else "")
                 + f", sha256 {digest[:16]}")
-    old = indexstore.load(source.name)
+    try:
+        old = indexstore.load(source.name)
+    except CatalogMissing:  # deleted, or in the layout of an earlier appjail: fetched again, with nothing to compare
+        old = None
     if old is not None:
         show_diff(console, now_entry.get("commit") or now_entry.get("revision") or "the current catalog",
                   indexstore.diff(old, new))
     else:
         console.out("There is no previous catalog to compare with.")
     if not console.confirm(f"Accept this catalog as the current one for '{source.name}'?"):
-        raise Abort("cancelled; the index is unchanged")
-    indexstore.install(source.name, text, now, digest, new, commit)
+        raise Abort("canceled; the index is unchanged")
+    # what was reviewed is the change from now_entry: refused if another command changed the source meanwhile
+    indexstore.install(source.name, text, now, digest, new, commit, expect=now_entry["sha256"] if now_entry else None)
     return "updated"
 
 
@@ -158,8 +163,10 @@ def show_diff(console, since, d):
 
 def cmd_index_update(args, console, client=None, download_url=jail.download_url, now=None):
     """Refresh one source or all of them; the status is 1 if any failed or was declined for a problem."""
-    names = [args.name] if args.name else list(indexstore.sources())
     indexstore.sweep()
+    for problem in indexstore.problems():
+        console.warn(problem)
+    names = [args.name] if args.name else list(indexstore.sources())
     if args.commit != "HEAD":
         if names != [indexstore.BUILTIN]:
             raise Abort(f"--commit applies to the built-in '{indexstore.BUILTIN}' source only "
@@ -175,7 +182,7 @@ def cmd_index_update(args, console, client=None, download_url=jail.download_url,
             text, commit = fetch_text(source, args, console, client, download_url)
             review_and_install(source, text, console, now, commit)
         except (IndexProblem, Abort) as e:
-            console.error(f"{name}: {e}")
+            report_failure(console, e, f"{name}: ")
             status = 1
     return status
 
@@ -210,20 +217,16 @@ def review_and_install_new(source, text, console, now):
     sample = [a.name for a in new.apps[:10]]
     console.out("  e.g. " + ", ".join(sample) + (", …" if len(new.apps) > 10 else ""))
     if not console.confirm(f"Add '{source.name}' as an index source?"):
-        raise Abort("cancelled; nothing was added")
-    indexstore.register(source)
-    try:
-        indexstore.install(source.name, text, now)
-    except BaseException:
-        indexstore.unregister(source.name)
-        raise
+        raise Abort("canceled; nothing was added")
+    indexstore.add_source(source, text, now)
     console.out(f"Added index source '{source.name}'. `appjail index update {source.name}` refreshes it.")
 
 
 def cmd_index_remove(args, console):
-    indexstore.get(args.name)
+    if args.name not in indexstore.registered():  # a malformed entry, skipped everywhere else, can still be removed
+        indexstore.get(args.name)
     if not console.confirm(f"Remove index source '{args.name}' and its catalogs?"):
-        raise Abort("cancelled")
+        raise Abort("canceled")
     indexstore.unregister(args.name)
     console.out(f"Removed index source '{args.name}'.")
 
@@ -241,6 +244,8 @@ def cmd_index_status(console, as_json=False):
                        "current": indexstore.current(s.name), "previous": indexstore.previous(s.name)}
                       for s in indexstore.sources().values()])
         return
+    for problem in indexstore.problems():
+        console.warn(problem)
     for source in indexstore.sources().values():
         cur, prev = indexstore.current(source.name), indexstore.previous(source.name)
         where = f"github:{source.location}" if source.kind == "repo" else source.location

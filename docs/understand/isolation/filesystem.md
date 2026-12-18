@@ -95,7 +95,7 @@ in their place. What follows from it, measured in the Debian guest
   entries in `/usr/share/applications`, the package names in `/usr/share/doc`, every library file with its version, and
   the distribution and release (`/usr/lib/os-release`). It cannot read your files, your `/etc` beyond the entries above,
   or other users' data.
-- **Its behaviour depends on the host**: a different system has different libraries and programs.
+- **Its behavior depends on the host**: a different system has different libraries and programs.
 
 appjail keeps this view. Narrowing it was tried with four variants and traced runs of four real apps, and no variant was
 both safe to make the default and cheap: a fixed short list of programs breaks Galculator and ImageMagick, a per-app
@@ -143,15 +143,18 @@ reused by another file.
   file and renaming it over the old one fail on such a file. Grant its folder, or use the portal file chooser.
 - A folder whose path contains `:` cannot be granted (the character separates the mode).
 - `/run` is a system tree and is refused whole, except a mount point below your own `/run/media/USER` (where udisks
-  mounts removable media on Fedora; Debian and Ubuntu use `/media/USER`) and what is inside it. See
+  mounts removable media on Fedora; Debian and Ubuntu use `/media/USER`) and what is inside it, while a volume is
+  mounted there: the directory left at that place when the drive is gone is refused at launch. See
   [removable media](../../guide/files.md#removable-media-usb-drives-sd-cards).
-- A secret is recognised by where it is, not by what it is: a key file kept in an ordinary folder you grant is visible
+- A secret is recognized by where it is, not by what it is: a key file kept in an ordinary folder you grant is visible
   to the app.
 - The private home is persistent and is deleted only by `appjail remove`, or by `appjail reset`, which keeps the app;
   an app can keep state there between runs, as any app does.
 - Silent disk corruption of the stored AppImage or the extracted tree is seen at the next full check (at most 30 days
   later), not at the next start, since a start compares only metadata. On a filesystem without a real change time (FAT,
-  some network filesystems) the comparison is weaker.
+  some network filesystems) the comparison is weaker. A process of your user outside any jail that holds a file of the
+  tree mapped writable may change it without a new change time; that too waits for the next full check
+  ([decision](../../decisions/isolation/tree-check.md)).
 
 ## References
 

@@ -68,7 +68,7 @@ There is no override. Grant a narrower folder: `~/.config/someapp` instead of `~
 Where a drive appears depends on how your distribution builds **udisks**, the service that mounts removable media when
 you plug them in:
 
-| Distribution | A drive labelled `PHOTOS` appears at |
+| Distribution | A drive labeled `PHOTOS` appears at |
 |---|---|
 | Debian, Ubuntu | `/media/USER/PHOTOS` |
 | Fedora and others that keep udisks' default | `/run/media/USER/PHOTOS` |

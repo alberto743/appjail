@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-"""Menu entries: generated from sanitised fields only, optional file types, icons, lifecycle."""
+"""Menu entries: generated from sanitized fields only, optional file types, icons, lifecycle."""
 
 import os
 import shutil
@@ -74,7 +74,7 @@ def test_at_most_32_types_are_kept():
     assert len(kept) == 32 and len(ignored) == 8
 
 
-def test_only_display_fields_are_read_and_unlocalised():
+def test_only_display_fields_are_read_and_unlocalized():
     fields = desktop.parse_desktop(DESKTOP)
     assert set(fields) == {"Name", "Comment", "Icon", "Categories", "MimeType"}
     assert fields["Name"] == "My Viewer"
@@ -88,7 +88,7 @@ def test_entry_is_generated_not_copied():
     assert "Categories=Graphics;Viewer;" in text
 
 
-def test_field_injection_is_neutralised():
+def test_field_injection_is_neutralized():
     fields = {"Name": "Calc\nExec=evil\r\n[Desktop Action x]", "Comment": "hi\x1b[31m\nTerminal=true",
               "Categories": "Utility;\nExec=evil", "Icon": "../../x"}
     text = desktop.build_entry("calc", fields, argv=ARGV)

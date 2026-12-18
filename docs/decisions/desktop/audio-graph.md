@@ -7,7 +7,7 @@ can be shared safely with a jailed app:
 
 - the Pulse protocol cannot restrict a client by device: a client that can play can also record the microphone and the
   sound other apps play, so a separate "microphone" permission would be a promise it cannot keep;
-- PipeWire restricts only clients it recognises as Flatpak sandboxes. Two workarounds failed against PipeWire 1.4.2 and
+- PipeWire restricts only clients it recognizes as Flatpak sandboxes. Two workarounds failed against PipeWire 1.4.2 and
   WirePlumber 0.5.8 with a test camera: a `.flatpak-info` in the app's jail (it would also make GLib and Electron
   believe they run under Flatpak), and a second socket marked restricted, whose clients WirePlumber's default rules
   still let record, link to the camera and receive its frames.

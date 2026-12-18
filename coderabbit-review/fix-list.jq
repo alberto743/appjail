@@ -4,7 +4,23 @@ def t: (if (.title // "") != "" then .title else (.note // "" | .[0:110]) end | 
 def nt: (.note // "" | gsub("\n"; " ") | if length > 230 then .[0:230] + "…" else . end);
 def els: if .elsewhere then " Also: \(.elsewhere | .[0:160])" else "" end;
 def entry: "- **\(sv)** \(loc) `\(.uid)`: \(t)\n  - \(nt)\(els)";
-def tier(p): [.[] | select(.class == "A_still_relevant" and .priority == p)];
+# Usage: jq -r --slurpfile fixed fixed.json --slurpfile found found-elsewhere.json -f fix-list.jq findings-prioritized.json > fix-list.md
+# fixed.json maps a finding's uid to {status: fixed | limit | wontfix, ref: commit or page, note}; those are left out
+# of the open list and counted at the end.
+def closed: $fixed[0][.uid] != null;
+def tier(p): [.[] | select(.class == "A_still_relevant" and .priority == p and (closed | not))];
+def done: [.[] | select(.class == "A_still_relevant" and closed)];
+def closed_section:
+  done as $d
+  | "## Closed: \($d | length) findings\n\n"
+    + (if ($d | length) == 0 then "None yet."
+       else "| Status | Count |\n|---|---|\n"
+            + ([$d[] | $fixed[0][.uid].status] | group_by(.) | map("| \(.[0]) | \(length) |") | join("\n"))
+            + "\n\n" + ([$d[] | "- `\(.uid)` \(loc): \($fixed[0][.uid].status), \($fixed[0][.uid].ref // "")"] | join("\n"))
+       end);
+def found_section:
+  "## Found elsewhere while fixing: \($found[0] | length)\n\n"
+  + ([$found[0][] | "- `\(.id)` (\(.status), like `\(.related)`) `\(.file)` \(.where): \(.note)"] | join("\n"));
 def section(p; intro):
   tier(p) as $t
   | "## \(p): \($t | length) findings\n\n\(intro)\n\n"
@@ -31,4 +47,6 @@ def section(p; intro):
 + section("P1"; "Breaks a security or integrity guarantee, or loses or corrupts state.") + "\n\n"
 + section("P2"; "Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.") + "\n\n"
 + section("P3"; "Documents that promise more than the code, and tests that can pass vacuously.") + "\n\n"
-+ section("P4"; "Test, tooling and development-documentation hygiene.") + "\n"
++ section("P4"; "Test, tooling and development-documentation hygiene.") + "\n\n"
++ found_section + "\n\n"
++ closed_section + "\n"

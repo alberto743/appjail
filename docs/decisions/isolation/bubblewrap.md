@@ -9,7 +9,7 @@ The policy (what each jail contains) must be readable, testable and owned by app
 
 - *Firejail*: a mature sandbox with hundreds of maintained profiles. It is a set-uid root program, so a flaw in it is a
   privilege escalation, and its profiles are text it trusts implicitly rather than pinned, declarative grants. Its
-  GPL-2.0 licence also rules out reusing its code or profiles in this MPL-2.0 project.
+  GPL-2.0 license also rules out reusing its code or profiles in this MPL-2.0 project.
 - *sas* (simple-appimage-sandbox): a shell wrapper around bubblewrap for AppImages. Evaluated as a base and rejected:
   it is shell rather than Python, its defaults are permissive (session bus, network, audio, X11 and Wayland sockets,
   shared `/tmp` and `/etc`, the whole of `/dev`), it mounted AppImages with FUSE, and it would be an external dependency

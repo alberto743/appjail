@@ -86,7 +86,7 @@ always passes through the narrowing shown in the middle.</figcaption>
    server of their own.
 3. **[D-Bus and the filtering proxy](dbus.md)**: the session bus, why names alone are not enough, confined services,
    and the accessibility bus.
-4. **[Portals](portals.md)**: dialogs the app does not control, and how the portals recognise a jailed app.
+4. **[Portals](portals.md)**: dialogs the app does not control, and how the portals recognize a jailed app.
 5. **[Audio](audio.md)**: why the host's sound sockets cannot be shared, and the private graph each app gets instead.
 6. **[GPU and camera](devices.md)**: which device nodes are bound, and why only those.
 7. **[Network](network.md)**: the private network namespace, the host network, and the LAN.
@@ -105,6 +105,6 @@ Three ideas recur on every page:
   inspected after it starts.
 - **Where the host cannot restrict a client, appjail gives the app a private copy** of the service instead of a share
   of the host's: a private Xwayland, a private audio graph, a private network namespace.
-- **The host's services trust their clients by identity**, and an app in a jail has none they recognise. PipeWire and
+- **The host's services trust their clients by identity**, and an app in a jail has none they recognize. PipeWire and
   xdg-desktop-portal restrict only clients they know to be sandboxed (Flatpak, Snap). That fact shapes the audio, camera
   and portal designs.

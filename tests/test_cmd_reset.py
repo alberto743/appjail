@@ -32,7 +32,7 @@ def test_reset_wipes_the_home_and_keeps_the_app(h):
 
 def test_declining_keeps_the_home(h):
     home = with_home(h)
-    with pytest.raises(Abort, match="cancelled"):
+    with pytest.raises(Abort, match="canceled"):
         reset(answers=[False])
     assert (home / "data.txt").exists()
 

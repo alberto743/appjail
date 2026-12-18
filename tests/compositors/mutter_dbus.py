@@ -10,7 +10,7 @@
   window of another client logs the keys it receives (`window` mode of this file).
 * capture: org.gnome.Mutter.ScreenCast records the monitor; the frame is read from the PipeWire stream it announces with
   GStreamer (`pipewiresrc`), on a private PipeWire and WirePlumber in the same runtime directory, and its size and number of
-  distinct colours are recorded (a GTK window with a coloured background is on the screen while it is taken).
+  distinct colors are recorded (a GTK window with a colored background is on the screen while it is taken).
 
 These are the names `grants.DBUS_BLOCKED` refuses (`org.gnome.Mutter`); this shows what granting them would give.
 """
@@ -128,7 +128,7 @@ def attacker(mode, out):
                 pixels = {data[i:i + 3] for i in range(0, len(data) - 2, 3)}
                 # the monitor is 1024x768 (probe.COMPOSITORS), so a whole frame is 1024 * 768 * 3 bytes
                 result.update(gst_ok=gst.returncode == 0, gst_error=gst.stderr.strip()[-200:], bytes=len(data),
-                              whole_frame=len(data) == 1024 * 768 * 3, colours=len(pixels), red=b"\xff\x00\x00" in pixels)
+                              whole_frame=len(data) == 1024 * 768 * 3, colors=len(pixels), red=b"\xff\x00\x00" in pixels)
             call(SCREENCAST, session, SCREENCAST + ".Session", "Stop")
     except GLib.Error as e:
         result["error"] = e.message[:200]

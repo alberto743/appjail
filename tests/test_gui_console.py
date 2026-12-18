@@ -57,7 +57,7 @@ def test_every_prompt_carries_the_review():
     assert all(r.review == ("1. text/plain",) for r in seen)
 
 
-def test_cancelled_dialog_aborts():
+def test_canceled_dialog_aborts():
     events = queue.Queue()
     c = GuiConsole(events)
     t, _ = answer_with(events, None)
@@ -103,7 +103,7 @@ def test_prompting_command_through_the_bridge(h):
     assert kind == "ask" and req.kind == "confirm" and req.default is False
     req.reply(False)
     t.join(timeout=10)
-    assert events.get(timeout=5)[0] == "out"  # "cancelled"
+    assert events.get(timeout=5)[0] == "out"  # "canceled"
     assert apps.rows()[0][0] == "app"
 
 

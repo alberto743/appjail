@@ -22,7 +22,7 @@ for tk in gtk qt; do
 	sleep 3; python3 at.py tree apps 2>&1 | grep -v dbind; wait $events
 done
 
-echo "== 2. a hostile client behind the proxy, with a neighbour app running"
+echo "== 2. a hostile client behind the proxy, with a neighbor app running"
 $H proxy python3 /a11y/apps.py gtk 14 >/dev/null 2>&1 &
 sleep 3
 python3 at.py keys 9 &

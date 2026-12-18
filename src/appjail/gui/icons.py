@@ -79,8 +79,8 @@ def decode_png(data):
     if clean is None:
         return None
     chunks = dict(pngclean._chunks(clean[0])[:-1])
-    width, height, depth, colour, _c, _f, interlace = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
-    channels = pngclean.CHANNELS[colour]
+    width, height, depth, color, _c, _f, interlace = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
+    channels = pngclean.CHANNELS[color]
     raw = zlib.decompress(chunks[b"IDAT"])
     bpp = max(channels * depth // 8, 1)
     palette, trns = chunks.get(b"PLTE"), chunks.get(b"tRNS")
@@ -90,9 +90,9 @@ def decode_png(data):
     else:
         passes = [(0, 0, 1, 1, width, height)]
     key = None
-    if trns is not None and colour == 0:
+    if trns is not None and color == 0:
         key = struct.unpack(">H", trns)[0]
-    elif trns is not None and colour == 2:
+    elif trns is not None and color == 2:
         key = struct.unpack(">HHH", trns)
     pos = 0
     for x0, y0, dx, dy, w, h in passes:
@@ -101,26 +101,26 @@ def decode_png(data):
         rows, pos = _unfilter(raw, h, (w * channels * depth + 7) // 8, bpp, pos)
         for r, line in enumerate(rows):
             y = y0 + r * dy
-            if colour == 3:
+            if color == 3:
                 values = _indices(line, w, depth)
             else:
                 values = _samples(line, w * channels, depth)
-                if key is not None:  # the transparent colour is compared at full depth
+                if key is not None:  # the transparent color is compared at full depth
                     full = (struct.unpack(f">{w * channels}H", bytes(line[:w * channels * 2])) if depth == 16 else
                             values if depth == 8 else [v * ((1 << depth) - 1) // 255 for v in values])
             for i in range(w):
                 o = ((y * width) + x0 + i * dx) * 4
-                if colour == 3:
+                if color == 3:
                     k = values[i]
                     rgba[o:o + 3] = palette[k * 3:k * 3 + 3] if k * 3 + 3 <= len(palette) else b"\0\0\0"
                     rgba[o + 3] = trns[k] if trns is not None and k < len(trns) else 255
-                elif colour in (0, 4):
+                elif color in (0, 4):
                     g = values[i * channels]
                     rgba[o:o + 3] = bytes((g, g, g))
-                    rgba[o + 3] = values[i * 2 + 1] if colour == 4 else (0 if key is not None and full[i] == key else 255)
+                    rgba[o + 3] = values[i * 2 + 1] if color == 4 else (0 if key is not None and full[i] == key else 255)
                 else:
                     rgba[o:o + 3] = values[i * channels:i * channels + 3]
-                    rgba[o + 3] = values[i * 4 + 3] if colour == 6 else (
+                    rgba[o + 3] = values[i * 4 + 3] if color == 6 else (
                         0 if key is not None and tuple(full[i * 3:i * 3 + 3]) == key else 255)
     return (width, height), bytes(rgba)
 
@@ -180,8 +180,8 @@ def app_icon(data, sizes, margins=None):
 # --- drawing ----------------------------------------------------------------------------------------------------------
 
 
-def hex_rgb(colour):
-    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+def hex_rgb(color):
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
 
 
 class Canvas:
@@ -191,8 +191,8 @@ class Canvas:
         self.width, self.height = width, height
         self.px = [[0.0, 0.0, 0.0, 0.0] for _ in range(width * height)]  # premultiplied
 
-    def paint(self, sdf, colour, opacity=1.0, box=None):
-        r, g, b = (c / 255 for c in hex_rgb(colour))
+    def paint(self, sdf, color, opacity=1.0, box=None):
+        r, g, b = (c / 255 for c in hex_rgb(color))
         x0, y0, x1, y1 = box or (0, 0, self.width, self.height)
         for y in range(max(int(y0), 0), min(math.ceil(y1), self.height)):
             for x in range(max(int(x0), 0), min(math.ceil(x1), self.width)):
@@ -291,7 +291,7 @@ def frame(width, height, radius, fill, border=None, line=1.0):
 
 
 def check(side, fill, border, mark=None, margin=0):
-    """A check box: a rounded square, with a check mark when `mark` is a colour."""
+    """A check box: a rounded square, with a check mark when `mark` is a color."""
     c = Canvas(side + margin, side)
     s = side / 18
     c.paint(rounded_rect(1 * s, 1 * s, 17 * s, 17 * s, 4 * s), border)
@@ -347,23 +347,23 @@ def logo(side):
     return c.png()
 
 
-def folder(side, margin=0, colour="#f2b443"):
+def folder(side, margin=0, color="#f2b443"):
     """A folder: a tab and a body, for the file chooser."""
     s = side / 18
     c = Canvas(side + margin, side)
-    c.paint(rounded_rect(1 * s, 3 * s, 9 * s, 8 * s, 1.5 * s), colour)
-    c.paint(rounded_rect(1 * s, 5 * s, 17 * s, 15.5 * s, 2 * s), colour)
+    c.paint(rounded_rect(1 * s, 3 * s, 9 * s, 8 * s, 1.5 * s), color)
+    c.paint(rounded_rect(1 * s, 5 * s, 17 * s, 15.5 * s, 2 * s), color)
     c.paint(rounded_rect(1 * s, 7 * s, 17 * s, 15.5 * s, 2 * s), "#ffffff", 0.25)
     return c.png()
 
 
-def document(side, margin=0, colour="#94a3b8"):
+def document(side, margin=0, color="#94a3b8"):
     """A page with two lines of text, for the file chooser."""
     s = side / 18
     c = Canvas(side + margin, side)
-    c.paint(rounded_rect(3.5 * s, 1 * s, 14.5 * s, 17 * s, 2 * s), colour)
+    c.paint(rounded_rect(3.5 * s, 1 * s, 14.5 * s, 17 * s, 2 * s), color)
     c.paint(rounded_rect(5 * s, 2.5 * s, 13 * s, 15.5 * s, 1 * s), "#ffffff")
-    c.paint(union(segment(6.5 * s, 7 * s, 11.5 * s, 7 * s, 1.2 * s), segment(6.5 * s, 10 * s, 11.5 * s, 10 * s, 1.2 * s)), colour)
+    c.paint(union(segment(6.5 * s, 7 * s, 11.5 * s, 7 * s, 1.2 * s), segment(6.5 * s, 10 * s, 11.5 * s, 10 * s, 1.2 * s)), color)
     return c.png()
 
 
@@ -385,13 +385,13 @@ def update_dot(side):
 
 
 def stand_in_hue(name):
-    """The colour of an app's stand-in: the same name always gets the same one."""
+    """The color of an app's stand-in: the same name always gets the same one."""
     return STAND_IN_HUES[zlib.crc32(name.encode()) % len(STAND_IN_HUES)]
 
 
 def stand_in(hue, side, margin=0):
-    """The icon of an app that has none: a rounded square in the colour stand_in_hue gives its name, with the logo's
-    inner box. Apps whose names give the same colour share the image."""
+    """The icon of an app that has none: a rounded square in the color stand_in_hue gives its name, with the logo's
+    inner box. Apps whose names give the same color share the image."""
     s = side / 32
     c = Canvas(side + margin, side)
     c.paint(rounded_rect(1 * s, 1 * s, 31 * s, 31 * s, 8 * s), hue)

@@ -30,7 +30,7 @@ from .cmd_open import cmd_open
 from .cmd_portals import cmd_portals
 from .cmd_update import cmd_update
 from .cmd_verify import cmd_verify
-from .console import Abort, Console
+from .console import Abort, Console, report_failure
 from .desktop import DesktopError
 from .errors import JailError, RunError
 from .permargs import PERMISSION_FLAGS, dirs_from_args, files_from_args
@@ -296,15 +296,12 @@ def main(argv=None, client=None, console=None):
     jail.warn_with(console.warn)
     try:
         status = COMMANDS[args.command](args, client, console, app_args)
-    except Abort as e:
-        console.error(str(e))
-        return 1
     except KeyboardInterrupt:
         console.out("interrupted")
         return 130
-    except (github.GitHubError, JailError, RunError, manifest.ManifestError, IndexProblem, ExtractError, AttestError,
-            tools.ToolError, DesktopError, OSError) as e:
-        console.error(str(e))
+    except (Abort, github.GitHubError, JailError, RunError, manifest.ManifestError, IndexProblem, ExtractError,
+            AttestError, tools.ToolError, DesktopError, OSError) as e:
+        report_failure(console, e)
         return 1
     finally:
         jail.warn_with(None)

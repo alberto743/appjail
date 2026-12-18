@@ -1,6 +1,6 @@
 # Camera, screen sharing, playback and microphone: the evidence
 
-Working notes, not a specification: the behaviour is on [Devices](../understand/desktop/devices.md),
+Working notes, not a specification: the behavior is on [Devices](../understand/desktop/devices.md),
 [Audio](../understand/desktop/audio.md) and [Portals](../understand/desktop/portals.md), and the decisions drawn from
 these measurements are [Camera: the capture nodes only](../decisions/desktop/camera.md) and
 [the private audio graph](../decisions/desktop/audio-graph.md). Written in November 2026 from experiments in the qemu
@@ -40,7 +40,7 @@ camera, microphone or headset.
 
 | Claim | Evidence | Status |
 |---|---|---|
-| A jailed app captures a real frame | `v4l2src` in the jail wrote a PNG, decoded on the host: 640x480, 8 colours (colour bars) | measured |
+| A jailed app captures a real frame | `v4l2src` in the jail wrote a PNG, decoded on the host: 640x480, 8 colors (color bars) | measured |
 | Raw mmap capture works under seccomp and `--cap-drop ALL` | ioctl sequence returned a frame; GStreamer ran 3 buffers | measured |
 | Only capture nodes are bound | `video0` present; `video1`, `video2`, `video3`, `media0` absent | measured |
 | Sysfs narrowed to the node's directory | `/sys` holds `dev` and `devices` only; `v4l2-ctl --all` works. Either `/sys/dev/char` or `/sys/devices` alone is not enough | measured, `vivid` only |
@@ -55,11 +55,11 @@ camera, microphone or headset.
 | Claim | Evidence | Status |
 |---|---|---|
 | Camera portal limits the app's PipeWire view to camera-role nodes | registry listed through the portal fd with `pw-dump` over a bridged socket: camera node present, Screen node absent | measured, synthetic node |
-| A real frame reaches the app through the Camera portal | PNG 320x240, 264 colours | measured, synthetic source, linked by `pw-link` |
+| A real frame reaches the app through the Camera portal | PNG 320x240, 264 colors | measured, synthetic source, linked by `pw-link` |
 | The portal exposes a real V4L2 node (`v4l2_input.platform-vivid.0`) | it did not; the synthetic Camera-role node was exposed. See "The V4L2 node and WirePlumber" below | measured, negative; cause found (a test control of vivid) |
 | ScreenCast handshake through appjail's filtered bus | `CreateSession`, `SelectSources`, `Start`, `OpenPipeWireRemote` completed with the existing `ScreenCast` opt-in; the backend saw `app.appjail.<name>` | measured, fake backend |
 | The ScreenCast remote is limited to the shared stream | registry through the fd: the shared node only; a second node with the same role absent | measured |
-| A real frame of the shared stream | PNG 320x240, 264 colours | measured, synthetic source, linked by `pw-link` |
+| A real frame of the shared stream | PNG 320x240, 264 colors | measured, synthetic source, linked by `pw-link` |
 | `xdg-desktop-portal-wlr` works on headless sway | failed: "unable to receive a valid format from wlr_screencopy"; `grim` works there only with the pixman renderer | measured, negative |
 | Direct Wayland capture: host side | `grim` on headless sway (pixman): 640x480 PNG | measured |
 | Direct Wayland capture: in the jail | "compositor doesn't support wlr-screencopy-unstable-v1", no file | measured |

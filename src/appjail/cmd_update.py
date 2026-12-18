@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from . import github, history, manifest, store, updater
 from .cmd_updateimage import update_file, update_url
-from .console import INDENTED_LABEL, Abort, human_size
+from .console import INDENTED_LABEL, Abort, human_size, report_failure
 from .errors import JailError
 from .install import (
     MAX_ASSET,
@@ -18,6 +18,7 @@ from .install import (
     download_verified,
     finish_update,
     gather_evidence,
+    save_manifest,
     show_change,
     show_quarantine,
     swap_in,
@@ -43,8 +44,9 @@ def hash_candidate(asset, download):
 def apply_channel(name, m, args, console):
     """`--channel` changes the policy and saves it; returns the manifest with it applied."""
     if args.channel and args.channel != m.channel:
-        m = replace(m, channel=args.channel)
-        manifest.dump(store.manifest_path(name), m)
+        new = replace(m, channel=args.channel)
+        save_manifest(name, m, new)
+        m = new
         history.record(f"channel {name} {m.channel}")
         console.out(f"  update channel is now {m.channel}")
     return m
@@ -57,7 +59,7 @@ def apply_pattern(name, m, args, console):
         return m
     new = replace(m, asset_pattern=args.pattern)
     check_record(new, "this pattern")
-    manifest.dump(store.manifest_path(name), new)
+    save_manifest(name, m, new)
     history.record(f"pattern {name} {args.pattern}")
     console.out(f"  asset pattern is now {args.pattern}")
     return new
@@ -102,13 +104,15 @@ def install_release(run, client, info, release, asset, key):
 
     with store.staging() as stage:
         staged, digest = download_verified(svc.download, asset, stage)
+        if digest == m.sha256:  # an asset with no digest, selected again: the installed bytes
+            updater.clear_pending(name)
+            console.out("  up to date (the same content as the installed file)")
+            return "current"
         pending = updater.load_pending(name)
         if not asset.sha256 and pending and pending["key"] == key and pending.get("sha256") not in (None, digest):
             console.warn(f"CHANGED DURING QUARANTINE: the asset hashed {pending['sha256']} when first seen but downloads "
                          f"as {digest} now. Nothing was installed; the quarantine starts again for the new content.")
-            updater.clear_pending(name)
-            updater.note_seen(name, key, release.tag, run.now)
-            updater.record_hash(name, key, digest)
+            updater.restart(name, key, release.tag, run.now, digest)
             return "blocked"
         tier, why = gather_evidence(client, info, staged, digest, asset.base_tier, console, svc.verify)
         if m.evidence_tier == 1 and tier != 1:
@@ -122,7 +126,7 @@ def install_release(run, client, info, release, asset, key):
         record = replace(m, version=release.tag, sha256=digest, published_at=release.published_at,
                          evidence_tier=tier, source=manifest.github_source(info.full_name), owner_id=info.owner_id)
         check_record(record, "this release")
-        entries, size = swap_in(name, staged, stage, record, svc.extract, False)
+        entries, size = swap_in(name, staged, stage, record, svc.extract, False, expect=m)
     return finish_update(run, record, entries, size)
 
 
@@ -138,16 +142,22 @@ def update_github(name, m, args, client, console, svc, now):
                         "(change --channel first)")
         console.out(f"  pinned to {m.version}: not checked (use --channel stable or prerelease to follow releases)")
         return "pinned"
-    run = UpdateRun(name, m, args, console, svc, now)
     prerelease = args.prerelease or m.channel == "prerelease"
     release = client.latest_release(info.full_name, prerelease)
     asset = pick_asset(console, release, args.pattern or m.asset_pattern)
+    # another pattern may select another asset of the installed release: without a digest only its bytes can tell. It
+    # is still that case on the runs that follow, while the candidate of that asset waits out its quarantine.
+    pending = updater.load_pending(name)
+    reselected = (not asset.sha256 and release.tag == m.version and release.published_at == m.published_at
+                  and (m.asset_pattern != (args.pattern or m.asset_pattern)
+                       or bool(pending) and pending["key"] == updater.candidate_key(release, asset)))
     m = apply_pattern(name, m, args, console)
-    if is_current(m, release, asset):
+    run = UpdateRun(name, m, args, console, svc, now)  # after --pattern: the installed record keeps the new pattern
+    if not reselected and is_current(m, release, asset):
         updater.clear_pending(name)
         console.out("  up to date")
         return "current"
-    if not updater.is_newer(m, release):
+    if not reselected and not updater.is_newer(m, release):
         console.out(f"  the latest {'release' if prerelease else 'stable release'} ({release.tag}, "
                     f"{release.published_at}) is older than the installed one; use --prerelease to follow pre-releases")
         return "current"
@@ -193,7 +203,7 @@ def update_app(name, args, client, console, svc, now):
 
 def cmd_update(args, client, console, svc=None, now=None):
     svc = svc or Services()
-    now = now or datetime.now(UTC)
+    clock = now if callable(now) else (lambda: now) if now else (lambda: datetime.now(UTC))  # read for each app
     if args.quarantine < 0:
         raise Abort("--quarantine must be 0 or more days")
     for flag, value in (("--file", args.file), ("--sha256", args.sha256), ("--channel", args.channel),
@@ -211,15 +221,15 @@ def cmd_update(args, client, console, svc=None, now=None):
     results = {}
     for i, name in enumerate(names):
         try:
-            results[name] = update_app(name, args, client, console, svc, now)
+            results[name] = update_app(name, args, client, console, svc, clock())  # first seen when seen
         except github.RateLimited as e:
-            console.error(f"{name}: {e}")
+            report_failure(console, e, f"{name}: ")
             results[name] = "failed"
             for rest in names[i + 1:]:
                 results[rest] = "not checked (rate limited)"
             break
         except (Abort, github.GitHubError, JailError, manifest.ManifestError, OSError) as e:
-            console.error(f"{name}: {e}")
+            report_failure(console, e, f"{name}: ")
             results[name] = "failed"
     if len(names) > 1:
         console.out()

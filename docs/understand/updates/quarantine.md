@@ -23,10 +23,10 @@ that has been public, unchanged, for the whole period.
   --channel stable|prerelease|pinned` changes and saves it; `update --prerelease` considers pre-releases for one run.
   A pinned app is never updated.
 - **The clock.** A candidate is identified by GitHub's digest of the asset, or, when there is none, by its tag,
-  publication time and size. The first time `update` sees it, it records the time in the app's `pending.json`. The
-  candidate can be installed once that time plus the quarantine has passed: seven days by default, `--quarantine DAYS`
-  for one run (with a warning below seven; 0 disables it). A different candidate starts a new clock, including a
-  different asset in the same release when GitHub gives a digest.
+  publication time, asset name and size. The first time `update` sees it, it records the time in the app's
+  `pending.json` (in a run over several apps, the time each app is checked). The candidate can be installed once that
+  time plus the quarantine has passed: seven days by default, `--quarantine DAYS` for one run (with a warning below
+  seven; 0 disables it). A different candidate starts a new clock, including a different asset in the same release.
 - **The tier 4 hash.** Without a digest nothing identifies the content, so the first run that sees a candidate offers to
   download it once, in the download jail, only to hash it. When the quarantine ends, the download that would be
   installed must hash the same; if it does not, nothing is installed ("changed during quarantine"), the clock starts

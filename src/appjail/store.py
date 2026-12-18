@@ -66,11 +66,10 @@ def _open_lock(path):
 
 
 @contextlib.contextmanager
-def app_lock(name):
-    """Exclusive lock on one app while its files are changed or its tree is extracted and prepared (flock: the kernel
-    releases it if the process dies, so there is no stale lock). Never held while an app runs or while a download is in
-    progress, but an extraction can take minutes. Waits up to LOCK_TIMEOUT, then raises StoreBusy."""
-    fd = _open_lock(lock_path(name))
+def file_lock(path, what):
+    """Exclusive flock on `path` (the kernel releases it if the process dies, so there is no stale lock). Waits up to
+    LOCK_TIMEOUT, then raises StoreBusy naming `what` the other command is working on."""
+    fd = _open_lock(path)
     try:
         deadline = time.monotonic() + LOCK_TIMEOUT
         while True:
@@ -79,11 +78,23 @@ def app_lock(name):
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise StoreBusy(f"another appjail command is working on '{name}'; try again when it has finished") from None
+                    raise StoreBusy(f"another appjail command is working on {what}; try again when it has finished") from None
                 time.sleep(0.05)
         yield
     finally:
         os.close(fd)
+
+
+def app_lock(name):
+    """Exclusive lock on one app while its files are changed or its tree is extracted and prepared. Never held while an
+    app runs or while a download is in progress, but an extraction can take minutes."""
+    return file_lock(lock_path(name), f"'{name}'")
+
+
+def index_lock():
+    """Exclusive lock on the index (its registered sources and every source's catalogs) while it is changed. Its file
+    starts with a dot, which no app name does, so it never shares a name with an app's lock."""
+    return file_lock(data_dir() / "locks" / ".index.lock", "the index")
 
 
 @contextlib.contextmanager
@@ -111,6 +122,11 @@ def refuse_if_running(name):
 
 def staging_root():
     return data_dir() / "staging"
+
+
+def rescue_dir():
+    """Where a rollback that could not restore an app's original image or tree leaves it (never cleaned up by appjail)."""
+    return data_dir() / "rescue"
 
 
 def atomic_write(path, data, mode=0o666):
@@ -153,12 +169,26 @@ def new_staging_dir(prefix=""):
 
 @contextlib.contextmanager
 def staging(prefix=""):
-    """A new staging directory, removed with all it holds when the block ends."""
+    """A new staging directory, removed with all it holds when the block ends, unless keep_stage marked it."""
     stage = new_staging_dir(prefix)
     try:
         yield stage
     finally:
-        remove_tree(stage)
+        if not (stage / KEEP_STAGE).exists():
+            remove_tree(stage)
+
+
+KEEP_STAGE = ".appjail-keep"
+
+
+def keep_stage(stage):
+    """Mark `stage` to outlive its block: it holds what could be saved nowhere else (a rollback's original). False when
+    even the mark cannot be written."""
+    try:
+        (stage / KEEP_STAGE).touch()
+        return True
+    except OSError:
+        return False
 
 
 def _open_up(path):

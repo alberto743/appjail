@@ -6,6 +6,7 @@ the evidence tier, extracting and swapping a version in, and the report afterwar
 
 import os
 import re
+import time
 
 from . import (
     appimage,
@@ -104,13 +105,43 @@ def ask_extractor(console, extract_ok):
     return True
 
 
-def swap_in(name, staged, stage, record, extract, fallback):
+CHANGED = ("'{name}' was changed by another appjail command since this one read it; nothing was saved. "
+           "Run the command again to see the current state.")
+
+
+def check_unchanged(name, seen):
+    """Under the app's lock: the saved manifest is still `seen`, the one this command read and showed (None: the app
+    does not exist). Another command may have changed it in the meantime, during a confirmation or a download; saving
+    over it would undo that change."""
+    path = store.manifest_path(name)
+    try:
+        current = manifest.load(path, lenient=True) if path.exists() else None  # compared, not used
+    except (OSError, ValueError) as e:  # ManifestError is a ValueError
+        raise Abort(f"cannot read the manifest of '{name}': {e}") from e
+    if current != seen or (seen is None and store.app_dir(name).exists()):
+        raise Abort(CHANGED.format(name=name))
+
+
+def save_manifest(name, seen, new):
+    """Write `new` in place of `seen` under the app's lock, if the saved manifest is still `seen`."""
+    with store.app_lock(name):
+        check_unchanged(name, seen)
+        manifest.dump(store.manifest_path(name), new)
+
+
+def swap_in(name, staged, stage, record, extract, fallback, *, expect):
     """Extract `staged` inside `stage`, then put image, tree, markers and manifest (last) in place, under the app's lock
     (a launch must not extract its tree while it is being swapped). Refused while the app runs: its jail binds the old
-    tree, which is deleted with the stage."""
+    tree, which is deleted with the stage. `expect` is the manifest the command reviewed (None for a new app): if the
+    saved one differs, nothing is changed."""
     with store.app_lock(name):
+        check_unchanged(name, expect)
         if store.app_dir(name).exists():
             store.refuse_if_running(name)
+        if expect is None:
+            # a menu entry left by an earlier app of this name (removed outside appjail) carries what you allowed that
+            # app: files opened read-write, the links it handled. A new app starts without it.
+            desktop.remove(name)
         return _swap_in(name, staged, stage, record, extract, fallback)
 
 
@@ -144,25 +175,56 @@ def _swap_in(name, staged, stage, record, extract, fallback):
         os.replace(staged, dest)
         placed.append(dest)
         store.atomic_write(marks[0], record.sha256 + "\n")
-        snap = treecheck.snapshot(name)  # before the tree's digest; the caller hashed the image against record.sha256
+        snap = treecheck.snapshot(name)  # before the digests: a change made while they run is not recorded as verified
+        if snap is not None and store.sha256_file(dest) != record.sha256:
+            snap = None  # the image changed after the caller hashed it: no record, the next start checks in full
         store.atomic_write(marks[1], appimage.tree_digest(root) + "\n")
         treecheck.write(name, record.sha256, snap)
-        manifest.dump(store.manifest_path(name), record)
-    except BaseException:
-        if fresh:
-            store.remove_tree(app)
-        else:
-            for path in placed:
-                store.remove_tree(path) if path.is_dir() else path.unlink(missing_ok=True)
-            for original, backup in reversed(backups):
-                os.replace(backup, original)
-            for mark, text in zip(marks, old_marks, strict=True):
-                if text is not None:
-                    store.atomic_write(mark, text)
-                else:  # none before (a record from an older appjail): none of the new one either
-                    mark.unlink(missing_ok=True)
+        manifest.dump(store.manifest_path(name), record)  # the commit point: the manifest names the new image
+    except BaseException as failure:
+        _roll_back(failure, fresh, app, placed, backups, zip(marks, old_marks, strict=True))
         raise
     return entries, size
+
+
+def _keep(backup, keep):
+    store.make_private(keep.parent)
+    os.replace(backup, keep)
+
+
+def _roll_back(failure, fresh, app, placed, backups, marks):
+    """Undo a swap that failed: every step on its own, so that one that fails leaves the others done and the original
+    backups in the stage. What failed is added to `failure`, which the caller raises."""
+    def attempt(what, step, *args):
+        try:
+            step(*args)
+        except OSError as e:
+            failure.add_note(f"rollback: could not {what}: {e}")
+
+    if fresh:
+        attempt("remove the new app", store.remove_tree, app)
+        return
+    for path in placed:
+        attempt(f"remove {path.name}", lambda p: store.remove_tree(p) if p.is_dir() else p.unlink(missing_ok=True), path)
+    for original, backup in reversed(backups):
+        try:
+            os.replace(backup, original)
+        except OSError as e:  # the stage is removed after this: keep the original where it is not
+            keep = store.rescue_dir() / f"{original.parent.name}-{time.strftime('%Y%m%d-%H%M%S')}-{backup.name}"
+            failure.add_note(f"rollback: could not restore {original.name}: {e}")
+            try:
+                _keep(backup, keep)
+                failure.add_note(f"the original {original.name} is kept in {keep}")
+            except OSError as e2:  # it stays in the stage, which is then kept too
+                kept = store.keep_stage(backup.parent)
+                failure.add_note(f"rollback: could not move the original {original.name} to {keep.parent}: {e2}; "
+                                 + (f"it is left in {backup}, which appjail does not delete" if kept else
+                                    "the original is lost"))
+    for mark, text in marks:
+        if text is not None:
+            attempt(f"restore {mark.name}", store.atomic_write, mark, text)
+        else:  # none before (a record from an older appjail): none of the new one either
+            attempt(f"remove {mark.name}", mark.unlink, True)
 
 
 def save_icon(name, console):

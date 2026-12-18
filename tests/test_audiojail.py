@@ -218,8 +218,22 @@ def test_no_audio_means_no_backend_and_no_note():
     assert audiomode.resolve(Permissions(), {}) == (None, None)
 
 
-def test_pulse_mode_is_the_pulse_socket_without_a_note():
-    assert audiomode.resolve(Permissions(audio=True, audio_mode="pulse"), {}) == ("pulse", None)
+def test_pulse_mode_is_the_pulse_socket_without_a_note(pulse_socket):
+    env = {"XDG_RUNTIME_DIR": str(socket_dir(pulse_socket))}
+    perms = Permissions(audio=True, audio_mode="pulse")
+    assert audiomode.resolve(perms, env, server=lambda path: "pipewire-pulse") == ("pulse", None)
+
+
+def test_pulse_mode_without_a_pulse_socket_says_there_is_no_audio():
+    backend, note = audiomode.resolve(Permissions(audio=True, audio_mode="pulse"), {})
+    assert backend is None and "the host has no Pulse socket, so this app gets no audio" in note
+
+
+def test_a_socket_name_that_is_not_utf8_does_not_stop_the_lookup(tmp_path):
+    table = tmp_path / "unix"
+    table.write_bytes(b"Num RefCount Protocol Flags Type St Inode Path\n"
+                      b"0: 00000002 00000000 00010000 0001 01 11 /tmp/\xff\xfe-other\n")
+    assert audiomode.host_server(str(tmp_path / "absent"), proc=str(tmp_path), unix_table=str(table)) is None
 
 
 def test_pipewire_mode_is_used_when_it_is_available(pulse_socket):

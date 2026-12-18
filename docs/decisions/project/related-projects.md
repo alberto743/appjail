@@ -8,7 +8,7 @@ updates held in quarantine. Other tools cover other parts of this; if one fits y
 
 ## Managing AppImages
 
-| Project | Language, licence | What it does | Relation to appjail |
+| Project | Language, license | What it does | Relation to appjail |
 |---|---|---|---|
 | [AM / AppMan](https://github.com/ivan-hc/AM) | shell, GPL-3.0 | thousands of install scripts for AppImages and portable programs | appjail's catalog is derived from its list through appjail-db; appjail never runs its scripts. AM updates itself and fetches scripts from its main branch; sandboxing is optional |
 | [Soar](https://github.com/pkgforge/soar) | Rust, MIT | package manager for static binaries and AppImages; GitHub, GitLab, Codeberg and Forgejo releases; checksums and signatures | some Landlock sandboxing; no update delay found |
@@ -23,7 +23,7 @@ updates held in quarantine. Other tools cover other parts of this; if one fits y
 
 | Project | What it is | Relation to appjail |
 |---|---|---|
-| [Flatpak](https://flatpak.org/) | runtimes, portals, signed repositories | the mature route when an app is on Flathub; appjail writes a Flatpak-style identity only so the portals recognise its jail; the gaps are in [Flatpak compared](flatpak-comparison.md) |
+| [Flatpak](https://flatpak.org/) | runtimes, portals, signed repositories | the mature route when an app is on Flathub; appjail writes a Flatpak-style identity only so the portals recognize its jail; the gaps are in [Flatpak compared](flatpak-comparison.md) |
 | [sas](https://github.com/Samueru-sama/simple-appimage-sandbox), [aisap](https://github.com/mgord9518/aisap) | bubblewrap wrappers for AppImages you have | neither fetches, pins or updates; sas leaves sockets and the network on by default |
 | [FlatImage](https://github.com/flatimage/flatimage) | a different format, sandboxed by default | not an AppImage manager |
 | [Bubblejail](https://github.com/igo95862/bubblejail) | bubblewrap profiles and a GUI for any desktop app | not AppImage-specific; fetches nothing |
@@ -44,7 +44,7 @@ updates held in quarantine. Other tools cover other parts of this; if one fits y
 
 Written from each project's GitHub page and website, read in November 2026; commit dates are not shown on those pages,
 so activity claims are limited to what a release page or search listing showed. Re-checked for the 0.4 release through
-the GitHub API (language, licence, last push, archived, moved), and again for the 0.5 release (2026-11-13), the 0.6
-release (2026-11-15) and the 0.7 release (2026-11-26) for all 23 GitHub projects listed: no language, licence or
+the GitHub API (language, license, last push, archived, moved), and again for the 0.5 release (2026-11-13), the 0.6
+release (2026-11-15) and the 0.7 release (2026-11-26) for all 23 GitHub projects listed: no language, license or
 activity claim changed, none is archived or moved. The feature claims were not re-read. Re-check this page, and its
 date, at each minor release.

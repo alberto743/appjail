@@ -110,7 +110,7 @@ What the table shows:
    still lists the layer shell, the Plasma shell, output management, screen power, brightness, screen edges, virtual
    desktops and the lock keys; the clipboard read that still worked there used `wl-paste`'s fallback, a window with the
    keyboard focus, which is the ordinary path. KWin guards the rest by other means (it does not advertise screen capture
-   or fake input to an unauthorised client).
+   or fake input to an unauthorized client).
 3. **GNOME (Mutter and GNOME Shell, 48.7, 50.1 and 51.1)**: no security context, and no privileged capability on the
    socket: none of the three works, and the only privileged-looking global is keyboard-shortcuts inhibit.
 4. **Wayfire, Cage**: no security context, and the full socket allows clipboard reads and typing (Cage and Wayfire 0.10
@@ -186,7 +186,7 @@ What the table shows:
       `zwp_idle_inhibit_manager_v1` (allowed) already does while a window is visible: kept, as an accepted limit with
       idle notification. Hidden since December 2026, when the proxy let KWin apps run without `full_wayland`
       ([decision](../decisions/desktop/wayland-allowlist.md)).
-    - **`kde_output_device_v2`, its registry and `wp_color_manager_v1`** give EDID, serial numbers and the colour
+    - **`kde_output_device_v2`, its registry and `wp_color_manager_v1`** give EDID, serial numbers and the color
       profile of the outputs, a hardware fingerprint without control: accepted limits.
     - The other allowed globals act on the client's own surfaces, behind a focus, a serial or a token, or describe
       outputs. `RATIONALE` in `wayland.py` records this for every one of them and where the protocol was read.
@@ -210,7 +210,7 @@ What the table shows:
       KWin ("not implemented") and Hyprland ("use prime instead"): tried live. Own buffers only.
     - **`hyprland_surface_manager_v1`**: opacity and visible region of the client's own surface (the XML and Hyprland's
       code).
-    - **`frog_color_management_factory_v1`** (KWin): colour management of the client's own surface, and an event with
+    - **`frog_color_management_factory_v1`** (KWin): color management of the client's own surface, and an event with
       the preferred metadata of its output.
     - **`gtk_primary_selection_device_manager`, `gtk_text_input_manager`** (Muffin): the selection is offered only to
       the client with the keyboard focus, text input follows the focus, as the `zwp_` versions.
@@ -497,12 +497,12 @@ times. Eighteen runs (three on each of the six versions) all succeeded; one GNOM
 <!-- generated:mutter_dbus -->
 | Compositor | Distribution | Version | RemoteDesktop: keys typed into another client's window | ScreenCast: a whole frame of the screen |
 | --- | --- | --- | --- | --- |
-| gnome-shell | debian 13 | 48.7-0+deb13u2 | yes (`appjail`) | yes (786432 pixels, 2159 colours) |
-| gnome-shell | fedora 45 | 51.1-1.fc45 | yes (`appjail`) | yes (786432 pixels, 25621 colours) |
-| gnome-shell | ubuntu 26.04 | 50.1-0ubuntu1.5 | yes (`appjail`) | yes (786432 pixels, 499 colours) |
-| mutter | debian 13 | 48.7-0+deb13u1 | yes (`appjail`) | yes (786432 pixels, 427 colours) |
-| mutter | fedora 45 | 51.1-1.fc45 | yes (`appjail`) | yes (786432 pixels, 404 colours) |
-| mutter | ubuntu 26.04 | 50.1-0ubuntu2.5 | yes (`appjail`) | yes (786432 pixels, 411 colours) |
+| gnome-shell | debian 13 | 48.7-0+deb13u2 | yes (`appjail`) | yes (786432 pixels, 2159 colors) |
+| gnome-shell | fedora 45 | 51.1-1.fc45 | yes (`appjail`) | yes (786432 pixels, 25621 colors) |
+| gnome-shell | ubuntu 26.04 | 50.1-0ubuntu1.5 | yes (`appjail`) | yes (786432 pixels, 499 colors) |
+| mutter | debian 13 | 48.7-0+deb13u1 | yes (`appjail`) | yes (786432 pixels, 427 colors) |
+| mutter | fedora 45 | 51.1-1.fc45 | yes (`appjail`) | yes (786432 pixels, 404 colors) |
+| mutter | ubuntu 26.04 | 50.1-0ubuntu2.5 | yes (`appjail`) | yes (786432 pixels, 411 colors) |
 <!-- /generated -->
 
 **Cinnamon** (`tests/compositors/cinnamon_dbus.py`, 2026-11-13; raw data `cinnamon-dbus-*.json`). Cinnamon has no
@@ -601,7 +601,7 @@ read another app's clipboard or take over the desktop?". The compositors answer 
 | Model | Compositors | What keeps an app out | What appjail has to do |
 |---|---|---|---|
 | Restricted socket | sway, labwc, Hyprland (0.55) | the compositor hides privileged globals from clients of a security context | use the restricted socket (done) |
-| Mixed | KWin | the restricted socket hides little; KWin gates sensitive interfaces by authorisation, but data-control (clipboard, before 6.8), the layer shell, the Plasma shell and output management stay visible | refuse (decided: the registry rule below) |
+| Mixed | KWin | the restricted socket hides little; KWin gates sensitive interfaces by authorization, but data-control (clipboard, before 6.8), the layer shell, the Plasma shell and output management stay visible | refuse (decided: the registry rule below) |
 | Nothing privileged on Wayland; D-Bus instead | GNOME, Cinnamon | the socket has no privileged global; the privileged APIs are on D-Bus and are only as protected as the bus | keep the app off those bus names (filter, denylist), keep portals consent-based |
 | Nothing restricts it | Wayfire, Cage (and any compositor without the protocol that offers wlroots-style interfaces) | nothing | refuse, or accept knowingly (`full_wayland`) |
 

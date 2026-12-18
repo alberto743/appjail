@@ -70,7 +70,7 @@ def check_download_info(console, url, info, tier):
     if info["http_hop"]:
         console.warn("a redirect went through plain http: anyone on the path could have changed the file")
         if tier != 4 and not console.confirm("No --sha256 confirms the bytes. Install anyway?"):
-            raise Abort("cancelled")
+            raise Abort("canceled")
 
 
 def url_fingerprint(staged, info):

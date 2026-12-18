@@ -8,7 +8,7 @@
 Much of what appjail shows you was written by someone else: repository names and descriptions, release names, asset
 file names, the name and comment in an AppImage's menu entry, catalog descriptions and notes, server error messages.
 This text arrives as data, but a terminal does not display data passively. Bytes such as `ESC [` start **control
-sequences** (defined in ECMA-48) that move the cursor, clear the screen, change colours, rename the window, and on some
+sequences** (defined in ECMA-48) that move the cursor, clear the screen, change colors, rename the window, and on some
 terminals write to the clipboard or create hyperlinks that show one address and open another. Unicode adds
 **bidirectional and invisible characters** that make text display in a different order from the one it is stored in.
 
@@ -61,7 +61,7 @@ unescaped can also become a command.
   there. The jail stops it from pushing keystrokes into your shell (`TIOCSTI` is refused, and the app runs in a session
   of its own). Grant it only to an app you trust, or use a terminal that ignores clipboard and title sequences.
 - Without `raw_terminal`, a terminal app (a full-screen program) does not work: it gets no input, and its drawing is
-  cleaned away. What the filter cannot give: colours, because the sequences that make them are removed; output that
+  cleaned away. What the filter cannot give: colors, because the sequences that make them are removed; output that
   appears as it is written, because a program that writes to a pipe usually buffers it until it exits or fills its
   buffer; output faster than about 30 MB a second, which is slowed down. Binary output to a terminal is not meaningful
   and is cleaned like text.

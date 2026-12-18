@@ -9,8 +9,12 @@ requests.
 **Decision.** `update` tries the cheapest test first, and each step either ends the check or leads to the next: a
 conditional request for the first bytes with the stored `ETag` and `Last-Modified` (`304` means unchanged); then ranged
 requests for fixed windows (the filesystem's superblock, the middle and the end, about 130 KB), hashed together and
-compared, with the size, to the fingerprint recorded at install. Anything different, or a server that does not answer
-ranges, means one full download in the jail, after asking. A changed file is a candidate keyed by its hash and goes
+compared, with the size, to the fingerprint recorded at install. Every window is asked with `If-Range` (the strong
+`ETag` of the first answer, else its `Last-Modified`), so a file replaced during the check is answered in full, not
+mixed into the fingerprint, and each answer must cover exactly the window asked for. A strong `ETag` other than the
+recorded one also counts as different, even when the windows match. Anything different, or a server that does not
+answer ranges, means one full download in the jail, after asking; when its hash is the installed one, only the
+validators are recorded. A changed file is a candidate keyed by its hash and goes
 through the quarantine; the candidate is kept on disk and installed from there, after a last conditional request
 confirms the server still serves it. `--verify` forces a full download and comparison.
 

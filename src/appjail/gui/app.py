@@ -27,9 +27,9 @@ NARROW = 900  # window width below which the action groups lose their names
 ADD_COLUMNS = 1100  # window width from which the Add form takes two columns (back to one below this less HYSTERESIS)
 HYSTERESIS = 40
 PAGE_FRAME = 200  # the sidebar, the page's padding and the gap beside the list: the page is the window less this
-# how a line of output is coloured: (tag, prefix)
+# how a line of output is colored: (tag, prefix)
 LOG_TAGS = (("cmd", "$ appjail"), ("err", "error:"), ("warn", "! warning:"), ("note", "note:"), ("ok", "-- exit status 0 --"),
-            ("err", "-- exit status"), ("err", "cancelled"))
+            ("err", "-- exit status"), ("err", "canceled"))
 
 
 class Scrolled(ttk.Frame):
@@ -100,7 +100,7 @@ class App:
         root.minsize(min_w, min_h)
         self.start_width = width
         self.calls = queue.Queue()  # (function, result, error) of work done off the Tk thread, run by _poll
-        self.idle_calls = {}  # after_idle id: call, cancelled when the window closes
+        self.idle_calls = {}  # after_idle id: call, canceled when the window closes
         self.switched = False  # the Dark switch was used: a late answer from the desktop no longer changes the theme
         self.desktop_dark = self.saved.get("desktop_dark")  # the desktop's answer at the last start, kept for the next
         if dark is None:
@@ -361,7 +361,7 @@ class App:
                 zoomed = bool(int(self.root.wm_attributes("-zoomed")))
             except (tk.TclError, ValueError):
                 zoomed = False
-            if not zoomed:  # a maximised window keeps the size it had before
+            if not zoomed:  # a maximized window keeps the size it had before
                 state["size"] = [round(self.root.winfo_width() / self.scale), round(self.root.winfo_height() / self.scale)]
             elif "size" in self.saved:
                 state["size"] = list(self.saved["size"])
@@ -445,7 +445,7 @@ class App:
         own = self.images.get(f"app:{name}:{side}")
         if own is not None:
             return own
-        hue = icons.stand_in_hue(name)  # one image per colour, shared by the apps that have it
+        hue = icons.stand_in_hue(name)  # one image per color, shared by the apps that have it
         key = f"stand-in:{hue}:{side}"
         margin = self.px(10) if side == LIST_ICON else 0  # space between the icon and the name in the list
         return self.images.get(key) or self._photo(key, drawn.image("stand_in", hue, self.px(side), margin))
@@ -961,7 +961,7 @@ class App:
             body.rowconfigure(row, weight=1 if (self.add_wide and row == 1) or (not self.add_wide and row == 2) else 0)
 
     def _kind_changed(self):
-        """Options that do not apply to the chosen source are greyed out, as the CLI refuses them."""
+        """Options that do not apply to the chosen source are grayed out, as the CLI refuses them."""
         kind = self.kind.get()
         for key, applies in (("tag", kind == "github"), ("sha256", kind != "github"), ("max_size", kind == "url")):
             self.entries[key].configure(state="normal" if applies else "disabled")

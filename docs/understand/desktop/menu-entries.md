@@ -25,14 +25,17 @@ meant to give it.
   file it takes only display text (name, comment, generic name, categories, keywords), cleaned and capped, and adds
   " (appjail)" to the name so an app cannot pose as a host app. The command is always appjail's own: `appjail run NAME`,
   or `appjail open` with file types or schemes (below). Only files
-  carrying appjail's marker are ever replaced or deleted.
+  carrying appjail's marker are ever replaced or deleted. An entry carries what you allowed one app (files opened
+  read-write, the links it handles), so `add` deletes the entry an earlier app of the same name left behind (one removed
+  outside appjail), and `open` deletes it when no app of that name is installed.
 - **File types are opt-in.** Nothing is registered unless you pick types the app declares, and only types that pass a
   filter can be picked: no executables, scripts or installers, at most 32. URL schemes are a separate opt-in, below.
   appjail never makes an app the default for anything; with types, the entry runs `appjail open NAME -- FILE...`.
 - **Links are a second opt-in.** An app may be given a list of schemes (`schemes`, `--scheme` and `perms --add-scheme`);
   the entry registers those that the app's own entry also declares, and runs `appjail open NAME -- %U`. When the app is
   running, `open` writes the checked link to a FIFO that a small relay inside the jail reads, and the relay starts
-  `AppRun LINK` there, so a single-instance app finds its running instance. Files cannot be handed to a running app.
+  `AppRun LINK` there, so a single-instance app finds its running instance; otherwise the link is checked again against
+  the manifest the new launch reads, so a scheme revoked meanwhile is refused. Files cannot be handed to a running app.
   Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the

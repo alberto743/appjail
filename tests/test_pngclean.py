@@ -39,10 +39,10 @@ def split_idat(png):
     return png[:8] + b"".join(chunk(k, b) for k, b in rebuilt) + chunk(b"IDAT", idat[:middle]) + chunk(b"IDAT", idat[middle:]) + chunk(b"IEND", b"")
 
 
-@pytest.mark.parametrize(("colour", "depth"), [(0, 8), (0, 1), (0, 16), (2, 8), (2, 16), (3, 8), (3, 4), (3, 1), (4, 8), (6, 8), (6, 16)])
+@pytest.mark.parametrize(("color", "depth"), [(0, 8), (0, 1), (0, 16), (2, 8), (2, 16), (3, 8), (3, 4), (3, 1), (4, 8), (6, 8), (6, 16)])
 @pytest.mark.parametrize("interlace", [False, True])
-def test_every_colour_type_and_depth_comes_out_as_a_valid_png_of_the_same_size(colour, depth, interlace):
-    out = pngclean.sanitize(make_png(32, colour, depth, interlace))
+def test_every_color_type_and_depth_comes_out_as_a_valid_png_of_the_same_size(color, depth, interlace):
+    out = pngclean.sanitize(make_png(32, color, depth, interlace))
     assert out is not None
     data, size = out
     assert size == (32, 32) and kinds(data)[0] == b"IHDR" and kinds(data)[-1] == b"IEND"
@@ -59,8 +59,8 @@ def test_only_the_chunks_the_image_needs_survive():
 def test_transparency_and_the_palette_are_kept_where_they_mean_something():
     indexed, _ = pngclean.sanitize(make_png(32, 3, 8, extra=[(b"tRNS", b"\0\x80")]))
     assert kinds(indexed) == [b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"]
-    grey, _ = pngclean.sanitize(make_png(32, 0, 8, extra=[(b"tRNS", b"\0\x10")]))
-    assert b"tRNS" in kinds(grey)
+    gray, _ = pngclean.sanitize(make_png(32, 0, 8, extra=[(b"tRNS", b"\0\x10")]))
+    assert b"tRNS" in kinds(gray)
     rgba, _ = pngclean.sanitize(make_png(32, 6, 8, extra=[(b"tRNS", b"\0\x10")]))  # meaningless with an alpha channel
     assert b"tRNS" not in kinds(rgba)
 
@@ -125,10 +125,10 @@ def test_the_palette_must_fit_the_depth():
     assert pngclean.sanitize(png) is None  # 3 entries do not fit 1 bit
 
 
-@pytest.mark.parametrize(("colour", "palette"), [(0, b"\0" * 3), (4, b"\0" * 3), (2, b"\0" * 4), (6, b"\0" * 771)])
-def test_a_palette_where_none_belongs_or_of_a_wrong_length_is_refused(colour, palette):
-    """In a true-colour image a palette is only a hint (dropped from the rewrite); in a grey one it has no meaning."""
-    assert pngclean.sanitize(make_png(32, colour, 8, extra=[(b"PLTE", palette)])) is None
-    if colour in (2, 6):
-        data, _ = pngclean.sanitize(make_png(32, colour, 8, extra=[(b"PLTE", b"\0" * 6)]))
+@pytest.mark.parametrize(("color", "palette"), [(0, b"\0" * 3), (4, b"\0" * 3), (2, b"\0" * 4), (6, b"\0" * 771)])
+def test_a_palette_where_none_belongs_or_of_a_wrong_length_is_refused(color, palette):
+    """In a true-color image a palette is only a hint (dropped from the rewrite); in a gray one it has no meaning."""
+    assert pngclean.sanitize(make_png(32, color, 8, extra=[(b"PLTE", palette)])) is None
+    if color in (2, 6):
+        data, _ = pngclean.sanitize(make_png(32, color, 8, extra=[(b"PLTE", b"\0" * 6)]))
         assert b"PLTE" not in kinds(data)

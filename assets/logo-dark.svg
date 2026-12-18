@@ -4,7 +4,7 @@ SPDX-License-Identifier: MPL-2.0
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="appjail logo">
   <rect width="256" height="256" rx="56" fill="#f9fafb"/>
-  <!-- sandbox: four corner brackets, open at the top centre -->
+  <!-- sandbox: four corner brackets, open at the top center -->
   <g fill="none" stroke="#0284c7" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
     <path d="M100 52H76a24 24 0 0 0-24 24v24"/>
     <path d="M156 52h24a24 24 0 0 1 24 24v24"/>

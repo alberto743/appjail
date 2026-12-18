@@ -287,7 +287,7 @@ def test_extracts_and_validates(lab):
 
 
 @needs_tools
-def test_setuid_and_readonly_dirs_neutralised(lab):
+def test_setuid_and_readonly_dirs_neutralized(lab):
     lab.good_tree()
     (lab.src_dir / "usr/share/data").chmod(0o4755)
     (lab.src_dir / "usr/share").chmod(0o555)

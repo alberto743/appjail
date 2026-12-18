@@ -19,7 +19,7 @@ MAGIC = b"\x89PNG\r\n\x1a\n"
 CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 DEPTHS = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
 ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
-TRNS_LENGTH = {0: 2, 2: 6}  # for the other colour types a tRNS holds at most one byte per palette entry
+TRNS_LENGTH = {0: 2, 2: 6}  # for the other color types a tRNS holds at most one byte per palette entry
 
 
 def _chunks(data):
@@ -62,8 +62,8 @@ def sanitize(data, lo=16, hi=1024):
     chunks = _chunks(data)
     if not chunks or chunks[0][0] != b"IHDR" or len(chunks[0][1]) != 13:
         return None
-    width, height, depth, colour, compression, filtering, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
-    if (width != height or not lo <= width <= hi or colour not in DEPTHS or depth not in DEPTHS[colour]
+    width, height, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
+    if (width != height or not lo <= width <= hi or color not in DEPTHS or depth not in DEPTHS[color]
             or compression or filtering or interlace not in (0, 1)):
         return None
     palette = trns = None
@@ -86,21 +86,21 @@ def sanitize(data, lo=16, hi=1024):
             return None
     if not idat:
         return None
-    if colour == 3:
+    if color == 3:
         if not palette or len(palette) % 3 or len(palette) // 3 > 1 << depth:
             return None
         if trns is not None and len(trns) > len(palette) // 3:
             return None
-    elif colour in (0, 2):
-        if trns is not None and len(trns) != TRNS_LENGTH[colour]:
+    elif color in (0, 2):
+        if trns is not None and len(trns) != TRNS_LENGTH[color]:
             return None
     else:
         trns = None
-    if colour != 3:
-        if palette is not None and (len(palette) % 3 or len(palette) > 768 or colour in (0, 4)):
+    if color != 3:
+        if palette is not None and (len(palette) % 3 or len(palette) > 768 or color in (0, 4)):
             return None
         palette = None
-    passes = _rows(width, height, interlace, CHANNELS[colour] * depth)
+    passes = _rows(width, height, interlace, CHANNELS[color] * depth)
     expected = sum(rows * (1 + length) for rows, length in passes)
     inflater = zlib.decompressobj()
     try:

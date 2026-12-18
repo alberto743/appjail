@@ -73,7 +73,7 @@ def notice(parent, text, error=False, title="appjail"):
 
 
 def ask_text(parent, title, prompt, ok="OK"):
-    """One line of text, or None when cancelled."""
+    """One line of text, or None when canceled."""
     result = {"value": None}
     top = _modal(parent, title)
     frame = ttk.Frame(top, padding=PAD)
@@ -107,7 +107,7 @@ def _modal(parent, title):
 
 
 def _wait(top, focus=None):
-    """Centre the dialog over its parent (there may be no window manager to place it), then block until it closes."""
+    """Center the dialog over its parent (there may be no window manager to place it), then block until it closes."""
     top.update_idletasks()
     parent = top.master.winfo_toplevel()
     w, h = top.winfo_reqwidth(), top.winfo_reqheight()
@@ -368,7 +368,7 @@ class ChoiceList(ttk.LabelFrame):
 def options_dialog(parent, title, fields, intro="", ok="Continue", validate=None):
     """A small form. fields: (kind, key, label[, extra]) with kind "check", "text", "combo" (extra: values), "list"
     (extra: {"hint":..., "browse":...}) or "choice" (extra: {"items":..., "selected":..., "hint":...}). validate(values)
-    returns an error text to keep the form open. Returns {key: value} or None when cancelled."""
+    returns an error text to keep the form open. Returns {key: value} or None when canceled."""
     top = _modal(parent, title)
     frame = ttk.Frame(top, padding=PAD)
     frame.pack(fill="both", expand=True)
@@ -507,7 +507,7 @@ class Expander(ttk.Frame):
 
 
 def permissions_editor(parent, name, state):
-    """Edit an app's permissions. Returns the new state dict (same shape as the argument) or None when cancelled.
+    """Edit an app's permissions. Returns the new state dict (same shape as the argument) or None when canceled.
 
     Applying only builds the `appjail perms` command; the command prints the before/after review and asks.
     """

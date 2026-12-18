@@ -10,7 +10,7 @@ Toolkits find their appearance in several places, and the jail hides most of the
 
 | Where toolkits look | In the jail |
 |---|---|
-| The **Settings portal** (dark or light preference, accent colour; on GNOME also theme, icon, cursor and font names) | available with `--allow portals` |
+| The **Settings portal** (dark or light preference, accent color; on GNOME also theme, icon, cursor and font names) | available with `--allow portals` |
 | The desktop's settings database (`dconf` on GNOME, through D-Bus) | refused: writing it can set shortcuts that run commands ([why](../decisions/desktop/dbus-refused.md)) |
 | Environment variables (`GTK_THEME`, `XCURSOR_THEME`, `QT_QPA_PLATFORMTHEME`, ...) | cleared: none of yours reaches the app, but the manifest's `[env]` table can set them |
 | Files in your home (`~/.config/gtk-3.0`, `~/.config/kdeglobals`, `~/.local/share/fonts`, `~/.themes`, ...) | not visible; the app has a private home of its own |

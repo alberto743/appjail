@@ -78,7 +78,7 @@ def test_bad_sha256_is_refused(h, image, bad):
 
 
 def test_declining_copies_nothing(h, image):
-    with pytest.raises(Abort, match="cancelled"):
+    with pytest.raises(Abort, match="canceled"):
         add_file(h, image, "--name", "x", answers=("n",))
     h.assert_nothing_installed("x")
 

@@ -256,8 +256,8 @@ def bench_termfilter(size_mb, native=None):
     print(f"\n== termfilter: {size_mb} MB through a pipe")
     rnd = random.Random(1)
     plain = "".join(f"{rnd.random():.12f} line of ordinary program output number {i}\n" for i in range(2000)).encode()
-    colour = "".join(f"\x1b[3{i % 8}mword{i}\x1b[0m \x1b[1mbold\x1b[0m\n" for i in range(4000)).encode()
-    for label, block in (("plain text", plain), ("dense colour escapes", colour)):
+    color = "".join(f"\x1b[3{i % 8}mword{i}\x1b[0m \x1b[1mbold\x1b[0m\n" for i in range(4000)).encode()
+    for label, block in (("plain text", plain), ("dense color escapes", color)):
         total = size_mb * MB
         for kind in ("python copy (os.read/os.write)", "termfilter._pump", *(["termfilter (C++)"] if native else [])):
             r, w = os.pipe()

@@ -1,6 +1,6 @@
 # The accessibility bus: the evidence
 
-Working notes, not a specification. The behaviour today is on
+Working notes, not a specification. The behavior today is on
 [D-Bus and the filtering proxy](../understand/desktop/dbus.md), and the decision drawn from these measurements, built as
 the `accessibility` permission, is [An opt-in accessibility bus](../decisions/desktop/a11y-bus.md). Written in November
 2026 from experiments in the Debian 13 guest only. "Measured" means a script ran in the guest (they are in
@@ -150,7 +150,7 @@ One difference, on the raw bus only: `dbus-broker` refuses an `eavesdrop` match 
 ## What is not known
 
 - **Real assistive technology.** No Orca, no magnifier, no on-screen keyboard; the stand-in uses the library they use.
-  Orca's behaviour with the keys of a jailed app, and its use of `GetChildren`-style calls on other bus objects, is not
+  Orca's behavior with the keys of a jailed app, and its use of `GetChildren`-style calls on other bus objects, is not
   measured.
 - **Other toolkits.** GTK 4, Chromium and Electron (which find the bus themselves; Electron's AppImages are the main
   candidates) were not tried, and neither were an X11 or Xwayland app, which may find the bus through the X root window

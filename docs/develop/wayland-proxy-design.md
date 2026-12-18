@@ -1,7 +1,7 @@
 # A filtering Wayland proxy: design
 
 The design of work approved by the maintainer in December 2026, kept as the record of how it was planned. It is built:
-the decision is [Wayland goes through a filtering proxy](../decisions/desktop/wayland-proxy.md), and the behaviour is
+the decision is [Wayland goes through a filtering proxy](../decisions/desktop/wayland-proxy.md), and the behavior is
 described on [Wayland](../understand/desktop/wayland.md). Four things changed while building it (listed on the decision
 page): every `gtk_surface1.present` is dropped, not only those with the timestamp 0; the proxy connects to the
 compositor once per client, through the socket bound read-only into its jail; `run` makes the listening socket and hands

@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DISPLAY = ":77"
-# (name, owner/repo, tag, grants, icon colours or None for the stand-in)
+# (name, owner/repo, tag, grants, icon colors or None for the stand-in)
 DEMO = (("notes", "example/notes", "v3.2.0", ["--allow", "network", "--dir", "~/Documents:rw"], ("#f59e0b", "#fffbeb")),
         ("sketchbook", "example/sketchbook", "v1.8.2", ["--allow", "gpu", "--dir", "~/Pictures:rw"], ("#8b5cf6", "#ede9fe")),
         ("weather", "example/weather", "v0.9.4", ["--allow", "network", "--allow", "portals", "--portal", "OpenURI"],
@@ -31,9 +31,9 @@ DEMO = (("notes", "example/notes", "v3.2.0", ["--allow", "network", "--dir", "~/
 README = ("apps-light", "apps-dark", "add-light", "permissions-dark")
 
 
-def demo_icon(icons, colours, kind):
+def demo_icon(icons, colors, kind):
     """A made-up 256 px icon: a rounded square with a simple mark, as `add` would have kept it beside the app."""
-    back, mark = colours
+    back, mark = colors
     c = icons.Canvas(256, 256)
     c.paint(icons.rounded_rect(12, 12, 244, 244, 56), back)
     if kind == "notes":
@@ -64,7 +64,7 @@ def setup(base):
     for folder in ("Documents", "Pictures"):
         (base / folder).mkdir()
     h = Harness()
-    for name, repo, tag, grants, colours in DEMO:
+    for name, repo, tag, grants, colors in DEMO:
         owner = repo.split("/")[0]
         filename = f"{name.title()}-{tag[1:]}-x86_64.AppImage"
         url = f"https://github.com/{repo}/releases/download/{tag}/{filename}"
@@ -72,8 +72,8 @@ def setup(base):
                             github.Release(tag, "2026-10-01T10:00:00Z", False, f"https://github.com/{repo}/releases/tag/{tag}",
                                            (github.Asset(filename, len(FAKE_APPIMAGE), SHA, url),)))
         h.add(client=client, extra=["--name", name, *grants], source=repo)
-        if colours:
-            desktop.private_icon(name).write_bytes(demo_icon(icons, colours, name))
+        if colors:
+            desktop.private_icon(name).write_bytes(demo_icon(icons, colors, name))
     # one app with a newer release seen by `update` and waiting out its quarantine: the list shows its dot
     updater.note_seen("sketchbook", "demo", "v1.9.0", datetime(2026, 11, 20, 9, 0, tzinfo=UTC))
 

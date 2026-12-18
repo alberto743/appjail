@@ -17,10 +17,10 @@ no web fonts, no CDN scripts, no emoji images, no maths renderer; keep it that w
 
 An inline SVG goes in a plain `<figure>` (no `markdown` attribute), with no blank line inside it and its `<desc>` on one
 line: Markdown processing would otherwise insert a `<br />`, and a `<br>` inside SVG makes the browser close the SVG,
-so nothing is drawn. Colours come from the theme's CSS variables, so the diagram follows light and dark mode.
+so nothing is drawn. Colors come from the theme's CSS variables, so the diagram follows light and dark mode.
 
 The logo in `docs/assets/` is a copy of `assets/logo-light.svg` (`logo.svg`, used in the header and on light pages) and
-`assets/logo-dark.svg`; the colours in `docs/stylesheets/appjail.css` are the logo's. Change them together.
+`assets/logo-dark.svg`; the colors in `docs/stylesheets/appjail.css` are the logo's. Change them together.
 
 ## Structure
 

@@ -3,7 +3,7 @@
 
 """The `audio` permission against a real PipeWire: the app reaches Pulse, never PipeWire's own socket.
 
-PipeWire restricts only clients it recognises as sandboxed (a .flatpak-info in their root), so a jailed client on
+PipeWire restricts only clients it recognizes as sandboxed (a .flatpak-info in their root), so a jailed client on
 pipewire-0 is unrestricted: it sees every node, cameras included. A private PipeWire with a test video source (the
 camera stand-in: the guest has no video device) shows both sides.
 """

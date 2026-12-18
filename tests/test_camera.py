@@ -200,13 +200,13 @@ def test_two_cameras_are_both_bound_and_isolated(sandbox, vivid):
 @integration
 def test_a_jailed_app_captures_a_real_frame_from_the_webcam_like_source(sandbox, vivid):
     """End to end: GStreamer's v4l2src in the jail writes one frame as a PNG; the host decodes it (vivid's test pattern is
-    colour bars: many distinct colours, not a blank frame)."""
+    color bars: many distinct colors, not a blank frame)."""
     proc = run(sandbox, ["/usr/bin/gst-launch-1.0", "-q", "v4l2src", "device=/dev/video0", "num-buffers=3", "!", "videoconvert", "!",
                          "pngenc", "snapshot=true", "!", "filesink", "location=/home/app/frame.png"], camera=True)
     assert proc.returncode == 0, proc.stderr
-    width, height, colours = png_info((sandbox / "home" / "frame.png").read_bytes())
+    width, height, colors = png_info((sandbox / "home" / "frame.png").read_bytes())
     assert width >= 320 and height >= 240, (width, height)
-    assert colours >= 6, colours
+    assert colors >= 6, colors
 
 
 @integration

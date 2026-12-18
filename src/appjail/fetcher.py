@@ -90,10 +90,14 @@ def pinned_connection(base, refuse_private):
                 raise OSError(f"cannot resolve {self.host}")
             if refuse_private and any(_private_address(a) for a in addresses):
                 raise OSError(f"{PRIVATE_REFUSED}: {self.host} (allow it with {PRIVATE_SWITCH})")
+            # a link-local IPv6 literal written with its zone (fe80::1%eth0) is reachable only through that interface:
+            # the address checked above is the same, the zone only says where to send it
+            zone = self.host.strip("[]").partition("%")[2]
             error = None
             for address in addresses:
+                target = f"{address}%{zone}" if zone and address.version == 6 and address.is_link_local else str(address)
                 try:
-                    sock = socket.create_connection((str(address), self.port), self.timeout, self.source_address)
+                    sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
                     break
                 except OSError as e:
                     error = e
@@ -214,10 +218,20 @@ def _read_exactly(resp, n):
     return data
 
 
-def _range(opener, url, start, length):
-    """The bytes of one window, or None when the server does not answer 206."""
-    with _open(opener, url, {"Range": f"bytes={start}-{start + length - 1}"}) as resp:
-        if resp.status != 206:
+def strong_etag(etag):
+    """The ETag if it is a strong one (a weak one, W/"...", may name several representations), else None."""
+    return etag if etag and etag.startswith('"') else None
+
+
+def _range(opener, url, start, length, size, if_range=None):
+    """The bytes of one window, or None when the server does not answer with exactly that range of a file of `size`
+    bytes. `if_range` (the strong ETag or the Last-Modified of the first answer) ties every window to the file the
+    first answer came from: if the server now has another, it answers 200 with all of it, not 206."""
+    headers = {"Range": f"bytes={start}-{start + length - 1}"}
+    if if_range:
+        headers["If-Range"] = if_range
+    with _open(opener, url, headers) as resp:
+        if resp.status != 206 or resp.headers.get("Content-Range") != f"bytes {start}-{start + length - 1}/{size}":
             return None
         return _read_exactly(resp, length)
 
@@ -251,8 +265,9 @@ def check(url, etag=None, modified=None, opener=None, private_ok=False):
         return {"status": "no-range", **got}
     offset = elf_offset(head)
     hashes = []
+    if_range = strong_etag(got["etag"]) or got["last_modified"]
     for start, length in windows(size, offset):
-        data = _range(opener, url, start, length)
+        data = _range(opener, url, start, length, size, if_range)
         if data is None or len(data) != length:
             return {"status": "no-range", **got}
         hashes.append(hashlib.sha256(data).hexdigest())

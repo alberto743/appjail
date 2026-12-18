@@ -40,7 +40,7 @@ def test_update_to_the_latest_commit_then_search(data):
     hits, _total, searched = index.search(["cura"], limit=5)
     assert searched == [DB] and any(h.name == "cura" and h.source == "github:Ultimaker/Cura" for h in hits)
     assert 5000 < len(indexstore.load(DB).apps)
-    assert (indexstore.base() / DB / "current.json").stat().st_size < 4 * 1024 ** 2
+    assert (indexstore.base() / DB / f"{entry['sha256']}.json").stat().st_size < 4 * 1024 ** 2
 
 
 def test_update_to_an_older_commit_shows_a_diff_and_rollback_returns(data):

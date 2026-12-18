@@ -36,6 +36,22 @@ def _guard_dirs():
     return [store.data_dir().resolve(), store.config_dir().resolve()]
 
 
+def _check_media(host, real, st):
+    """A grant below /run/media/USER is allowed only on a mounted volume: with the volume absent, the directory left at
+    its place is part of /run, and the grant would expose that instead. The opened path must not be on the file system
+    of /run/media/USER, and its LABEL directory must be a mount point."""
+    parts = real.parts
+    if len(parts) < 5 or parts[:3] != ("/", "run", "media"):
+        return
+    label = Path(*parts[:5])
+    try:
+        mounted = os.path.ismount(label) and st.st_dev != os.stat(label.parent).st_dev
+    except OSError:
+        mounted = False
+    if not mounted:
+        raise RunError(f"granted path {host} is refused: {label} is not a mounted volume (plug the drive in and retry)")
+
+
 class Grant(NamedTuple):
     fd: int
     real: str  # the path the descriptor had when it was checked
@@ -128,6 +144,7 @@ class Grants:
         except ValueError:
             rel = None
         why = grants.directory_reason(f"~/{rel}" if rel else str(real), mode, _user_name())
+        _check_media(host, real, st)
         if why:
             raise RunError(f"granted directory {host} is refused: {why}")
         self.items.append(Grant(fd, str(real), dest, mode == "rw", st.st_dev, st.st_ino))
@@ -151,6 +168,7 @@ class Grants:
         except ValueError:
             rel = None
         why = grants.sensitive_reason(f"~/{rel}" if rel else str(real), mode, _user_name())
+        _check_media(path, real, st)
         if why:
             raise RunError(f"granted file {path} is refused: {why}")
         dest = f"{APP_HOME}/{rel}" if rel else str(real)
@@ -260,7 +278,7 @@ def _audio_args(host_rt, rt, env, private=None, host_audio=True):
 
     private: (pipewire socket, pulse socket) of the app's own graph (audiojail.py), which is all it sees. Without it, the
     host's Pulse socket, unless host_audio is false. The host's PipeWire socket is never bound: PipeWire restricts only
-    clients it recognises as sandboxed (by a .flatpak-info in their root), so a jailed app on pipewire-0 would see and use
+    clients it recognizes as sandboxed (by a .flatpak-info in their root), so a jailed app on pipewire-0 would see and use
     every node, cameras and other apps' screen casts included. pipewire-pulse serves audio and nothing else, but cannot
     keep capture apart from playback.
     """

@@ -1,14 +1,28 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import dataclasses
 import hashlib
 import json
+import os
+import shlex
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from appjail import appimage, cli, github, manifest, store, updater
+from appjail import (
+    appimage,
+    cli,
+    desktop,
+    github,
+    install,
+    manifest,
+    store,
+    treecheck,
+    updater,
+)
 from appjail.cli import Abort
 from appjail.services import Services
 
@@ -153,6 +167,60 @@ def test_failure_while_swapping_restores_the_old_install(h, monkeypatch):
     assert store.check_record("app").read_text() == record
     assert (store.root_path("app") / "AppRun").exists()
     assert manifest.load(path).sha256 == SHA
+
+
+def test_a_restore_that_fails_keeps_the_original_and_finishes_the_rest(h, monkeypatch):
+    path = installed(h)
+    monkeypatch.setattr(manifest, "dump", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    replace = os.replace
+
+    def flaky(src, dst):
+        if Path(src).name == "old-root" and Path(dst) == store.root_path("app"):  # putting the old tree back fails
+            raise OSError("I/O error")
+        return replace(src, dst)
+
+    monkeypatch.setattr(install.os, "replace", flaky)
+    code, c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 1 and "disk full" in c.text
+    assert "could not restore root" in c.text and "is kept in" in c.text
+    kept = list(store.rescue_dir().glob("app-*-old-root"))
+    assert len(kept) == 1 and (kept[0] / "AppRun").exists()  # the original tree, out of the stage that is removed
+    assert store.appimage_path("app").read_bytes() == FAKE_APPIMAGE  # the other steps of the rollback still ran
+    assert store.root_marker("app").read_text().strip() == SHA
+    assert manifest.load(path).sha256 == SHA
+
+
+def test_an_original_that_cannot_reach_rescue_keeps_its_stage(h, monkeypatch):
+    path = installed(h)
+    monkeypatch.setattr(manifest, "dump", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    replace = os.replace
+
+    def flaky(src, dst):
+        if Path(src).name == "old-root":  # neither back into place nor into rescue/
+            raise OSError("I/O error")
+        return replace(src, dst)
+
+    monkeypatch.setattr(install.os, "replace", flaky)
+    code, c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 1 and "could not move the original root" in c.text and "which appjail does not delete" in c.text
+    assert "is kept in" not in c.text  # no claim about a rescue copy that does not exist
+    kept = [p for p in store.staging_root().iterdir() if (p / "old-root" / "AppRun").exists()]
+    assert len(kept) == 1 and (kept[0] / store.KEEP_STAGE).exists()
+    assert manifest.load(path).sha256 == SHA
+
+
+def test_an_image_changed_after_its_hash_is_not_recorded_as_verified(h, monkeypatch):
+    installed(h)
+    snapshot = treecheck.snapshot
+
+    def snapshot_then_change(name):
+        snap = snapshot(name)
+        store.appimage_path(name).write_bytes(b"changed after the hash")
+        return snap
+
+    monkeypatch.setattr(treecheck, "snapshot", snapshot_then_change)
+    code, _c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 0 and not store.check_record("app").exists()  # the next start checks in full
 
 
 def test_a_failed_swap_removes_a_record_that_was_not_there(h, monkeypatch):
@@ -343,6 +411,92 @@ def test_perms_display_size(h):
     assert "display-size" in c.text and "1600x900" in c.text
     with pytest.raises(manifest.ManifestError):
         perms(h, "--display-size", "10x10")
+
+
+class Meddling(Script):
+    """A console that, at its first question, lets another appjail command grant network access to the app first."""
+
+    def ask(self, prompt):
+        if not getattr(self, "meddled", False):
+            self.meddled = True
+            path = store.manifest_path("app")
+            m = manifest.load(path)
+            with store.app_lock("app"):
+                manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, network=True)))
+        return super().ask(prompt)
+
+
+def test_a_permission_edit_does_not_undo_one_made_during_its_confirmation(h):
+    path = installed(h)
+    c = Meddling(["y"])
+    with pytest.raises(Abort, match="changed by another appjail command"):
+        cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--allow", "gpu"]), c)
+    p = manifest.load(path).permissions
+    assert p.network and not p.gpu  # the other command's grant stays, and this edit was not saved over it
+
+
+def test_an_update_does_not_undo_a_permission_edit_made_during_it(h):
+    path = installed(h)
+    c = Meddling(["y", "y"])
+    args = cli.build_parser().parse_args(["update", "app", "--quarantine", "0"])
+    code = cli.cmd_update(args, FakeClient(release_=release2()), c, Services(download=h.download(NEW_IMAGE),
+                          extract=h.extract, extract_ok=lambda: True), now=T0)
+    m = manifest.load(path)
+    assert code == 1 and "changed by another appjail command" in c.text
+    assert m.sha256 == SHA and m.permissions.network
+
+
+def test_a_new_app_is_not_installed_over_one_added_meanwhile(h):
+    installed(h)
+    with pytest.raises(Abort, match="changed by another appjail command"):
+        install.check_unchanged("app", None)
+
+
+def test_a_new_app_does_not_inherit_the_menu_entry_left_by_an_earlier_one(h):
+    """An entry of a removed app opens files read-write: an app added later under its name must not get those files."""
+    for name in ("app", "other"):
+        desktop.write_entry(name, desktop.build_entry(name, {}, ["text/plain"], rw=True, argv=["/x/appjail"]))
+    h.add()
+    assert desktop.marker_of(desktop.entry_path("app")) is None
+    assert desktop.marker_of(desktop.entry_path("other")) == "other"  # only the entry of the name added
+
+
+def refused_grants(path):
+    """The manifest as an earlier appjail could have saved it: a folder and a D-Bus name this one refuses."""
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(
+        m.permissions, dirs=("~/Documents",), dbus_filter=("org.example.Fine",))))
+    path.write_text(path.read_text().replace('"~/Documents"', '"~/.ssh"')
+                    .replace('"org.example.Fine"', '"org.freedesktop.a11y.Manager"'))
+
+
+def test_a_grant_refused_since_it_was_saved_can_be_shown_and_removed(h):
+    path = installed(h)
+    refused_grants(path)
+    with pytest.raises(manifest.ManifestError, match="--rm-"):
+        manifest.load(path)  # what a launch and an update read: refused, naming the way out
+    shown = perms(h).text
+    command = shown.split("this removes them: ")[1].splitlines()[0]
+    assert command == "appjail perms app --rm-dbus org.freedesktop.a11y.Manager --rm-dir '~/.ssh'"  # one, quoted
+    with pytest.raises(manifest.ManifestError):
+        perms(h, "--allow", "gpu")  # a save keeps every grant the policy refuses: none is saved
+    perms(h, *shlex.split(command)[3:])  # the printed command, as a shell splits it
+    p = manifest.load(path).permissions
+    assert p.dirs == () and p.dbus_filter == ()
+
+
+def test_a_folder_added_with_dot_dot_is_removed_the_same_way(h, monkeypatch, tmp_path):
+    path = installed(h)
+    home = tmp_path / "home"  # not the real one
+    monkeypatch.setenv("HOME", str(home))
+    work = home / "work"
+    work.mkdir(parents=True)
+    (home / "docs").mkdir()
+    monkeypatch.chdir(work)
+    perms(h, "--add-dir", "../docs")
+    assert manifest.load(path).permissions.dirs == ("~/docs",)
+    perms(h, "--rm-dir", "../docs")
+    assert manifest.load(path).permissions.dirs == ()
 
 
 def test_perms_declined_or_invalid_changes_nothing(h, tmp_path):
@@ -560,6 +714,78 @@ def test_tier4_asset_swapped_during_quarantine_is_blocked_and_restarts_the_clock
     assert list(store.staging_root().iterdir()) == []
 
 
+def test_a_restarted_quarantine_saves_its_clock_and_hash_in_one_write(h, monkeypatch):
+    installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    update(h, tier4_client())
+    first = updater.pending_path("app").read_text()
+    writes = []
+    monkeypatch.setattr(updater, "_write_pending", lambda name, data: writes.append(data) or (_ for _ in ()).throw(
+        OSError("disk full")))
+    swapped = NEW_IMAGE[:-1] + b"X"
+    code, _c = update(h, tier4_client(), now=T0 + timedelta(days=8), download=h.download(swapped))
+    assert code == 1 and len(writes) == 1 and writes[0]["sha256"] == hashlib.sha256(swapped).hexdigest()
+    assert updater.pending_path("app").read_text() == first  # a failed write keeps the record that sees the change
+
+
+def test_two_assets_of_a_release_without_digests_have_a_clock_each():
+    rel = release2(sha="")
+    other = github.Asset("App-2.0-aarch64.AppImage", rel.assets[0].size, "", rel.assets[0].url)
+    assert updater.candidate_key(rel, rel.assets[0]) != updater.candidate_key(rel, other)
+
+
+def test_each_app_of_a_batch_is_first_seen_when_it_is_checked(h):
+    installed(h)
+    h.add(source="o/Other", extra=("--name", "other"))
+    times = iter([T0, T0 + timedelta(hours=2)])
+    console = Script(["y"] * 10)
+    args = cli.build_parser().parse_args(["update"])
+    svc = Services(download=h.download(NEW_IMAGE), extract=h.extract, extract_ok=lambda: True)
+    cli.cmd_update(args, FakeClient(release_=release2()), console, svc, now=lambda: next(times))
+    assert updater.load_pending("app")["first_seen"] == "2026-10-17T00:00:00Z"
+    assert updater.load_pending("other")["first_seen"] == "2026-10-17T02:00:00Z"
+
+
+def test_a_new_pattern_reaches_the_installed_record(h):
+    path = installed(h)
+    code, _c = update(h, FakeClient(release_=release2()), days=0, extra=("--pattern", "App-*.AppImage"))
+    assert code == 0 and manifest.load(path).asset_pattern == "App-*.AppImage" and manifest.load(path).version == "v2.0"
+
+
+def test_a_new_pattern_without_digests_is_not_taken_for_the_installed_asset(h):
+    # same tag and time as the installed release, another asset: only its bytes tell
+    path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    rel = release(asset(sha=""), asset(name="App-1.0-aarch64.AppImage", sha="", size=len(NEW_IMAGE)))
+    code, c = update(h, FakeClient(release_=rel), days=0, answers=("y", "y"),
+                      extra=("--pattern", "App-1.0-aarch64.AppImage"))
+    assert code == 0 and manifest.load(path).sha256 == NEW_SHA, c.text
+
+
+def test_a_reselected_asset_stays_a_candidate_across_its_quarantine(h):
+    # the pattern is saved on the first run; the runs after it must still tell the new asset from the installed one
+    path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    rel = release(asset(sha=""), asset(name="App-1.0-aarch64.AppImage", sha="", size=len(NEW_IMAGE)))
+    code, c = update(h, FakeClient(release_=rel), answers=("y",), extra=("--pattern", "App-1.0-aarch64.AppImage"))
+    assert code == 0 and "can be installed from" in c.text
+    code, c = update(h, FakeClient(release_=rel), answers=("y", "y"), now=T0 + timedelta(days=7))
+    assert code == 0 and "up to date" not in c.text and manifest.load(path).sha256 == NEW_SHA
+
+
+def test_a_new_pattern_does_not_install_an_older_release(h):
+    path = installed(h, client=FakeClient(release_=release2(sha="")), download=h.download(NEW_IMAGE))  # v2.0 installed
+    old = release(asset(sha=""), asset(name="App-1.0-aarch64.AppImage", sha=""))  # v1.0, published earlier
+    _code, c = update(h, FakeClient(release_=old), days=0, answers=("y", "y"),
+                      extra=("--pattern", "App-1.0-aarch64.AppImage"))
+    assert "is older than the installed one" in c.text and manifest.load(path).version == "v2.0"
+
+
+def test_a_new_pattern_without_digests_that_selects_the_same_bytes_is_current(h):
+    path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    rel = release(asset(sha=""), asset(name="App-1.0-renamed.AppImage", sha=""))
+    code, c = update(h, FakeClient(release_=rel), days=0, download=h.download(FAKE_APPIMAGE),
+                     extra=("--pattern", "App-1.0-renamed.AppImage"))
+    assert code == 0 and "the same content as the installed file" in c.text and manifest.load(path).sha256 == SHA
+
+
 def test_tier4_unchanged_asset_installs_after_the_quarantine(h):
     path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
     update(h, tier4_client())
@@ -629,15 +855,17 @@ def test_an_unrecordable_release_keeps_the_old_install(h):
     assert list(store.staging_root().iterdir()) == []
 
 
-@pytest.mark.parametrize("sha256, says", [
-    ("ab" * 32, "no build attestation for this asset on GitHub"),
-    ("", "GitHub gives no digest for this asset, so its build attestation cannot be looked up"),
-])
-def test_a_tier1_block_says_why_the_attestation_is_missing(sha256, says):
+def test_a_tier1_block_says_why_the_attestation_is_missing():
     m = SimpleNamespace(owner_id=7, evidence_tier=1)
-    reasons = updater.blocks(m, SimpleNamespace(owner_id=7), SimpleNamespace(sha256=sha256, base_tier=3 if sha256 else 4),
+    reasons = updater.blocks(m, SimpleNamespace(owner_id=7), SimpleNamespace(sha256="ab" * 32, base_tier=3),
                              attested=False)
-    assert reasons == [f"EVIDENCE DOWNGRADE: tier 1 → 3 or 4 ({says})"]
+    assert reasons == ["EVIDENCE DOWNGRADE: tier 1 → 3 (no build attestation for this asset on GitHub)"]
+
+
+def test_a_tier1_candidate_without_a_digest_is_judged_on_its_downloaded_bytes():
+    # GitHub gives no digest to look the attestation up by: that is not known missing, the download decides
+    m = SimpleNamespace(owner_id=7, evidence_tier=1)
+    assert updater.blocks(m, SimpleNamespace(owner_id=7), SimpleNamespace(sha256="", base_tier=4), attested=None) == []
 
 
 def test_pattern_option_follows_a_renamed_asset_and_is_saved(h):

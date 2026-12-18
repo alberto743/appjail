@@ -13,7 +13,7 @@
   minimum systems, with no workarounds for older ones.
 - **Never source, execute or evaluate text from the network**, catalogs included; parse it as data and clean it before
   printing.
-- **Tests and documentation in the same commit as the code.** When behaviour changes, update the affected pages of this
+- **Tests and documentation in the same commit as the code.** When behavior changes, update the affected pages of this
   site (the concept page, the guide, the reference, a decision page if a choice was made) and the tests.
 - **The suite passes on Debian** before a commit (`tests/vm/test.sh`), **and on every guest** before a push (also
   `GUEST=ubuntu tests/vm/test.sh` and `GUEST=fedora tests/vm/test.sh`, or all three with `tests/vm/test-guests.sh`). A

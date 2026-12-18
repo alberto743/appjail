@@ -27,6 +27,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     body = PAYLOAD
     ranges = True
     lie_length = None
+    swap = None  # (body, etag) served from the second request on
+    wrong_total = False  # from the second request on, a Content-Range with another total size
+    served = 0
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -56,16 +59,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        body, status = self.body, 200
+        later = Handler.served > 0  # after the first request: where a swap or a wrong range happens
+        Handler.served += 1
+        body, etag = Handler.swap if later and Handler.swap else (self.body, ETAG)
+        status = 200
         rng = self.headers.get("Range")
+        if_range = self.headers.get("If-Range")
         extra = {}
-        if rng and self.ranges:
+        if rng and self.ranges and (if_range is None or if_range == etag or if_range == MODIFIED and etag == ETAG):
             start, _, end = rng.removeprefix("bytes=").partition("-")
             start, end = int(start), min(int(end), len(body) - 1)
-            extra["Content-Range"] = f"bytes {start}-{end}/{len(body)}"
+            total = len(body) + (1 if later and Handler.wrong_total else 0)
+            extra["Content-Range"] = f"bytes {start}-{end}/{total}"
             body, status = body[start:end + 1], 206
         self.send_response(status)
-        self.send_header("ETag", ETAG)
+        self.send_header("ETag", etag)
         self.send_header("Last-Modified", MODIFIED)
         self.send_header("Content-Length", str(self.lie_length if self.lie_length is not None else len(body)))
         for k, v in extra.items():
@@ -77,8 +85,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def server():
-    for attr in ("body", "ranges", "lie_length"):
-        setattr(Handler, attr, {"body": PAYLOAD, "ranges": True, "lie_length": None}[attr])
+    for attr in ("body", "ranges", "lie_length", "swap", "wrong_total", "served"):
+        setattr(Handler, attr, {"body": PAYLOAD, "ranges": True, "lie_length": None, "swap": None, "wrong_total": False,
+                                "served": 0}[attr])
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_port}"
@@ -224,6 +233,23 @@ def test_check_without_range_support(server):
     assert got == {"status": "no-range", "etag": ETAG, "last_modified": MODIFIED}
 
 
+def test_windows_of_a_file_replaced_during_the_check_are_not_combined(server):
+    # without If-Range the windows after the first would be of the new file, under the first one's validators
+    Handler.swap = (PAYLOAD[:-1] + b"X", '"v2"')
+    got = fetcher.check(server + "/file", opener=opener())
+    assert got == {"status": "no-range", "etag": ETAG, "last_modified": MODIFIED}
+
+
+def test_a_window_of_another_size_is_refused(server):
+    Handler.wrong_total = True
+    assert fetcher.check(server + "/file", opener=opener())["status"] == "no-range"
+
+
+@pytest.mark.parametrize("etag, strong", [('"v1"', '"v1"'), ('W/"v1"', None), (None, None), ("", None)])
+def test_strong_etag(etag, strong):
+    assert fetcher.strong_etag(etag) == strong
+
+
 def test_check_follows_an_http_redirect(server):
     assert fetcher.check(server + "/redirect", opener=opener())["status"] == "fingerprint"
 
@@ -320,6 +346,13 @@ def test_an_intranet_start_may_connect_to_private_addresses(monkeypatch):
     conn = fetcher.pinned_connection(fetcher.http.client.HTTPConnection, refuse_private=False)("intranet.lan", 80)
     conn.connect()
     assert connected == [("192.168.1.5", 80)]
+
+
+def test_a_link_local_literal_keeps_its_zone(monkeypatch):
+    connected = _resolving(monkeypatch, "fe80::1")
+    conn = fetcher.pinned_connection(fetcher.http.client.HTTPConnection, refuse_private=False)("fe80::1%eth0", 80)
+    conn.connect()
+    assert connected == [("fe80::1%eth0", 80)]
 
 
 def test_a_name_that_does_not_resolve_cannot_connect(monkeypatch):

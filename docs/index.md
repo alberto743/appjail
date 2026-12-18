@@ -17,10 +17,10 @@ It works in user mode (no root), on Wayland desktops, with X11-only apps through
     appjail has had no external security review. Read [the problem](understand/problem.md#what-appjail-does-not-do)
     for what it does not protect against before relying on it.
 
-## Two lines of defence
+## Two lines of defense
 
 An AppImage is a program you run with your own privileges: it can read your files, watch your other windows and talk
-to every service of your session. appjail answers with two defences, each built on the assumption that the other can
+to every service of your session. appjail answers with two defenses, each built on the assumption that the other can
 fail:
 
 **Provenance.** The source is the one you name, never one the software suggests. The downloaded bytes are pinned by

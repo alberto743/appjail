@@ -71,7 +71,7 @@ the Python proxy.
       is then closed.
     - When the compositor posted a protocol error and closed while the client kept writing, the client's next request
       could not be written (`EPIPE`). The pair then ended with the error still unread in the proxy's socket, so the
-      client never learnt why. Now a failed write counts as the end of that side: what it sent before going is read,
+      client never learned why. Now a failed write counts as the end of that side: what it sent before going is read,
       filtered as ever, and passed on, the error included. When the proxy refuses a client itself, its error stays the
       last thing the client gets.
 

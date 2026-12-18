@@ -114,7 +114,7 @@ def test_open_file_asks_whether_the_app_may_change_it(window, monkeypatch):
         monkeypatch.setattr(app.dialogs, "options_dialog", lambda *a, _rw=rw, **kw: {"rw": _rw})
         window._open_file("app")
     assert launched == [["open", "app", "--", "/data/-notes.txt"], ["open", "app", "--rw", "--", "/data/-notes.txt"]]
-    monkeypatch.setattr(app.dialogs, "options_dialog", lambda *a, **kw: None)  # cancelled: nothing starts
+    monkeypatch.setattr(app.dialogs, "options_dialog", lambda *a, **kw: None)  # canceled: nothing starts
     window._open_file("app")
     assert len(launched) == 2
 
@@ -170,7 +170,7 @@ def test_selection_survives_refresh(display, h):
         root.destroy()
 
 
-def test_add_form_greys_out_options_that_do_not_apply(window):
+def test_add_form_grays_out_options_that_do_not_apply(window):
     def state(key):
         return str(window.entries[key].cget("state"))
 
@@ -292,8 +292,8 @@ def test_an_update_seen_puts_a_dot_on_the_list_icon_and_says_so(display, h):
         w.refresh()
         dotted = w.tree.item("app", "image")[0]
         assert str(dotted) != str(plain) and str(w.tree.item("other", "image")[0]) == str(w.icon("other", app.LIST_ICON))
-        centre = w.px(app.UPDATE_DOT) // 2
-        assert w.images["dotted:app"].get(centre, centre) == (0xf7, 0x90, 0x09)
+        center = w.px(app.UPDATE_DOT) // 2
+        assert w.images["dotted:app"].get(center, center) == (0xf7, 0x90, 0x09)
         assert w.images["dotted:app"].width() == plain.width()
         assert "1 with an update waiting" in w.pages["apps"].subtitle.cget("text")
         # the detail pane has its badge instead (cget gives a tuple: compared as a string it never equalled a name)
@@ -330,7 +330,7 @@ def test_icons_are_decoded_once_the_window_is_shown_and_stand_ins_are_shared(dis
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     h.add()
     desktop.private_icon("app").write_bytes(icons.Canvas(48, 48).paint(icons.circle(24, 24, 20), "#00ff00").png())
-    for name in ("b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"):  # nine apps for eight colours: two share one
+    for name in ("b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"):  # nine apps for eight colors: two share one
         h.add(extra=["--name", name])
     decoded = []
     real = apps.icon_pngs
@@ -369,7 +369,7 @@ def test_an_installed_icon_replaces_the_stand_in(display, h, monkeypatch, tmp_pa
         root.destroy()
 
 
-def test_the_dark_switch_recolours_the_window(window):
+def test_the_dark_switch_recolors_the_window(window):
     light = window.log.cget("background")
     window.dark.set(True)
     window.toggle_dark()
@@ -380,7 +380,7 @@ def test_the_dark_switch_recolours_the_window(window):
     assert window.log.cget("background") == light
 
 
-def test_output_is_coloured_by_kind_and_the_pane_opens_for_a_command(window, monkeypatch):
+def test_output_is_colored_by_kind_and_the_pane_opens_for_a_command(window, monkeypatch):
     monkeypatch.setattr(app.worker, "run_command", lambda *a: None)
     assert not window.log_shown
     window.run(["version"])

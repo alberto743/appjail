@@ -38,6 +38,6 @@ Rules:
 
 - Unknown keys are errors, so a catalog means the same thing to every version that accepts it.
 - A catalog that breaks a rule is refused as a whole; texts longer than their limit are cut, not refused.
-- appjail stores its own serialisation of the catalog it validated, never the downloaded bytes.
+- appjail stores its own serialization of the catalog it validated, never the downloaded bytes.
 - `search` offers an `appjail add` command for `github:` and `url:` sources only.
 - An update that moves an app to another kind, host or owner is shown as an owner change.

@@ -1,7 +1,7 @@
 name: CI gate
 
 # Reusable: succeeds only if the CI workflow passed on this commit on main. The publishing workflows (pypi.yml,
-# release.yml) call it first, so a tag on a commit whose CI is red, missing or cancelled publishes nothing. It waits
+# release.yml) call it first, so a tag on a commit whose CI is red, missing or canceled publishes nothing. It waits
 # for a CI run that is still going; a tag pushed together with its commit gets two minutes for the run to appear.
 
 on:

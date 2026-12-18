@@ -111,7 +111,7 @@ def install_entry(name, console, args, yes=False):
     if rw and mimes:
         console.warn("read-write: the app may change the opened file, but an app that saves by writing a new file and renaming it will fail")
     if not yes and not console.confirm("Write the menu entry?", default=True):
-        raise Abort("cancelled")
+        raise Abort("canceled")
     try:
         path, size, note = desktop.install(name, root, mimes, rw, schemes=schemes)
     except desktop.DesktopError as e:

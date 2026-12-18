@@ -128,6 +128,9 @@ DBUS_SEND = "/usr/bin/dbus-send"
 _STRING = re.compile(r'^\s*string "([^"\\]*)"\s*$', re.MULTILINE)
 
 
+NO_OWNER = "org.freedesktop.DBus.Error.NameHasNoOwner"
+
+
 def bus_owners(bus, wanted=None, timeout=5.0):
     """{well-known name: unique name of its owner} of the session bus at `bus`, read with `dbus-send` outside any jail: of
     every name, or of those `wanted(name)` accepts (one call per name, so only the names the check needs are asked)."""
@@ -151,9 +154,15 @@ def bus_owners(bus, wanted=None, timeout=5.0):
         if name.startswith(":") or not grants.DBUS_NAME_RE.fullmatch(name) or (wanted and not wanted(name)):
             continue
         r = call("GetNameOwner", f"string:{name}")
-        found = _STRING.findall(r.stdout) if r.returncode == 0 else []
-        if found:  # a name can lose its owner between the two calls
-            owners[name] = found[0]
+        if r.returncode != 0:
+            if NO_OWNER in r.stderr:  # it lost its owner between the two calls
+                continue
+            # a timeout or another error says nothing about the owner: the check cannot be made, so it fails
+            raise RunError(f"cannot check who owns {name}: " + (r.stderr.strip().splitlines() or ["?"])[-1])
+        found = _STRING.findall(r.stdout)
+        if not found:
+            raise RunError(f"cannot check who owns {name}: unexpected answer from the bus")
+        owners[name] = found[0]
     return owners
 
 
@@ -161,9 +170,10 @@ def check_owners(perms, bus, owners=bus_owners):
     """Refuse to start when a granted, unconfined name is owned by the process that owns a refused one: through the proxy
     it would reach that process's refused objects. Only the owners at launch are seen (docs/understand/desktop/dbus.md)."""
     # An owned name is checked too: the proxy's own policy includes talking to whoever owns the name now, and that
-    # reaches every object of its connection, like an unconfined talk name.
+    # reaches every object of its connection, like an unconfined talk name. That holds when the name is also a
+    # confined talk name: --own outranks the confinement.
     owned = list(perms.dbus_own)
-    granted = talk_names(perms) + [n for n in owned if n not in perms.dbus_filter]
+    granted = list(dict.fromkeys(talk_names(perms) + owned))
     if not granted:
         return
 
@@ -202,7 +212,7 @@ _ADDRESS = re.compile(r'^\s*string "(unix:path=[^"\\]*)"\s*$', re.MULTILINE)
 def a11y_bus(host_env, timeout=5.0):
     """Path of the accessibility bus socket: AT_SPI_BUS_ADDRESS when the user's session has it, else what the session bus
     answers to `org.a11y.Bus.GetAddress` (which starts the bus when it is not running), asked outside any jail.
-    Only `unix:path=` addresses are accepted. Raises RunError when there is none: the grant cannot be honoured."""
+    Only `unix:path=` addresses are accepted. Raises RunError when there is none: the grant cannot be honored."""
     address = host_env.get("AT_SPI_BUS_ADDRESS", "")
     if not address:
         session = host_bus(host_env)

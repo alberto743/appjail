@@ -47,7 +47,10 @@ An option that does not apply to the chosen source is refused, never ignored.
 
 ### `remove`
 
-`appjail remove APP [--yes]`: delete the app, its private home, its menu entry, and its portal grants and decisions.
+`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal
+grants and decisions: when the portal services do not answer, the removal goes on and says which step failed (also for
+an app that no longer has `portals`, which may have had it before); `appjail portals APP --revoke-all` retries both
+later.
 Directories the app made unreadable are opened up first; if anything cannot be deleted the command fails, names the path
 and keeps the manifest, so it can be repeated. Refused while the app runs: close it first.
 
@@ -111,7 +114,8 @@ after and ask before saving.
 ### `portals`
 
 `appjail portals APP [--revoke DOC_ID]... [--revoke-all] [--yes]`: list the files the app was given through the document
-portal, or revoke one or all of them.
+portal, or revoke one or all of them. It also works for an app that is no longer installed, to take back what a failed
+cleanup of `remove` left: `--revoke-all` then also forgets the portal decisions remembered for that name.
 
 ### `history`
 
@@ -140,7 +144,7 @@ installed while the app runs: that app is reported as failed, and a candidate in
 | `--quarantine DAYS` | days a new release must wait after it was first seen (default 7; 0 = none) |
 | `--file PATH` | an app installed from a file: replace it with this AppImage (needs `APP`) |
 | `--sha256 HEX` | URL and file apps: the publisher's hash for the new content, which keeps or earns tier 4 (needs `APP`) |
-| `--verify` | URL apps: at the end of the quarantine, download the file again and compare it with the candidate |
+| `--verify` | URL apps: download the file again and compare it with the candidate; the candidate is still installed only at the end of its quarantine |
 | `--pattern GLOB` | GitHub apps: the file-name pattern that selects the release asset from now on; saved once it selects a file of the latest release (needs `APP`) |
 | `--allow-private-redirects` | URL apps: also follow redirects to private network addresses, for this run (needs `APP`) |
 
@@ -173,7 +177,7 @@ registers the granted `schemes` that the app's own entry declares.
 | Command | Effect |
 |---|---|
 | `appjail index add NAME --url URL` or `--file FILE` | add a catalog source (an https URL, or a local file); `--allow-private-redirects` with `--url` |
-| `appjail index remove NAME` | remove a source you added (`appjail-db` cannot be removed) |
+| `appjail index remove NAME` | remove a source you added (`appjail-db` cannot be removed; a source an appjail before 0.3 let you register under that name can, and with it the catalogs kept under that name: the next update fetches the built-in again) |
 | `appjail index update [NAME] [--commit COMMIT] [--allow-private-redirects]` | refresh one source or all; `--commit` (40 hex digits, `appjail-db` only) fetches that commit |
 | `appjail index rollback [NAME]` | go back to the previous catalog of a source (default `appjail-db`); can itself be rolled back |
 | `appjail index status [--json]` | the sources, their revisions, commits and update times |
@@ -196,6 +200,6 @@ registers the granted `schemes` that the app's own entry declares.
 
 ## Exit status
 
-0 on success, 1 on an error, a refusal or a cancelled confirmation (and for `update`, when any app was blocked, failed
+0 on success, 1 on an error, a refusal or a canceled confirmation (and for `update`, when any app was blocked, failed
 or not checked), 2 for a usage error, 130 after Ctrl-C. Once an app has started, `run` and `open` return the app's own
 status.

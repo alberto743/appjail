@@ -46,7 +46,7 @@ def parse_color_scheme(reply):
 
 
 def prefers_dark(host_env=None):
-    """The desktop's colour-scheme preference, read from the settings portal; light when it cannot be read."""
+    """The desktop's color-scheme preference, read from the settings portal; light when it cannot be read."""
     try:
         reply = portal.bus_call(dict(os.environ if host_env is None else host_env), *PORTAL_DESKTOP,
                                 "org.freedesktop.portal.Settings.ReadOne", "string:org.freedesktop.appearance",

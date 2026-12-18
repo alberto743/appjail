@@ -1,10 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import dataclasses
+
 import pytest
 
 from appjail import cli, manifest, portal, store
 from appjail.cli import Abort
+from appjail.errors import RunError
 
 from .helpers import Script, installed
 
@@ -88,12 +91,60 @@ def test_an_invalid_app_name_is_refused(h):
         cli.cmd_portals(cli.build_parser().parse_args(["portals", "../x"]), Script(), host_env={})
 
 
-def test_unknown_app_and_unreachable_store(h):
-    with pytest.raises(Abort, match="unknown app"):
-        run()
+def test_the_grants_of_a_removed_app_can_be_listed_and_revoked(h, docs):
+    c = run()  # no app of that name: what a remove whose cleanup failed leaves behind
+    assert "no app named 'app' is installed" in c.text and "2 document grant(s)" in c.text
+    run("--revoke-all", answers=["y"])
+    assert all(APP not in apps for apps in docs.docs.values())
+
+
+def test_revoke_all_for_a_removed_app_also_forgets_its_remembered_decisions(h, monkeypatch):
+    fake = FakeStore({}, {"devices": {"camera": {APP: ["yes"], "app.appjail.other": ["yes"]}}})
+    monkeypatch.setattr(portal, "bus_call", fake)
+    c = run("--revoke-all", answers=["y"])  # no document left: the decisions are what a failed remove left
+    assert "forgets the portal decisions remembered" in c.text and "forgot the remembered decisions" in c.text
+    assert fake.tables["devices"] == {"camera": {"app.appjail.other": ["yes"]}}
+
+
+def test_revoke_all_for_a_removed_app_leaves_an_app_added_meanwhile_alone(h, docs, monkeypatch):
+    def add_then_confirm(*_a, **_k):
+        installed(h)  # an app added under the name while the question was shown: it shares the portal id
+        return True
+    c = Script()
+    monkeypatch.setattr(c, "confirm", add_then_confirm)
+    with pytest.raises(Abort, match="was added meanwhile; nothing was revoked"):
+        cli.cmd_portals(cli.build_parser().parse_args(["portals", "app", "--revoke-all"]), c, host_env={})
+    assert docs.docs["bbb"] == {APP: ["read", "write"]}
+
+
+def test_remove_tells_a_failed_cleanup_also_for_an_app_without_portals(h, monkeypatch):
+    monkeypatch.setattr(portal, "revoke_documents", lambda *a: (_ for _ in ()).throw(RunError("document portal down")))
+    monkeypatch.setattr(portal, "granted_documents", lambda *a: {})
+    monkeypatch.setattr(portal, "forget_permissions", lambda *a: None)
+    installed(h)  # portals = false now; it may have had them before
+    c = Script()
+    cli.cmd_remove(cli.build_parser().parse_args(["remove", "app", "--yes"]), c)
+    assert "document-portal grants were not revoked (document portal down)" in c.text
+
+
+def test_an_unreachable_store(h):
     installed(h)
     with pytest.raises(Abort, match="no permission store"):
         run()
+
+
+def test_remove_tries_each_cleanup_step_and_says_which_failed(h, monkeypatch):
+    fake = FakeStore({}, {"devices": {"camera": {APP: ["yes"]}}})
+    monkeypatch.setattr(portal, "bus_call", fake)
+    monkeypatch.setattr(portal, "revoke_documents", lambda *a: (_ for _ in ()).throw(RunError("document portal down")))
+    path = installed(h)
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, portals=True)))
+    c = Script()
+    cli.cmd_remove(cli.build_parser().parse_args(["remove", "app", "--yes"]), c)
+    assert fake.tables["devices"] == {"camera": {}}  # the second step ran although the first failed
+    assert "document-portal grants were not revoked (document portal down)" in c.text
+    assert "appjail portals app --revoke-all" in c.text and not path.exists()
 
 
 def test_remove_revokes_the_grants(h, docs):

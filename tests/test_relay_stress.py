@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 """The link relay under load and at its edges: agreement of its two checks, concurrent writers, a flood, a dead relay,
-a killed launcher, racing launches, and the relay combined with `linger` in a real jail. The basic behaviour is in
+a killed launcher, racing launches, and the relay combined with `linger` in a real jail. The basic behavior is in
 test_relay.py."""
 
 import argparse
@@ -756,7 +756,7 @@ def test_appjail_open_sends_to_a_running_app_and_starts_one_otherwise(sandbox, r
     install(sandbox, schemes=("gemini",), display="none")
     home = store.home_path("app")
     env = {"XDG_RUNTIME_DIR": str(runtime), "LANG": "C.UTF-8", "WAYLAND_DISPLAY": "wayland-test"}
-    monkeypatch.setattr(runner, "launch", lambda name, args, **kw: LAUNCH(
+    monkeypatch.setattr(runner, "launch", lambda name, args=(), **kw: LAUNCH(
         name, args, host_env=env, extract=AppRunTree(ONCE), **kw))
     ns = argparse.Namespace(app="app", rw=False)
     console = Console()

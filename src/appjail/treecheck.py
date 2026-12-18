@@ -21,11 +21,21 @@ from . import appimage, store
 
 FULL_CHECK_INTERVAL = 30 * 86400
 GUARD_NS = 50_000_000
+MAX_WAIT_NS = 1_000_000_000  # a wait longer than this means a clock set back, not a recent change: no snapshot
 VERSION = 1
 
 
 def _image_key(name):
     return appimage.stat_key(os.lstat(store.appimage_path(name)))
+
+
+def image_key(name):
+    """The AppImage's metadata as a snapshot records it, or None when it cannot be read. Taken before a hash, it tells
+    whether a snapshot taken after the hash still describes the image that was hashed."""
+    try:
+        return _image_key(name)
+    except OSError:
+        return None
 
 
 def snapshot(name, clock=time.time_ns, sleep=time.sleep):
@@ -41,7 +51,9 @@ def snapshot(name, clock=time.time_ns, sleep=time.sleep):
         wait = max(newest, image[3]) + GUARD_NS - start
         if wait <= 0:
             return {"image": image, "tree": tree}
-        sleep(wait / 1e9)
+        if wait > MAX_WAIT_NS:  # a ctime in the future (the clock was set back): no record, the next start checks fully
+            return None
+        sleep(min(wait, MAX_WAIT_NS) / 1e9)
     return None
 
 

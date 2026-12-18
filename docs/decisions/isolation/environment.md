@@ -34,7 +34,7 @@ runs in the same jail, with the same grants.
 **Consequences.** A manifest that sets a name added to the refused lists later no longer loads, and `perms` cannot
 change it either: remove the line from `~/.config/appjail/apps/NAME.toml` by hand (the error names it). The manifest is
 plain text under git, so tokens and passwords do not belong in it; `perms` says so when a variable is set. A variable
-that is not in the refused lists can still change an app's behaviour (a proxy, a config path); it cannot widen the jail,
+that is not in the refused lists can still change an app's behavior (a proxy, a config path); it cannot widen the jail,
 which is built outside the app.
 
 **Revisit when** an app needs a refused name for a legitimate reason, or secrets for apps need a store of their own.

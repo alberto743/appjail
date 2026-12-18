@@ -17,8 +17,12 @@ behind appjail's back would make it trust other bytes without you knowing.
 ## How appjail uses it
 
 - **Staged, then swapped.** The new image is extracted into a staging directory first. Only when that succeeded are the
-  image, the tree, the markers and, last, the manifest replaced; the previous image and tree are kept aside until then
-  and restored if anything fails. A new install that fails removes everything it created.
+  image, the tree, the markers and, last, the manifest replaced: the manifest is the commit point, so until it is
+  written the app is still the previous version. The previous image and tree are kept aside until then and restored if
+  anything fails, each step on its own, so one that fails does not stop the others. A previous image or tree that
+  cannot be put back is moved to `~/.local/share/appjail/rescue/` instead of being deleted with the staging directory,
+  and the error names it; if even that move fails, the staging directory is kept and the error names the original in
+  it. A new install that fails removes everything it created.
 - **The history.** Every change appjail makes to its configuration (installing, updating, a new channel or tier, changed
   permissions, removing) is committed to a git repository in `~/.config/appjail`, by `git` running in a jail with no
   network that sees only that directory, with your git configuration and hooks ignored. Nothing is ever pushed.
@@ -38,6 +42,10 @@ behind appjail's back would make it trust other bytes without you knowing.
   evidence, not prevention.
 - There is no command to roll back to an earlier version of an app; the previous AppImage is not kept after a
   successful update.
+- A rollback that fails part way (a full disk, an I/O error) leaves the app as the steps that did succeed left it; the
+  error lists what could not be undone. A process killed during the swap gets no rollback at all: the next start finds
+  an image that does not match the manifest's pin, or a tree that does not match its marker, refuses the image or
+  extracts the tree again, and `appjail update` installs the version again.
 
 ## References
 

@@ -41,15 +41,15 @@ def test_warn_is_prefixed_and_cleaned(con):
     assert cap.readouterr().out == "! warning: ab\n"
 
 
-def test_error_goes_to_stderr_and_cancelled_is_not_an_error(con):
+def test_error_goes_to_stderr_and_canceled_is_not_an_error(con):
     c, cap = con
     c.error("unknown app 'x'")
-    c.error("cancelled")
+    c.error("canceled")
     out = cap.readouterr()
-    assert out.out == "" and out.err == "error: unknown app 'x'\ncancelled\n"
+    assert out.out == "" and out.err == "error: unknown app 'x'\ncanceled\n"
 
 
-def test_colour_only_on_a_terminal_without_no_color(monkeypatch):
+def test_color_only_on_a_terminal_without_no_color(monkeypatch):
     class Tty:
         def isatty(self):
             return True

@@ -73,7 +73,7 @@ def test_mismatch_installs_nothing(h):
 
 
 def test_http_hop_needs_extra_confirmation_without_a_hash(h):
-    with pytest.raises(Abort, match="cancelled"):
+    with pytest.raises(Abort, match="canceled"):
         add_url(h, "--name", "x", answers=("y", "n"), download=Downloader(http_hop=True))
     h.assert_nothing_installed("x")
     console = add_url(h, "--name", "x", answers=("y", "y"), download=Downloader(http_hop=True))
@@ -108,7 +108,7 @@ def test_max_size_is_passed_and_checked(h):
 
 def test_declining_downloads_nothing(h):
     dl = Downloader()
-    with pytest.raises(Abort, match="cancelled"):
+    with pytest.raises(Abort, match="canceled"):
         add_url(h, "--name", "x", answers=("n",), download=dl)
     assert dl.calls == []
 

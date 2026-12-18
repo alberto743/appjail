@@ -121,6 +121,24 @@ def test_networked_app_runs_in_pasta_and_is_refused_without_it(sandbox, runtime,
     assert len(captured) == 1
 
 
+def test_links_are_checked_against_the_manifest_the_launch_uses(sandbox, runtime):
+    """`open` checks a link against the schemes it read; a scheme revoked before the launch loads the manifest must not
+    reach the app."""
+    captured = []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+
+    def go(*links):
+        return runner.launch("app", ["--x"], host_env=env, extract=Extractor(), say=lambda *_: None, links=links,
+                             runner=lambda argv: captured.append(argv) or 0, **COMPOSITOR)
+    install(sandbox, schemes=("gemini",))
+    go("gemini://x/a")
+    assert captured[0][-3:] == [f"{runtimejail.APP_DIR}/AppRun", "gemini://x/a", "--x"]
+    install(sandbox)  # the scheme is revoked
+    with pytest.raises(RunError, match="refused link: the link is not of a scheme this app handles"):
+        go("gemini://x/a")
+    assert len(captured) == 1
+
+
 def test_a_launch_holds_the_running_lock_until_the_app_ends(sandbox, runtime):
     install(sandbox)
     seen = []

@@ -55,7 +55,7 @@ def test_mismatching_download_keeps_nothing(sandbox, fake_tool):
     assert not tools.path("dwarfs").exists() and list(store.staging_root().iterdir()) == []
 
 
-def test_locate_fs_recognises_dwarfs(tmp_path):
+def test_locate_fs_recognizes_dwarfs(tmp_path):
     p = tmp_path / "a.AppImage"
     write_image(p, b"DWARFS" + b"\0" * 50)
     assert appimage.locate_fs(p) == ("dwarfs", 64)

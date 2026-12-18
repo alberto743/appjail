@@ -4,7 +4,7 @@
 """Menu entries (.desktop) that start an app through appjail, optionally for chosen MIME types.
 
 The AppImage's own .desktop file is untrusted: its Exec, Actions, TryExec and MimeType would act outside the jail. Only a
-few display fields are read from it (and sanitised); the entry itself is generated here and written by the host-side CLI.
+few display fields are read from it (and sanitized); the entry itself is generated here and written by the host-side CLI.
 Only files carrying the X-Appjail-App marker are ever touched.
 """
 
@@ -81,7 +81,7 @@ def icon_files(name):
 # -- reading the app's own .desktop file ---------------------------------------------
 
 def parse_desktop(text):
-    """The unlocalised DISPLAY_KEYS of the [Desktop Entry] group (the last assignment wins)."""
+    """The unlocalized DISPLAY_KEYS of the [Desktop Entry] group (the last assignment wins)."""
     found, inside = {}, False
     for line in text.splitlines():
         line = line.strip()
@@ -113,7 +113,7 @@ def _text(value, limit=MAX_FIELD):
 
 
 def display_fields(fields, name):
-    """The sanitised subset of the app's fields that goes into the entry."""
+    """The sanitized subset of the app's fields that goes into the entry."""
     out = {"Name": _text(fields.get("Name"), 80) or name}
     if comment := _text(fields.get("Comment")):
         out["Comment"] = comment

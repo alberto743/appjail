@@ -1,0 +1,607 @@
+{
+  "PR32:0": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR32:5": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "options canonicalized before the denylist; the denylist itself is a documented limit in docs/develop/testing.md"
+  },
+  "PR32:6": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR32:7": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR32:8": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR32:10": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "main() fails closed"
+  },
+  "PR32:12": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "testing.md guard rails qualified"
+  },
+  "PR32:14": {
+    "status": "limit",
+    "ref": "docs/develop/testing.md",
+    "note": "a tracked file is not a reviewed one: the guard is a guard rail, not a sandbox"
+  },
+  "PR32:15": {
+    "status": "limit",
+    "ref": "docs/develop/testing.md",
+    "note": "the command is checked, not the file Bash later opens"
+  },
+  "PR34:20": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR34:21": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR34:22": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR34:23": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:0": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:1": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:3": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:4": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:5": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:7": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:8": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR37:9": {
+    "status": "fixed",
+    "ref": "c6f5f92",
+    "note": "host guard"
+  },
+  "PR34:6": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "snapshot kept only if the image metadata is what was hashed"
+  },
+  "PR35:8": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "swap_in hashes the image again after the snapshot"
+  },
+  "PR35:9": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "a failed pin check removes the record"
+  },
+  "PR35:11": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "wait capped at one second; no record past it"
+  },
+  "PR1:6": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "rollback step by step; originals kept in rescue/"
+  },
+  "PR35:6": {
+    "status": "limit",
+    "ref": "docs/decisions/isolation/tree-check.md",
+    "note": "writes through a shared mapping held before the snapshot: caught by the next full check"
+  },
+  "PR34:27": {
+    "status": "limit",
+    "ref": "docs/decisions/isolation/tree-check.md",
+    "note": "same limit; appimage.tree_metadata_digest docstring states it"
+  },
+  "PR34:25": {
+    "status": "fixed",
+    "ref": "a193df9",
+    "note": "the change-time claim and the threat table name the mapped-write exception"
+  },
+  "PR1:4": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "updater.restart: one write"
+  },
+  "PR1:15": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "candidate key holds the asset name"
+  },
+  "PR1:7": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "clock read for each app"
+  },
+  "PR17:5": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "UpdateRun built after apply_pattern"
+  },
+  "PR17:68": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "a new pattern without digests is decided by the downloaded bytes"
+  },
+  "PR1:29": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "digestless tier 1 candidate judged on its downloaded bytes"
+  },
+  "PR4:16": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "--verify keeps the quarantine"
+  },
+  "PR4:14": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "a mismatched --sha256 is an error"
+  },
+  "PR26:1": {
+    "status": "fixed",
+    "ref": "6a6f552",
+    "note": "the candidate copy goes through the run own stage"
+  },
+  "PR6:15": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "index_lock around every change"
+  },
+  "PR5:5": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "rollback is one write of state.json"
+  },
+  "PR5:7": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "catalogs under their sha256; state.json is the commit point"
+  },
+  "PR1:26": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "install(expect=) refuses a baseline that changed since the review"
+  },
+  "PR1:27": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "pruning under the lock, after the state; readers retry once"
+  },
+  "PR5:4": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "sweep holds the lock"
+  },
+  "PR4:33": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "source names may not end in .json"
+  },
+  "PR8:12": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "a saved appjail-db source is renamed with its catalogs"
+  },
+  "PR8:14": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "an unchanged catalog records its new commit"
+  },
+  "PR4:21": {
+    "status": "fixed",
+    "ref": "ee0f3b7",
+    "note": "a new strong ETag means a full download"
+  },
+  "PR4:23": {
+    "status": "fixed",
+    "ref": "ee0f3b7",
+    "note": "If-Range on every window; Content-Range checked"
+  },
+  "PR26:2": {
+    "status": "fixed",
+    "ref": "ee0f3b7",
+    "note": "the zone of a link-local literal is kept"
+  },
+  "PR42:6": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "a pending candidate of the installed release keeps the reselection"
+  },
+  "PR42:7": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "reselection only within the installed release: the older-release guard holds"
+  },
+  "PR42:8": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "a waiting candidate is always compared; same bytes keep the clock and take the new validators"
+  },
+  "PR42:9": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "no directory deleted for a malformed name"
+  },
+  "PR42:10": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "a legacy file is read only when the state names its digest"
+  },
+  "PR42:11": {
+    "status": "fixed",
+    "ref": "db75922",
+    "note": "the stage is kept (.appjail-keep) and the note names it"
+  },
+  "PR43:1": {
+    "status": "fixed",
+    "ref": "1037795",
+    "note": "store.file_lock exists since wave 2; the review read the tree before it"
+  },
+  "PR43:2": {
+    "status": "fixed",
+    "ref": "3f58961",
+    "note": "the rule names the wait for the app as its exception"
+  },
+  "PR43:3": {
+    "status": "fixed",
+    "ref": "3f58961",
+    "note": "RELAY is scanned; an unmatched ALLOWED entry fails"
+  },
+  "PR43:4": {
+    "status": "fixed",
+    "ref": "3f58961",
+    "note": "the lock search stops at the nearest function"
+  },
+  "PR43:5": {
+    "status": "fixed",
+    "ref": "3f58961",
+    "note": "errors= must be a literal handler other than strict"
+  },
+  "PR42:1": {
+    "status": "fixed",
+    "ref": "the commit 'Read commands in the host guard as Bash expands them'",
+    "note": "a value letter in a uniq cluster takes its value"
+  },
+  "PR42:2": {
+    "status": "fixed",
+    "ref": "the commit 'Read commands in the host guard as Bash expands them'",
+    "note": "the last of cd -L and -P wins"
+  },
+  "PR42:3": {
+    "status": "fixed",
+    "ref": "the commit 'Read commands in the host guard as Bash expands them'",
+    "note": "tar arguments are checked expanded; an unreadable one asks"
+  },
+  "PR42:4": {
+    "status": "fixed",
+    "ref": "the commit 'Read commands in the host guard as Bash expands them'",
+    "note": "git arguments are checked expanded; an unreadable one asks"
+  },
+  "PR42:5": {
+    "status": "fixed",
+    "ref": "the commit 'Read commands in the host guard as Bash expands them'",
+    "note": "quotes in an expanding heredoc body are text"
+  },
+  "PR48:1": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "quotes start afresh inside $(...) and backticks when lines are joined"
+  },
+  "PR48:2": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "no process substitution in a heredoc body"
+  },
+  "PR48:3": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "an expanding heredoc body is joined before its substitutions are checked"
+  },
+  "PR48:4": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "a comment ends at its newline and is dropped"
+  },
+  "PR48:5": {
+    "status": "fixed",
+    "ref": "the commit 'Read comments, empty words and heredoc bodies in the host guard as Bash does'",
+    "note": "an expansion to nothing asks and is checked as dropped"
+  },
+  "PR17:63": {
+    "status": "wontfix",
+    "ref": "repository settings",
+    "note": "no change needed: the maintainer confirmed on 2026-12-17 that GitHub private vulnerability reporting is enabled, so the route SECURITY.md documents works"
+  },
+  "PR1:23": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "perms and update re-read under the app lock and stop if the manifest changed"
+  },
+  "PR1:58": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "swap_in(expect=m) refuses a stale update"
+  },
+  "PR18:10": {
+    "status": "fixed",
+    "ref": "the commit 'Save a reviewed manifest only if no other command changed it'",
+    "note": "perms saves through install.save_manifest"
+  },
+  "PR12:1": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR8:18": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR16:11": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR18:13": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR12:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR17:8": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR8:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep a grant refused since it was saved removable'",
+    "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR12:6": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR17:123": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR18:14": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR15:3": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR6:17": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR8:1": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR8:16": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR3:2": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:91": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:106": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:35": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:59": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
+    "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'",
+    "note": "only NameHasNoOwner leaves a name out; any other error stops the launch"
+  },
+  "PR17:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'",
+    "note": "owned names are always checked, also when confined talk names"
+  },
+  "PR17:1": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "/proc read with surrogateescape (comm too)"
+  },
+  "PR17:9": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "warning whenever a change leads to pulse without mic"
+  },
+  "PR17:67": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "--deny mic in pulse mode warns that capture stays"
+  },
+  "PR17:3": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "pulse mode without a Pulse socket gives a note"
+  },
+  "PR18:4": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "trust-store paths only; the private-key folders stay outside"
+  },
+  "PR18:11": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "as PR18:4"
+  },
+  "PR18:12": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "LABEL must be a mount point and the opened path off the /run file system"
+  },
+  "PR18:16": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "enforced at launch and documented"
+  },
+  "PR18:8": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "fixture removes only the empty directories it created"
+  },
+  "PR6:6": {
+    "status": "fixed",
+    "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
+    "note": "a .. is resolved with realpath; normalize_dir refuses an unresolved one"
+  },
+  "PR30:53": {
+    "status": "fixed",
+    "ref": "the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'",
+    "note": "runner.launch re-checks links against the manifest it launches with"
+  },
+  "PR4:29": {
+    "status": "fixed",
+    "ref": "the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'",
+    "note": "add deletes the marked entry an earlier app of the name left; open already deletes it with no app installed"
+  },
+  "PR49:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "portals --revoke-all for a removed app also forgets the remembered decisions; docs say so"
+  },
+  "PR49:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the decision no longer promises release notes: the errors and the Consequences say what to do"
+  },
+  "PR49:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the legacy appjail-db recovery is documented, and the warning names the source location"
+  },
+  "PR49:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "remove reports every cleanup failure (a note when the app has no portals now)"
+  },
+  "PR49:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "show was not a command: removed from the list"
+  },
+  "PR49:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "one command removes every refused grant"
+  },
+  "PR49:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the command is built with shlex.join"
+  },
+  "PR49:8": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "--rm-dir resolves .. like --add-dir"
+  },
+  "PR49:9": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a legacy appjail-db entry skips the built-in too; removing it deletes the shared directory"
+  },
+  "PR49:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a resolved path with : is refused"
+  },
+  "PR49:11": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a removed-app revoke takes the app lock and aborts if an app of the name was added"
+  },
+  "PR49:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "with the current file gone, a readable previous catalog stays the rollback target"
+  },
+  "PR49:13": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "every wait in the drive fixture is bounded"
+  }
+}

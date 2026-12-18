@@ -5,7 +5,7 @@
 tree-check.md). A start checks only their metadata; this hashes both, as after a disk error or a restored backup."""
 
 from . import appimage, manifest, runner, store, updater
-from .console import Abort
+from .console import Abort, report_failure
 from .errors import RunError
 
 
@@ -27,7 +27,7 @@ def cmd_verify(args, console, extract=None):
                 extracted = runner.full_check(name, m, extract or appimage.extract, console.out, console.warn,
                                               before_extract=lambda name=name: store.refuse_if_running(name))
         except (RunError, manifest.ManifestError, OSError) as e:  # OSError: StoreBusy (running, or locked) included
-            console.error(f"{name}: {e}" if not str(e).startswith(f"{name}:") else str(e))
+            report_failure(console, e, f"{name}: ")
             failed += 1
             continue
         console.out(f"{name}: extracted again from the verified AppImage" if extracted else f"{name}: intact")

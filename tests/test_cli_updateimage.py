@@ -3,6 +3,7 @@
 
 import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -66,15 +67,24 @@ def test_unchanged_url_is_a_304_and_downloads_nothing(h):
     assert server.downloads == 0 and server.checks == [('"e1"', "Tue, 20 Oct 2026 08:00:00 GMT")]
 
 
-def test_same_content_with_new_validators_is_up_to_date_and_refreshes_them(h):
+def test_a_new_strong_etag_is_checked_by_a_full_download_before_it_is_trusted(h):
+    # the server says it serves another file; samples that match are not enough to call it the same one
     server = UrlServer()
     install_url(h, server)
     server.etag = '"e2"'
     _code, c = run(h, server)
-    assert "up to date" in c.text and server.downloads == 0
+    assert "up to date (same content as the installed file)" in c.text and server.downloads == 1
     assert mf().fingerprint.etag == '"e2"'
     run(h, server)
-    assert server.checks[-1][0] == '"e2"'
+    assert server.checks[-1][0] == '"e2"' and server.downloads == 1
+
+
+def test_same_content_under_a_new_weak_etag_is_up_to_date_and_refreshes_it(h):
+    server = UrlServer(etag='W/"e1"')
+    install_url(h, server)
+    server.etag = 'W/"e2"'
+    _code, c = run(h, server)
+    assert "up to date" in c.text and server.downloads == 0 and mf().fingerprint.etag == 'W/"e2"'
 
 
 # -- url: a new candidate and the quarantine ------------------------------------------------------
@@ -127,6 +137,38 @@ def test_verify_downloads_again_and_compares(h):
     run(h, server)
     _code, c = run(h, server, now=T0 + timedelta(days=7), extra=("--verify",), answers=("y", "y"))
     assert server.downloads == 2 and "updated app" in c.text
+
+
+def test_a_waiting_candidate_under_a_new_etag_keeps_its_clock(h):
+    server = candidate(h)
+    run(h, server)
+    server.etag = '"e3"'  # the same candidate, served under a new strong ETag
+    code, c = run(h, server, now=T0 + timedelta(days=3), answers=("y",))
+    assert code == 0 and server.downloads == 2 and "matches the recorded candidate" in c.text
+    pending = updater.load_pending("app")
+    assert pending["first_seen"] == "2026-10-17T00:00:00Z" and pending["etag"] == '"e3"'
+    run(h, server, now=T0 + timedelta(days=4))
+    assert server.downloads == 2  # the new validators answer the next check cheaply
+
+
+def test_verify_does_not_shorten_the_quarantine(h):
+    server = candidate(h)
+    run(h, server)
+    code, c = run(h, server, now=T0 + timedelta(days=3), extra=("--verify",), answers=("y", "y"))
+    assert code == 0 and server.downloads == 2 and "matches the recorded candidate" in c.text
+    assert "updated app" not in c.text and mf().sha256 == SHA
+    assert updater.load_pending("app")["first_seen"] == "2026-10-17T00:00:00Z"
+
+
+def test_a_candidate_copy_left_by_a_failed_run_is_not_shared(h, monkeypatch):
+    # the copy into pending.AppImage goes through this run's own stage, never a name another run also writes
+    server = candidate(h)
+    copies = []
+    real = cmd_updateimage.shutil.copyfile
+    monkeypatch.setattr(cmd_updateimage.shutil, "copyfile", lambda src, dst: copies.append(dst) or real(src, dst))
+    run(h, server)
+    assert copies and all(store.staging_root() in Path(d).parents for d in copies)
+    assert updater.pending_image("app").read_bytes() == NEW_IMAGE
 
 
 def test_verify_catches_a_swap_with_the_same_validators(h):
@@ -327,6 +369,13 @@ def test_tier5_file_app_earns_tier4_with_its_own_hash(file_app):
     install_file(h, old)
     _code, _c = update(h, None, extra=("--sha256", SHA))
     assert mf().evidence_tier == 4
+
+
+def test_the_installed_file_with_a_wrong_hash_is_an_error(file_app):
+    h, old, _new = file_app
+    install_file(h, old)
+    code, c = update(h, None, extra=("--file", str(old), "--sha256", "0" * 64))
+    assert code == 1 and "sha256 mismatch" in c.text and mf().evidence_tier == 5
 
 
 def test_update_file_with_a_wrong_hash_installs_nothing(file_app):

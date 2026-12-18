@@ -7,8 +7,10 @@ to add something without breaking the rules the rest of the code relies on. Func
 
 ## Rules the code relies on
 
-Seven conventions hold everywhere. Knowing them makes most modules easy to read, and a change that breaks one is
-almost certainly wrong.
+These conventions hold everywhere. Knowing them makes most modules easy to read, and a change that breaks one is
+almost certainly wrong. The rules after the first seven come from the classes of defect that the
+[automated review](../decisions/project/code-review.md) found repeatedly; `tests/test_rules.py` checks those that a
+test can find, with a list of the known exceptions that shrinks as they are fixed.
 
 | Rule | Where it lives | What it means for a change |
 |---|---|---|
@@ -19,6 +21,14 @@ almost certainly wrong.
 | **One command changes an app's files at a time** | `store.app_lock` (a `flock` on `locks/NAME.lock`, released by the kernel if the process dies) | taken by `install.swap_in`, `runner.prepare` (extraction included, which can take minutes), `remove` and `reset`; never while a download runs or an app is running. A second command waits up to `store.LOCK_TIMEOUT`, then fails with `StoreBusy` |
 | **Nothing is deleted under a running app** | `store.running` (a shared `flock` on `locks/NAME.run`) and `store.refuse_if_running` | `runner.launch` takes it before `prepare` releases the app lock and holds it until the jail ends; `remove`, `reset`, `install.swap_in` (for an installed app) and `verify` before it extracts a tree check it under the app lock ([decision](../decisions/isolation/app-lock.md)) |
 | **Every write is atomic, every temporary directory is cleaned up** | `store.atomic_write`, `store.staging`, `store.remove_tree` | no `open(path, "w")` on a file appjail keeps; staging goes in a `with store.staging()` block |
+| **Saved state is changed under a lock, from a fresh read** | `store.app_lock` for an app's files; `install.save_manifest`, `install.swap_in(expect=...)` | read, change and write back under the lock; after a confirmation or a download, read again under the lock and stop if the manifest is no longer the one shown (`install.check_unchanged`), rather than writing what was read before |
+| **One commit point per change** | `install.swap_in` | a change to several files is decided by one write (one record, or the pointer last); a rollback restores each step on its own and re-raises the original error |
+| **Checks fail closed** | every policy check and every probe of the host | an unexpected error, a timeout or an unreadable answer means refuse (or ask), never allow |
+| **Display text is not data** | `textsafe.clean` | text shortened or filtered for display is never passed back to a command, compared or stored; keep the raw value and validate it first |
+| **Resolve before normalizing** | `grants`, `permargs`, `cmd_open` | `os.path.normpath` collapses `link/..` before the link is seen: resolve the path, never normalize one that will be bound or opened |
+| **Bounded waits, owned resources released** | `jail`, `wlproxy`, `relay` | every wait and every sleep has an upper bound, except the wait for the app the user runs, which lasts as long as the app; each error path closes the descriptors, processes and threads it took |
+| **Old saved state stays repairable** | `manifest.loads(lenient=True)`, `manifest.refused` | a value that a newer version refuses still loads, so that `perms` can remove it; launch refuses it |
+| **A guarantee names its exceptions** | `docs/understand/` | a sentence that promises something states its exceptions or links to the Limits section that does |
 
 ## From the command line to a command
 
@@ -150,7 +160,7 @@ new helper jail follows the same pattern: a `*_args` builder that binds only wha
 - **Integration tests** start real jails and skip unless `APPJAIL_INTEGRATION=1`, which `tests/vm/test.sh` sets in the
   guest. Opt-in suites that download need `APPJAIL_E2E=1` or `APPJAIL_LIVE=1`.
 - **Checks that guard the documentation and the style**: `test_docs.py` (every command and option documented),
-  `test_lint.py` (ruff), `test_reuse.py` (licence headers), `test_assessment.py` (the compositor tables).
+  `test_lint.py` (ruff), `test_reuse.py` (license headers), `test_assessment.py` (the compositor tables).
 
 ## Recipes
 

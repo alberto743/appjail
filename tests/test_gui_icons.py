@@ -13,7 +13,7 @@ from appjail import pngclean, textsafe
 from appjail.errors import RunError
 from appjail.gui import apps, icons
 
-# --- a small PNG writer for the tests: every filter type, every colour type, interlaced or not --------------------------
+# --- a small PNG writer for the tests: every filter type, every color type, interlaced or not --------------------------
 
 
 def _paeth(a, b, c):
@@ -48,9 +48,9 @@ def _rows(samples, width, depth):
     return bytes(out)
 
 
-def make_png(side, colour, depth, pixel, interlace=False, plte=None, trns=None, filters=(0, 1, 2, 3, 4)):
-    """pixel(x, y) -> tuple of samples for the colour type."""
-    channels = pngclean.CHANNELS[colour]
+def make_png(side, color, depth, pixel, interlace=False, plte=None, trns=None, filters=(0, 1, 2, 3, 4)):
+    """pixel(x, y) -> tuple of samples for the color type."""
+    channels = pngclean.CHANNELS[color]
     bpp = max(channels * depth // 8, 1)
     passes = [(x0, y0, dx, dy) for x0, y0, dx, dy in pngclean.ADAM7] if interlace else [(0, 0, 1, 1)]
     raw, n = bytearray(), 0
@@ -63,7 +63,7 @@ def make_png(side, colour, depth, pixel, interlace=False, plte=None, trns=None, 
             line = _rows([s for x in xs for s in pixel(x, y)], len(xs), depth)
             raw += _filter(filters[n % len(filters)], line, prev, bpp)
             prev, n = line, n + 1
-    chunks = [(b"IHDR", struct.pack(">IIBBBBB", side, side, depth, colour, 0, 0, int(interlace)))]
+    chunks = [(b"IHDR", struct.pack(">IIBBBBB", side, side, depth, color, 0, 0, int(interlace)))]
     if plte:
         chunks.append((b"PLTE", plte))
     if trns:
@@ -91,7 +91,7 @@ def test_rgba_with_every_filter_decodes_exactly():
 
 
 @pytest.mark.parametrize("depth", [1, 2, 4, 8, 16])
-def test_grey_at_every_depth(depth):
+def test_gray_at_every_depth(depth):
     top = (1 << depth) - 1
 
     def px(x, y):
@@ -103,9 +103,9 @@ def test_grey_at_every_depth(depth):
         assert rgba_at(decoded, x, 3) == (expected, expected, expected, 255)
 
 
-def test_grey_and_rgb_with_a_transparent_colour():
-    grey = icons.decode_png(make_png(SIDE, 0, 4, lambda x, y: (x % 16,), trns=struct.pack(">H", 5)))
-    assert rgba_at(grey, 5, 0)[3] == 0 and rgba_at(grey, 6, 0)[3] == 255
+def test_gray_and_rgb_with_a_transparent_color():
+    gray = icons.decode_png(make_png(SIDE, 0, 4, lambda x, y: (x % 16,), trns=struct.pack(">H", 5)))
+    assert rgba_at(gray, 5, 0)[3] == 0 and rgba_at(gray, 6, 0)[3] == 255
     rgb = icons.decode_png(make_png(SIDE, 2, 16, lambda x, y: (x * 1000, 7, 9), trns=struct.pack(">HHH", 2000, 7, 9)))
     assert rgba_at(rgb, 2, 4)[3] == 0 and rgba_at(rgb, 3, 4) == ((3000 >> 8), 0, 0, 255)
 
@@ -118,7 +118,7 @@ def test_palette_with_alpha_and_an_index_past_the_palette():
     assert rgba_at(decoded, 3, 0) == (0, 0, 0, 255)  # index 3: no palette entry; black, never a read past the end
 
 
-def test_grey_alpha_sixteen_bit_interlaced():
+def test_gray_alpha_sixteen_bit_interlaced():
     decoded = icons.decode_png(make_png(SIDE, 4, 16, lambda x, y: (x * 3000, y * 3000), interlace=True))
     assert rgba_at(decoded, 4, 6) == ((12000 >> 8),) * 3 + ((18000 >> 8),)
 
@@ -130,7 +130,7 @@ def test_what_pngclean_refuses_is_not_decoded():
     assert icons.decode_png(make_png(8, 6, 8, lambda x, y: (1, 2, 3, 4))) is None  # smaller than the icon range
 
 
-def test_scaling_keeps_a_flat_colour_and_ignores_the_colour_of_transparent_pixels():
+def test_scaling_keeps_a_flat_color_and_ignores_the_color_of_transparent_pixels():
     def px(x, y):
         return (200, 100, 50, 255) if x < 32 else (0, 0, 0, 0)
     size, rgba = icons.decode_png(make_png(64, 6, 8, px))
@@ -179,7 +179,7 @@ def test_drawn_images_are_valid_and_the_stand_in_depends_only_on_the_name():
 # --- dark mode -----------------------------------------------------------------------------------------------------
 
 
-def test_the_desktop_colour_scheme_reply_is_read():
+def test_the_desktop_color_scheme_reply_is_read():
     from appjail.gui import theme
     assert theme.parse_color_scheme("method return\n   variant       variant          uint32 1\n")
     assert not theme.parse_color_scheme("method return\n   variant       uint32 2\n")

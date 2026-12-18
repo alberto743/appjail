@@ -1,6 +1,6 @@
 # URL handlers and a second launch: the evidence
 
-Working notes, not a specification. The behaviour today is on [menu entries](../understand/desktop/menu-entries.md), and
+Working notes, not a specification. The behavior today is on [menu entries](../understand/desktop/menu-entries.md), and
 the decision drawn from these measurements, built as the `schemes` list and its relay, is
 [Links reach a running app through a relay](../decisions/desktop/url-handlers.md). Written in November 2026 from
 experiments in the qemu guests. "Measured" means a command or test ran in a guest; "read" means documentation only; "not
@@ -224,7 +224,7 @@ Joplin's log) were the test.
 
 So the relay did what it is for in every row (each link started `AppRun LINK` in the running jail, in the same network
 and PID namespaces as the first instance), and Joplin's own handover decided what happened next. It needs `network`, and
-even then it loses about one link in three or four: a second instance of the same profile. This is the behaviour its
+even then it loses about one link in three or four: a second instance of the same profile. This is the behavior its
 users report upstream (a forum thread titled "URI callback opens second instance of Joplin"). The relay cannot repair an
 app whose own single-instance check is unreliable; Joplin is a poor example of one that has a check. An app that uses
 Electron's `requestSingleInstanceLock` (the probe) or Lagrange's pid file works through the relay on all guests.
@@ -258,7 +258,7 @@ download).
   and Fedora.
 - Profile corruption by two instances on one profile.
 - Why the Chromium namespace sandbox did not start on Ubuntu 26.04 with `userns` granted.
-- Lagrange's single-instance code (not read; its behaviour was observed).
+- Lagrange's single-instance code (not read; its behavior was observed).
 
 ## What the evidence says
 

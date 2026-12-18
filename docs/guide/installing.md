@@ -23,7 +23,7 @@ Check the owner before answering: a lookalike repository rarely has an old accou
 | `--allow`, `--dir`, `--dbus`, `--portal`, `--display`, ... | permissions at install time ([Permissions](permissions.md)) |
 | `--desktop` | also create a menu entry ([Menu entry](menu-entry.md)) |
 
-If several files of the release fit (for example two flavours of the app), you choose. If `unsquashfs` is not
+If several files of the release fit (for example two flavors of the app), you choose. If `unsquashfs` is not
 installed, `add` offers to use the AppImage's own extractor inside a jail with no network; installing `squashfs-tools`
 avoids the question.
 

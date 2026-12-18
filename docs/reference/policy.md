@@ -103,7 +103,7 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `ext_foreign_toplevel_image_capture_source_manager_v1` | own | wayland-protocols | names a window as a capture source; capturing needs the copy manager, which is privileged |
 | `ext_idle_notifier_v1` | limit | wayland-protocols | tells whether the user is idle: a privacy signal, no request acts on anything |
 | `ext_output_image_capture_source_manager_v1` | own | wayland-protocols | names an output as a capture source; capturing needs the copy manager, which is privileged |
-| `frog_color_management_factory_v1` | own | frog-color-management-v1.xml (KWin 6.3.6) | colour management of the client's own surface; the preferred metadata is a fact about its output |
+| `frog_color_management_factory_v1` | own | frog-color-management-v1.xml (KWin 6.3.6) | color management of the client's own surface; the preferred metadata is a fact about its output |
 | `gtk_primary_selection_device_manager` | focus | gtk-shell.xml, gtk-primary-selection.xml, gtk-text-input.xml (Mutter 48.7, Muffin 6.4.1 sources) | GTK's own version of the primary selection: only the client with the keyboard focus receives the offer |
 | `gtk_shell1` | limit | gtk-shell.xml, gtk-primary-selection.xml, gtk-text-input.xml (Mutter 48.7, Muffin 6.4.1 sources) | own windows, but any client can take the keyboard focus (present, or notify_launch and request_focus, with no token) and GNOME Shell calls a D-Bus name the client picks |
 | `gtk_text_input_manager` | focus | gtk-shell.xml, gtk-primary-selection.xml, gtk-text-input.xml (Mutter 48.7, Muffin 6.4.1 sources) | GTK's own version of text input: enable, disable and surrounding text of the focused client |
@@ -112,7 +112,7 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `kde_output_device_v2` | limit | plasma-wayland-protocols | describes the outputs, with their EDID and serial numbers: a hardware fingerprint |
 | `kde_output_order_v1` | facts | plasma-wayland-protocols | the order of the outputs; events only |
 | `org_kde_kwin_server_decoration_manager` | own | plasma-wayland-protocols | the decoration mode of the client's own window |
-| `org_kde_kwin_server_decoration_palette_manager` | own | plasma-wayland-protocols | the title-bar colours of the client's own window |
+| `org_kde_kwin_server_decoration_palette_manager` | own | plasma-wayland-protocols | the title-bar colors of the client's own window |
 | `org_kde_kwin_shadow_manager` | own | plasma-wayland-protocols | the shadow of the client's own surface |
 | `wl_compositor` | own | core | creates the client's surfaces |
 | `wl_data_device_manager` | focus | core | selection and drag-and-drop reach the focused client; reading the clipboard needs a paste |
@@ -124,14 +124,14 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `wl_shm` | own | core | the client's own shared-memory buffers |
 | `wl_subcompositor` | own | core | sub-surfaces of the client's own surfaces |
 | `wp_alpha_modifier_v1` | own | wayland-protocols | the opacity of the client's own surface |
-| `wp_color_manager_v1` | limit | wayland-protocols | colour of the client's own surface, and the colour profile (ICC) of the outputs: a hardware fingerprint |
+| `wp_color_manager_v1` | limit | wayland-protocols | color of the client's own surface, and the color profile (ICC) of the outputs: a hardware fingerprint |
 | `wp_color_representation_manager_v1` | own | wayland-protocols | how the client's own buffer is interpreted |
 | `wp_commit_timing_manager_v1` | own | wayland-protocols | timing of the client's own commits |
 | `wp_content_type_manager_v1` | own | wayland-protocols | a hint about the client's own surface |
 | `wp_cursor_shape_manager_v1` | focus | wayland-protocols | the cursor shape while the client has the pointer |
 | `wp_fifo_manager_v1` | own | wayland-protocols | presentation order of the client's own commits |
 | `wp_fractional_scale_manager_v1` | facts | wayland-protocols | the preferred scale of the client's own surface |
-| `wp_linux_drm_syncobj_manager_v1` | own | wayland-protocols | synchronisation of the client's own buffers |
+| `wp_linux_drm_syncobj_manager_v1` | own | wayland-protocols | synchronization of the client's own buffers |
 | `wp_pointer_warp_v1` | focus | wayland-protocols | moves the pointer within the client's focused surface, on a serial |
 | `wp_presentation` | facts | wayland-protocols | timing of the client's own frames |
 | `wp_security_context_manager_v1` | own | wayland-protocols | can only make another socket that is more restricted |
@@ -151,7 +151,7 @@ Allowed (`wayland.RATIONALE`), with why each is not privileged. Basis: **own**: 
 | `zwp_input_timestamps_manager_v1` | focus | wayland-protocols | timestamps of the input the client receives |
 | `zwp_keyboard_shortcuts_inhibit_manager_v1` | focus | wayland-protocols | receives the desktop's shortcuts while focused |
 | `zwp_linux_dmabuf_v1` | own | wayland-protocols | the client's own GPU buffers; feedback names the device, it does not open it |
-| `zwp_linux_explicit_synchronization_v1` | own | wayland-protocols | synchronisation of the client's own buffers |
+| `zwp_linux_explicit_synchronization_v1` | own | wayland-protocols | synchronization of the client's own buffers |
 | `zwp_pointer_constraints_v1` | focus | wayland-protocols | locks or confines the pointer while the client has the focus |
 | `zwp_pointer_gestures_v1` | focus | wayland-protocols | gestures on the client's focused surface |
 | `zwp_primary_selection_device_manager_v1` | focus | wayland-protocols | the primary selection reaches the focused client |

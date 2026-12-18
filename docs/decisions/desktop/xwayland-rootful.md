@@ -18,7 +18,7 @@ window manager inside the jail.
 holds the whole X screen (sized by `display_size`), and `openbox` inside the jail provides stacking, focus, decorations
 and the cursor. It is chosen by the user, never automatically, so the manifest says what the app gets; the rootless
 mode stays for compositors that show its windows (sway, KDE). `openbox` was preferred to `matchbox` for its familiar
-behaviour with several windows.
+behavior with several windows.
 
 **Consequences.** The app's windows (dialogs, menus) live inside one host window. Tested briefly on GNOME; clipboard,
 drag and drop and GPU acceleration through that window are not yet verified. Native Wayland remains the better route

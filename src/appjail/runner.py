@@ -88,8 +88,10 @@ def full_check(name, m, extract, say, warn=None, before_extract=None):
     """
     image = store.appimage_path(name)
     snap = treecheck.snapshot(name)  # before the hashes: a change made while they run is not recorded as verified
+    hashed = treecheck.image_key(name) if snap is None else snap["image"]  # what the hash below is of
     digest = store.sha256_file(image)
     if digest != m.sha256:
+        treecheck.write(name, m.sha256, None)  # a failed check leaves no record that lets a start skip the hash
         raise RunError(f"{name}: the stored AppImage does not match the pinned sha256 "
                        f"(pinned {m.sha256[:16]}…, found {digest[:16]}…); refusing to run")
     root, marker = store.root_path(name), store.root_marker(name)
@@ -112,7 +114,9 @@ def full_check(name, m, extract, say, warn=None, before_extract=None):
         except appimage.EXTRACT_ERRORS as e:
             raise RunError(f"cannot extract {name}: {e}") from e
         store.atomic_write(marker, digest + "\n")
-        snap = treecheck.snapshot(name)
+        after = treecheck.snapshot(name)  # the new tree's metadata, before its digest
+        # the AppImage's metadata must still be what it was before the hash, or a change since is recorded as verified
+        snap = after if hashed is not None and after is not None and after["image"] == hashed else None
         store.atomic_write(tree_mark, appimage.tree_digest(root) + "\n")
     treecheck.write(name, digest, snap)
     return not valid
@@ -235,6 +239,16 @@ def _start_and_wait(argv, env, keep, pipes, instance, io, terminal):
             proc.wait()
 
 
+def _granted_links(links, schemes):
+    """The links, each of a scheme the launch's own manifest grants: one revoked since `open` read it is refused."""
+    for link in links:
+        try:
+            grants.check_link(link, schemes)
+        except manifest.ManifestError as e:
+            raise RunError(f"refused link: {e}") from e
+    return list(links)
+
+
 def _open_grants(stack, perms, extra_dirs, extra_files, extra_args, say):
     """Open the app's grants with those of this run (`--dir`, `--file`): (permissions, Grants, the app's arguments)."""
     if extra_dirs:
@@ -337,12 +351,14 @@ def _wayland_socket(stack, name, perms, env, restricted_socket, offered, warn, n
 def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=print, warn=None, runner=None,
            extra_dirs=(), extra_files=(), proxy=dbusproxy.Proxy, restricted=wayland.RestrictedSocket,
            registry=wayland.interfaces, raw=False, a11y_proxy=dbusproxy.A11yProxy, wl_proxy=wayland.FilteringProxy,
-           unfiltered_wayland=False, verbose=False):
+           unfiltered_wayland=False, verbose=False, links=()):
     """Start the app in its jail and return its exit status.
 
     raw: this run gives the app your terminal as it is, as the `raw_terminal` permission does for every run.
     unfiltered_wayland: this run gives the app the compositor's Wayland socket without the filtering proxy (debugging).
     verbose: also print what this run set up (the Wayland globals hidden from the app, the requests dropped).
+    links: links for the app (`open`), checked again here against the schemes of the manifest this launch uses, which
+    may have changed since the caller read it; they come before extra_args.
     """
     warn = _warner(say, warn)
     env = dict(os.environ if host_env is None else host_env)
@@ -352,6 +368,7 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         if history.modified(name):
             warn(f"the manifest of {name} was changed outside appjail since its last recorded change "
                  f"(see `appjail history {name}` and the config directory's git log)")
+        extra_args = [*_granted_links(links, m.permissions.schemes), *extra_args]
         perms, opened, extra_args = _open_grants(stack, m.permissions, extra_dirs, extra_files, extra_args, say)
         if raw:
             perms = replace(perms, raw_terminal=True)  # for this run: the app also gets TERM, as with the permission

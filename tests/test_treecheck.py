@@ -205,6 +205,36 @@ def test_snapshot_waits_past_the_newest_ctime(sandbox, monkeypatch):
     assert slept == [treecheck.GUARD_NS / 1e9] and snap is not None
 
 
+def test_a_clock_set_back_gives_no_snapshot_instead_of_a_long_wait(sandbox):
+    install(sandbox)
+    prepare(Extractor())
+    slept = []
+    assert treecheck.snapshot("app", clock=lambda: 0, sleep=slept.append) is None  # every ctime is far "ahead"
+    assert slept == []
+
+
+def test_a_failed_pin_check_removes_the_record(ready, monkeypatch):
+    # a change that kept every metadata field: the record must not let the next start skip the hash
+    ex, _ = ready
+    monkeypatch.setattr(store, "sha256_file", lambda path: "0" * 64)
+    with pytest.raises(runner.RunError, match="does not match the pinned sha256"):
+        runner.full_check("app", runner.load_installed("app"), ex, lambda *_: None, lambda *_: None)
+    assert not store.check_record("app").exists()
+
+
+def test_an_image_changed_during_extraction_is_not_recorded_as_verified(ready):
+    ex, _ = ready
+    (root() / "usr" / "evil").write_text("x")  # the tree is extracted again
+    after_tick()
+
+    def extract_and_touch(image, dest, fallback=False):
+        os.chmod(image, 0o640)  # the image's metadata changes after it was hashed
+        return ex(image, dest, fallback)
+
+    prepare(extract_and_touch)
+    assert not store.check_record("app").exists()
+
+
 def test_snapshot_gives_up_on_a_tree_that_keeps_changing(sandbox):
     install(sandbox)
     prepare(Extractor())

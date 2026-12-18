@@ -34,7 +34,7 @@ ship an AppImage.
     - 13 repositories publish `NAME.AppImage.sig` files in **minisign** format (base64 text starting `untrusted
       comment:`), the updater signature of a toolkit such as Tauri, made for the app's own updater and checked against a
       key built into the app, not against one the user holds;
-    - 1 publishes an armoured GPG signature, `Release.gpg`, which signs the index of a package repository, not the
+    - 1 publishes an armored GPG signature, `Release.gpg`, which signs the index of a package repository, not the
       AppImage;
     - 3 publish signature files of other kinds for other files (a signed installer script and an update manifest, a
       pair of signed archives for a Docker image).
@@ -55,7 +55,7 @@ ship an AppImage.
 Containment is what limits the rest.
 
 **Revisit when** a wanted app signs its releases with GPG and has no GitHub attestation, or a larger run of the survey
-(a token raises the API limit; run it in a guest) finds armoured or binary GPG signatures next to AppImages in more than
+(a token raises the API limit; run it in a guest) finds armored or binary GPG signatures next to AppImages in more than
 a few percent of the repositories. Before building, decide how the fingerprint would reach the user other than from the
 repository that publishes the signature. The minisign signatures that most signed releases carry are a different
 case: the key is the app's, built into its updater, and a tier for them would need the same pin and the same answer.

@@ -25,7 +25,7 @@ Shell, Cinnamon and Plasma's shell: every allowed name was either confined or re
 
 **Rejected for now.** Rules written by the user in the manifest (a format change, and wrong rules fail silently);
 deriving an object path from the name (MPRIS and status-notifier break the convention); re-checking owners while the
-app runs (the proxy cannot be told, and stopping a running app on a name change is new behaviour).
+app runs (the proxy cannot be told, and stopping a running app on a name change is new behavior).
 
 **Consequences.** A name that nobody owns at launch, or that changes owner while the app runs, is not checked again.
 MPRIS players and tray icons that need a name with a process-id suffix cannot be expressed (the proxy matches only a

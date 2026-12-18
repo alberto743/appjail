@@ -52,7 +52,7 @@ Ubuntu 26.04 and Fedora 45 with the same result; a GTK 3 and a Qt 6 window, a st
 - *Enable it only when a screen reader runs* (`org.a11y.Status` `IsEnabled`). An app started before the reader would
   never register and would need restarting; Flatpak always provides the bus. The permission gives it whenever it is set.
 
-**Consequences.** One more proxy process per running app that has the permission. The behaviour is on
+**Consequences.** One more proxy process per running app that has the permission. The behavior is on
 [D-Bus and the filtering proxy](../../understand/desktop/dbus.md#the-accessibility-bus) and the permission in the
 [reference](../../reference/permissions.md); the accessibility names stay refused as D-Bus names, and the refusal
 message points to the permission. Not measured yet: Chromium, Electron, GTK 4 and X11 apps, and a real Orca with a real

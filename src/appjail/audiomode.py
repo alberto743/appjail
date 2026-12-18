@@ -51,7 +51,7 @@ def _holders(inode, proc):
         # process lists its own with one more that is closed before it is read
         if any(_link(fd) == target for fd in listed):
             try:
-                names.add((fds.parent / "comm").read_text().strip())
+                names.add((fds.parent / "comm").read_text(encoding="utf-8", errors="surrogateescape").strip())
             except OSError:
                 continue
     return names - {"systemd"}
@@ -71,7 +71,8 @@ def host_server(path, proc="/proc", unix_table="/proc/net/unix", wait=3.0):
     systemd holds it, a connection starts the server and the answer is awaited for `wait` seconds."""
     real = os.path.realpath(path)
     try:
-        rows = [line.split() for line in Path(unix_table).read_text().splitlines()[1:]]
+        # socket names are bytes: decoded as the file system does, so one that is not UTF-8 matches its path and stops nothing
+        rows = [line.split() for line in Path(unix_table).read_text(encoding="utf-8", errors="surrogateescape").splitlines()[1:]]
     except OSError:
         return None
     inodes = [r[6] for r in rows if len(r) >= 8 and os.path.realpath(r[7]) == real and r[5] == "01"]
@@ -131,6 +132,8 @@ def resolve(perms, host_env, availability=None, server=host_server):
     if perms.audio_mode == PULSE:
         if refused:
             return None, f"audio_mode pulse is refused: {refused}. This app gets no audio; use audio_mode pipewire"
+        if pulse is None:
+            return None, "audio_mode pulse: the host has no Pulse socket, so this app gets no audio"
         return PULSE, None
     ok, reason = (availability or audiojail.availability)(host_pulse(host_env))
     if ok:

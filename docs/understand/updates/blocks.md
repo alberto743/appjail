@@ -20,7 +20,7 @@ decision: removing the app and adding it again, with the review of `add`.
 | Finding | Effect |
 |---|---|
 | the repository's owner account id differs from the pinned one | **block**: the name now belongs to someone else |
-| an app at tier 1 meets a release without an attestation on GitHub | **block**, before any download |
+| an app at tier 1 meets a release without an attestation on GitHub | **block**, before any download; an asset without a GitHub digest cannot be looked up before it is downloaded, so it is downloaded and blocked unless the attestation of its bytes verifies |
 | an app at tier 1 meets an attestation that does not verify | **block**, after the download; nothing is installed |
 | GitHub no longer gives a digest for the asset of a tier 3 app | **block**: tier 3 would become 4 |
 | a tier 4 candidate hashes differently at the end of the quarantine | **block**; the clock restarts |

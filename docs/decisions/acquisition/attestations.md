@@ -24,7 +24,7 @@ tier 1 release, which is what the quarantine is for.
 ## Facts about the GitHub API this rests on
 
 - Release assets have a `digest` field, `sha256:<64 hex>` or null; older releases lack it, hence tier 4.
-- Listing attestations by user or organisation needs a token; the repository-scoped
+- Listing attestations by user or organization needs a token; the repository-scoped
   `GET /repos/{owner}/{repo}/attestations/{digest}` works without one and returns bundles behind short-lived signed
   storage URLs. Existence alone is not proof: the bundle is verified.
 - Without a token the limit is 60 requests an hour per address (`GET /rate_limit` is free). One `add` costs 4 requests,

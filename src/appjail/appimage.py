@@ -81,7 +81,10 @@ def tree_metadata_digest(root):
 
     Reads no content and follows no link: a few milliseconds where tree_digest takes seconds. A change to an entry's
     content or metadata sets its ctime, which an unprivileged process cannot set back (docs/decisions/isolation/
-    tree-check.md). One flat digest: any difference sends the caller to the full check, which needs no detail.
+    tree-check.md), except a write through a shared mapping made before the snapshot: mmap(2) updates the times only
+    some time before the next msync, so such a change waits for the next full check (a documented limit; only a process
+    of the user outside any jail can map the tree writable). One flat digest: any difference sends the caller to the
+    full check, which needs no detail.
     """
     h = hashlib.sha256()
     root = str(root)

@@ -1,6 +1,6 @@
 # The host's system view: the evidence
 
-Working notes, not a specification. Today's behaviour is on [bubblewrap](../understand/isolation/bubblewrap.md), and the
+Working notes, not a specification. Today's behavior is on [bubblewrap](../understand/isolation/bubblewrap.md), and the
 conclusion drawn from these measurements is [Narrowing the host's system view](../decisions/isolation/host-view.md).
 Written in November 2026 from experiments in the Debian 13 guest, then repeated on Ubuntu 26.04 and Fedora 45
 ([below](#ubuntu-and-fedora)). "Measured" means a script ran in the guest (they are in `tests/hostview/`); "not done"
@@ -19,7 +19,7 @@ The `NEEDED` entries of an ELF file name only the shared libraries linked at bui
 - what the kernel opens by itself when it runs a file: the ELF loader (`PT_INTERP`) and the interpreter named on a
   script's `#!` line.
 
-So the study traces behaviour: the real appjail jail, under `strace -f -y`, for several scenarios per app, with the
+So the study traces behavior: the real appjail jail, under `strace -f -y`, for several scenarios per app, with the
 system view narrowed in four ways. A static scan of the files for host paths is added as a pointer to where a trace
 would have to look.
 

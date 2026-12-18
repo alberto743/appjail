@@ -18,7 +18,11 @@ Three outcomes:
   `.git/`, `.githooks/` and the repository scripts.
 
 Everything the hook cannot see through is not allowed: a path or a variable it cannot resolve, a pipeline or a
-condition that might change where a later command runs. It is stdlib only and never runs the command it checks.
+condition that might change where a later command runs. Options are read as the programs read them (an abbreviated
+long option, a value attached to a short one, a cluster), and an argument of a tool with options that write or run is
+read after expansion, or asks. Relative names are read from the directory Bash starts in, and a substitution from the
+directory its command runs in. It fails closed: an error of its own denies. It is stdlib only and never runs the
+command it checks.
 """
 
 import fnmatch
@@ -42,7 +46,7 @@ SCRIPTS = re.compile(r"tests/vm/[A-Za-z0-9_.-]+\.sh|tests/container/run\.sh")
 # the only variables set before a repository script (GUEST=ubuntu tests/vm/test.sh), and the only ones exported
 SCRIPT_ENV = {"GUEST", "PARALLEL"}
 TOKEN_ENV = {"GITHUB_TOKEN", "GH_TOKEN"}  # emptied before gh, so that the keyring login answers
-ENV_VALUE = re.compile(r"[A-Za-z0-9_.,:-]*|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\x00subst\x00")
+ENV_VALUE = re.compile(r"[A-Za-z0-9_.,:-]*|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\x00subst\x00[0-9]+\x00")
 ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=")
 # variables that change how other programs run: never assigned, even on a line of their own
 SENSITIVE = re.compile(r"LD_.*|GIT_.*|BASH.*|SSH_.*|XDG_.*|PYTHON.*|PATH|ENV|IFS|SHELLOPTS|PS[0-9]|PROMPT_COMMAND|"
@@ -58,17 +62,30 @@ SAFE_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 PROTECTED_DIRS = {".claude", ".git", ".githooks"}
 # what a path pattern or a recursive operation must not reach: the directories, and the scripts in the repository
 PROTECTED_ROOTS = (".claude", ".git", ".githooks", "tests/vm", "tests/container")
-SUBST = "\x00subst\x00"  # stands for a checked substitution's output
+SUBST = "\x00subst\x00"  # stands for a substitution's output: SUBST, its number, "\x00"
+SUBST_AT = re.compile("\x00subst\x00([0-9]+)\x00")
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 CWD = "\x00cwd"  # the taint name of the working directory
 LITERAL = "\x01"  # stands for a `$` that is text: single-quoted or escaped
+# the other characters the shell reads specially, when quoted or escaped: a stand-in each, so that the tokenizer keeps
+# them in the word and the checks can tell a quoted `*` or `(` (text) from a bare one (a pattern, an operator)
+QUOTABLE = "*?[]{}~();<>|&"
+STAND_IN = {c: chr(0x10 + n) for n, c in enumerate(QUOTABLE)}
+RESTORE = str.maketrans({v: k for k, v in STAND_IN.items()} | {LITERAL: "$"})
+GLOB = "*?["
 
 # options and subcommands through which these tools run another program
 GIT_GLOBAL_DENY = ("-c", "--config-env", "--exec-path", "--upload-pack", "--receive-pack")
 GIT_DENY = {
     "submodule": {"foreach"}, "bisect": {"run"}, "rebase": {"-x", "--exec"}, "difftool": {"-x", "--extcmd", "-t", "--tool"},
+    "grep": {"-O", "--open-files-in-pager"}, "clone": {"-u", "--upload-pack", "--template", "-c", "--config"},
+    "init": {"--template"},
 }
-GIT_DENY_COMMANDS = {"filter-branch", "filter-repo", "mergetool", "daemon", "instaweb", "credential", "archimport"}
+# long options that run a program or write a file, for every subcommand; git takes an unambiguous prefix of each
+GIT_DENY_LONG = ("--upload-pack", "--receive-pack", "--exec", "--output")
+GIT_DENY_COMMANDS = {"filter-branch", "filter-repo", "mergetool", "daemon", "instaweb", "credential", "archimport",
+                     "send-email"}
+GIT_WRITES = {"archive", "bundle", "format-patch"}  # write files where the hook does not look: ask
 GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "--show-scope", "get", "list"}
 GIT_CONFIG_WRITE = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "--edit",
                     "-e", "set", "unset", "edit", "rename-section", "remove-section"}
@@ -81,6 +98,19 @@ GH_PR_RESTART = {"close", "reopen"}
 GH_DENY = {"auth", "extension", "alias", "config", "secret", "ssh-key", "gpg-key", "codespace"}
 GH_API_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 FIND_DENY = {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+# read-only tools with options that write a file or run a program: (long options, short letters, short letters that
+# take a value). A long option matches any prefix of it that getopt would take; a short letter matches anywhere in a
+# cluster (-Co) up to a letter that takes a value, as the rest of the cluster is that value (-t, -Iseconds).
+OPTION_DENY = {
+    "sort": (("--output", "--compress-program"), "o", "kStT"),
+    "tree": (("--output",), "oR", "LPIHT"),  # -R with -H writes an HTML page into every directory
+    "rg": (("--pre", "--hostname-bin"), "", ""),
+    "file": (("--compile",), "C", "efFmP"),  # writes a compiled magic file
+    "date": (("--set",), "s", "dfr|I"),  # after "|": a value that can only be attached (-Iseconds)
+}
+UNIQ_VALUED = ("--skip-fields", "--skip-chars", "--check-chars")
+# the read-only tools whose arguments the checks above read: an argument the hook cannot resolve asks
+CHECKED_ARGS = set(OPTION_DENY) | {"find", "uniq"}
 SED_WRITE = re.compile(r"(^|[;{}\s!])\s*[0-9$,/]*\s*[ewWrR](\s|$)")
 SED_SUBST = re.compile(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([A-Za-z0-9]*)")
 # awk: a program that runs, reads or writes something other than its input; `||` is a comparison
@@ -99,7 +129,8 @@ FILE_OPTIONS = {
     "tee": re.compile(r"-[ai]+|--append"),
 }
 TAR_DENY = ("--remove-files", "--to-command", "--checkpoint-action", "--use-compress-program", "--rsh-command",
-            "--info-script", "--new-volume-script")
+            "--info-script", "--new-volume-script", "--rmt-command")
+TAR_EXACT = {"--checkpoint"}  # a safe option that is also a prefix of a denied one
 
 
 class Denied(Exception):
@@ -109,9 +140,10 @@ class Denied(Exception):
 class Context:
     """What the check knows while it reads a command: where relative paths point, which variables hold a literal."""
 
-    def __init__(self, project, tracked, taint=()):
+    def __init__(self, project, tracked, taint=(), start=None):
         self.project = project
         self.tracked = tracked
+        self.start = start or project  # where Bash starts: Claude Code keeps a cd from one call to the next
         self.scratch = f"/tmp/claude-{os.getuid()}/"
         self.scratches = {self.scratch, os.path.realpath(self.scratch.rstrip("/")) + "/"}
         self.projects = {project, os.path.realpath(project)}
@@ -119,7 +151,8 @@ class Context:
         self.taint = set(taint)  # names (and CWD) set where the hook cannot be sure: never taken as known
         self.new_taint = set()
         self.vars = {}
-        self.cwd = None if CWD in self.taint else project
+        self.cwd = None if CWD in self.taint else self.start
+        self.substs = []  # the bodies of the substitutions, by number: checked where the command they are in runs
         self.depth = 0  # open if/while/until/for/{ }: what runs inside is conditional or repeated
         self.certain = True  # the command in hand runs, once, in order
         self.cd_ok = False  # ... and a cd in hand is followed only by commands that need it to have worked
@@ -134,7 +167,7 @@ class Context:
 
     def fork(self):
         """A substitution or a heredoc body: a command of its own, whose changes do not leak out."""
-        sub = Context(self.project, self.tracked, self.taint)
+        sub = Context(self.project, self.tracked, self.taint, self.start)
         sub.asks, sub.new_taint, sub.vars, sub.cwd = self.asks, self.new_taint, dict(self.vars), self.cwd
         return sub
 
@@ -148,16 +181,18 @@ class Context:
         if chained:
             self.chain_vars.add(name)
 
-    def set_cwd(self, path):
+    def set_cwd(self, path, physical=False):
         """A cd is believed only while the commands joined to it by && run, and only where it runs once, in order:
-        it may have failed, and what follows a `;` or a `||` then runs where it was before."""
+        it may have failed, and what follows a `;` or a `||` then runs where it was before. `cd` drops `name/..`
+        without looking (as bash does by default); `cd -P` resolves the links first."""
         if not self.cd_ok:
             self.new_taint.add(CWD)
         if (path is None or not self.cd_ok or CWD in self.taint
                 or (not path.startswith("/") and self.cwd is None)):
             self.cwd, self.chain_cwd = None, False
         else:
-            new = os.path.normpath(path if path.startswith("/") else os.path.join(self.cwd, path))
+            joined = path if path.startswith("/") else os.path.join(self.cwd, path)
+            new = os.path.realpath(joined) if physical else os.path.normpath(joined)
             # a cd to where the command already runs changes nothing, but must not hide an earlier cd of the chain
             self.chain_cwd = self.chain_cwd or new != self.cwd
             self.cwd = new
@@ -208,9 +243,74 @@ def _heredocs(text):
     return "\n".join(out), expand
 
 
-def _substitutions(text, check, ask):
-    """Check each $(...), `...`, <(...) and >(...) outside single quotes as a command of its own, and stand a
-    placeholder in its place. Returns the text with the placeholders."""
+def _join_lines(text):
+    """The text with each backslash-newline outside single quotes removed, as bash does before it splits words: a
+    command continued on the next line is one command. A comment ends at its newline, backslash or not; inside
+    $(...) and `...` the quotes start afresh (a `'` there is a quote even within outer double quotes)."""
+    out, i, quote = [], 0, None
+    nest = []  # for each open substitution: the quote around it, its closer, and the parentheses open inside it
+    closed = -1  # where the last substitution closed
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'" and i + 1 < len(text):
+            if text[i + 1] != "\n":
+                out.append(text[i:i + 2])
+            i += 2
+            continue
+        # a `#` that starts a word starts a comment, which bash drops; after the `)` of a substitution it does not
+        if quote is None and c == "#" and (i == 0 or text[i - 1] in " \t\n;&|(<>" or (text[i - 1] == ")"
+                                                                                     and closed != i - 1)):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end  # dropped: a backslash in it escapes nothing, quotes in it are text
+            continue
+        if quote != "'" and text.startswith("$(", i):
+            nest.append([quote, ")", 0])
+            quote = None
+            out.append("$(")
+            i += 2
+            continue
+        if c == "`" and quote != "'":
+            if nest and nest[-1][1] == "`" and quote is None:
+                quote = nest.pop()[0]
+            else:
+                nest.append([quote, "`", 0])
+                quote = None
+        elif quote is None and nest and nest[-1][1] == ")" and c in "()":
+            if c == "(":
+                nest[-1][2] += 1
+            elif nest[-1][2]:
+                nest[-1][2] -= 1
+            else:
+                quote = nest.pop()[0]
+                closed = i
+        elif c == "'" and quote != '"':
+            quote = None if quote == "'" else "'"
+        elif c == '"' and quote != "'":
+            quote = None if quote == '"' else '"'
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _join_body(body):
+    """An expanding heredoc body as bash reads it: each backslash-newline removed (quotes are text there), so a
+    `$\\⏎(` is a substitution; an escaped backslash stays a pair."""
+    out, i = [], 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            if body[i + 1] != "\n":
+                out.append(body[i:i + 2])
+            i += 2
+            continue
+        out.append(body[i])
+        i += 1
+    return "".join(out)
+
+
+def _substitutions(text, check, ask, body=False):
+    """Hand each $(...), `...`, <(...) and >(...) outside single quotes to `check`, which returns the placeholder
+    that stands in its place. Returns the text with the placeholders. In a heredoc `body` quotes are text: bash expands
+    a substitution there even after a `'`."""
     out, i, quote = [], 0, None
     while i < len(text):
         c = text[i]
@@ -223,7 +323,9 @@ def _substitutions(text, check, ask):
             out.append(text[i:i + 2])
             i += 2
             continue
-        if c == "'" and quote is None:
+        if body:
+            pass
+        elif c == "'" and quote is None:
             quote = "'"
         elif c == '"':
             quote = None if quote == '"' else '"'
@@ -237,23 +339,22 @@ def _substitutions(text, check, ask):
             out.append("0")
             i = end + 2
             continue
-        if c in "$<>" and text.startswith("(", i + 1) and (c == "$" or quote is None):
+        # <(...) and >(...) are process substitutions only in a command: a heredoc body has none
+        if c in "$<>" and text.startswith("(", i + 1) and (c == "$" or (not body and quote is None)):
             depth, j = 1, i + 2
             while j < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[j], 0)
                 j += 1
             if depth:
                 raise Denied("unbalanced command substitution")
-            check(text[i + 2:j - 1])
-            out.append(SUBST)
+            out.append(check(text[i + 2:j - 1]))
             i = j
             continue
         if c == "`":
             j = text.find("`", i + 1)
             if j < 0:
                 raise Denied("unbalanced backticks")
-            check(text[i + 1:j])
-            out.append(SUBST)
+            out.append(check(text[i + 1:j]))
             i = j + 1
             continue
         out.append(c)
@@ -262,7 +363,8 @@ def _substitutions(text, check, ask):
 
 
 class Word(str):
-    """A word with a `$` the shell reads as text (in single quotes, or escaped): `raw` keeps those apart."""
+    """A word with characters the shell reads as text (quoted, or escaped): `raw` keeps those apart, as LITERAL for a
+    `$` and a STAND_IN for the others. A Word is never an operator or a pattern."""
     raw = ""
 
 
@@ -270,20 +372,36 @@ def _raw(word):
     return getattr(word, "raw", word)
 
 
+def _bare_glob(word):
+    """Whether the word holds a pattern character that bash expands (not quoted, not escaped)."""
+    return any(c in _raw(word) for c in GLOB)
+
+
 def _mark_literal(text):
-    """Stand LITERAL for each `$` that bash does not expand, as the tokenizer drops the quotes that say so."""
+    """Stand LITERAL for each `$` that bash does not expand, and a STAND_IN for each other special character that
+    is quoted or escaped, as the tokenizer drops the quotes that say so."""
     out, quote, i = [], None, 0
     while i < len(text):
         c = text[i]
         if c == "\\" and quote != "'" and i + 1 < len(text):
-            out.append(LITERAL if text[i + 1] == "$" else text[i:i + 2])
+            nxt = text[i + 1]
+            if nxt == "$":
+                out.append(LITERAL)
+            elif nxt in STAND_IN:  # in double quotes the backslash stays, and the character is text either way
+                out.append(("\\" if quote else "") + STAND_IN[nxt])
+            else:
+                out.append(text[i:i + 2])
             i += 2
             continue
         if c == "'" and quote != '"':
             quote = None if quote == "'" else "'"
         elif c == '"' and quote != "'":
             quote = None if quote == '"' else '"'
-        out.append(LITERAL if c == "$" and quote == "'" else c)
+        elif quote == "'" and c == "$":
+            c = LITERAL
+        elif quote and c in STAND_IN:
+            c = STAND_IN[c]
+        out.append(c)
         i += 1
     return "".join(out)
 
@@ -298,11 +416,11 @@ def _tokens(text):
     except ValueError as e:
         raise Denied(f"cannot parse the command: {e}") from None
     out = []
-    for tok in tokens:  # shlex joins neighbouring punctuation: ")||" is ")" and "||"
+    for tok in tokens:  # shlex joins neighboring punctuation: ")||" is ")" and "||"
         if tok and all(c in "();<>|&\n" for c in tok):
             out.extend(PUNCTUATION.findall(tok))
-        elif LITERAL in tok:
-            word = Word(tok.replace(LITERAL, "$"))
+        elif tok != tok.translate(RESTORE):
+            word = Word(tok.translate(RESTORE))
             word.raw = tok
             out.append(word)
         else:
@@ -329,6 +447,13 @@ def _commands(tokens, ctx):
         if words[:1] == ["[["] and "]]" not in words and tok in ("&&", "||", "(", ")"):
             words.append(tok)  # inside [[ ]] these combine tests; they do not end the command
             i += 1
+            continue
+        if isinstance(tok, Word):  # quoted or escaped: an argument, whatever it spells
+            words.append(tok)
+            i += 1
+            continue
+        if tok == "\n" and not words and not redirs and before in ("&&", "||", "|", "|&"):
+            i += 1  # a line ending in && (or || or |) goes on to the next line
             continue
         if tok in OPERATORS or tok in ("(", ")"):
             head = _head(words)
@@ -365,7 +490,7 @@ def _commands(tokens, ctx):
                 yield ("cmd", words, before, tok, redirs)
                 words, redirs = [], []
             if tok == "(":
-                yield ("open",)
+                yield ("open", before)
             elif tok == ")":
                 yield ("close",)
             pattern = pattern or (cases > 0 and tok in (";;", ";&", ";;&"))
@@ -391,7 +516,7 @@ def _commands(tokens, ctx):
 
 def _expand(word, ctx):
     """The word with the variables it names replaced by their known literal values, or None when it holds
-    anything else the hook cannot read: another expansion, a tilde, a brace."""
+    anything else the hook cannot read: another expansion, a tilde, a brace (quoted ones are text)."""
     word = _raw(word)
     if SUBST in word or "`" in word or word.startswith("~"):
         return None
@@ -410,7 +535,7 @@ def _expand(word, ctx):
     out = VARIABLE.sub(value, word)
     if unknown or "$" in out or SUBST in out or "{" in out or "}" in out:
         return None
-    return out.replace(LITERAL, "$")
+    return out.translate(RESTORE)
 
 
 def _classify(word, ctx, recursive=False):
@@ -423,15 +548,18 @@ def _classify(word, ctx, recursive=False):
         if ctx.cwd is None:
             return "unknown"
         path = os.path.join(ctx.cwd, path)
-    if ".." in path.split("/") and any(c in path for c in "*?["):
+    if ".." in path.split("/") and any(c in path for c in GLOB):
         return "unknown"
-    path = os.path.normpath(path)
-    kinds = {_kind(path, ctx, recursive)}
-    real = os.path.realpath(path)  # an existing link on the way may lead somewhere else
-    if real != path:
+    lexical = os.path.normpath(path)
+    kinds = {_kind(lexical, ctx, recursive)}
+    # the system resolves `link/..` through the link: resolve the path as written, not its lexical form
+    real = os.path.realpath(path)
+    if real != lexical:
         kinds.add(_kind(real, ctx, recursive))
     for kind in ("protected", "outside", "repo", "shared", "scratch"):
         if kind in kinds:
+            if kind in ("scratch", "shared") and _bare_glob(word):
+                return "unknown"  # a pattern may match a link that leads anywhere: not provable here
             return kind
     return "outside"
 
@@ -556,7 +684,7 @@ def _check_words(words, ctx, env=(), wrapped=False):
     if "/" in name:
         raise Denied(f"{name!r}: on the host only the repository's tests/vm/*.sh and tests/container/run.sh run by path")
     if name == "git":
-        return _git(args)
+        return _git(args, ctx)
     if name in ("gh", "sed"):
         return {"gh": _gh, "sed": _sed}[name](args, ctx)
     if name == "awk":
@@ -579,14 +707,76 @@ def _check_words(words, ctx, env=(), wrapped=False):
         raise Denied(f"{name!r} does not run on the host: run it in the guest (tests/vm/ssh.sh) or the tooling container")
     if name == "printf" and any(a == "-v" for a in args):
         raise Denied("printf -v assigns a variable")
-    if name == "find" and FIND_DENY & set(args):
+    if name in CHECKED_ARGS:
+        _read_only_args(name, args, ctx)
+
+
+def _long_match(arg, options, exact=()):
+    """The option of `options` that a long argument names: the whole name, or a prefix getopt would take."""
+    given = arg.partition("=")[0]
+    if len(given) <= 2 or given in exact:
+        return None
+    return next((o for o in options if o.startswith(given)), None)
+
+
+def _option_hit(args, longs, shorts, valued):
+    """The first argument that names a denied option. The word after a short option that takes a value is that
+    value, not an option."""
+    required, _, optional = valued.partition("|")
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a == "--":
+            return None
+        if a.startswith("--"):
+            if _long_match(a, longs):
+                return a
+        elif a.startswith("-") and len(a) > 1:
+            for n, letter in enumerate(a[1:], 1):
+                if letter in shorts:
+                    return a
+                if letter in required or letter in optional:
+                    skip = letter in required and n == len(a) - 1  # -t x: the value is the next word
+                    break
+    return None
+
+
+def _read_only_args(name, args, ctx):
+    """The arguments of a read-only tool with options that write or run, as bash hands them over: an argument the
+    hook cannot resolve (an expansion it does not know, a bare pattern that may match a file named like an option)
+    asks; the resolved ones are checked."""
+    values = []
+    for a in args:
+        value = _expand(a, ctx)
+        if value is None or _bare_glob(a) or _vanishes(a, value):
+            ctx.ask(f"{name} {_raw(a)!r}: an argument the hook cannot read before bash expands it")
+            return
+        values.append(value)
+    if name == "find" and FIND_DENY & set(values):
         raise Denied("find with an action that runs or writes")
-    if name == "rg" and any(a == "--pre" or a.startswith("--pre=") for a in args):
-        raise Denied("rg --pre runs a program")
-    if name == "sort" and any(a.startswith(("--compress-program", "-o", "--output")) for a in args):
-        raise Denied("sort with an output file or a compressor")
-    if name == "tree" and any(a == "-o" or a.startswith("-o") for a in args):
-        raise Denied("tree with an output file")
+    if name in OPTION_DENY and (hit := _option_hit(values, *OPTION_DENY[name])):
+        raise Denied(f"{name} {hit}: an option that writes a file or runs a program")
+    if name == "uniq":
+        operands, i = [], 0
+        while i < len(values):
+            a = values[i]
+            if a == "--":
+                operands += values[i + 1:]
+                break
+            if a.startswith("-") and not a.startswith("--") and len(a) > 1:
+                for n, letter in enumerate(a[1:], 1):  # a cluster (-cf 1): a value letter takes the rest, or the next word
+                    if letter in "fsw":
+                        i += n == len(a) - 1
+                        break
+            elif _long_match(a, UNIQ_VALUED) and "=" not in a:
+                i += 1  # the value is the next word
+            elif not a.startswith("-") or a == "-":
+                operands.append(a)
+            i += 1
+        if len(operands) > 1 and operands[1] != "-":
+            _writes([operands[1]], ctx, "uniq writes")
 
 
 def _timeout(args, ctx, env):
@@ -608,11 +798,11 @@ def _script(name, ctx):
     for prefix in ("$CLAUDE_PROJECT_DIR/", "${CLAUDE_PROJECT_DIR}/"):
         if name.startswith(prefix):
             name = ctx.project + "/" + name[len(prefix):]
-    if name.startswith("/"):
-        path = os.path.normpath(name)
-        rel = os.path.relpath(path, ctx.project) if path.startswith(ctx.project + "/") else ""
-    elif ctx.cwd is not None:
-        path = os.path.normpath(os.path.join(ctx.cwd, name))
+    if name.startswith("/") or ctx.cwd is not None:
+        joined = name if name.startswith("/") else os.path.join(ctx.cwd, name)
+        path = os.path.normpath(joined)
+        if os.path.realpath(joined) != os.path.realpath(path):
+            return None  # the kernel follows a link before `..`: the file run is not the one the name spells
         rel = os.path.relpath(path, ctx.project) if path.startswith(ctx.project + "/") else ""
     else:
         rel = os.path.normpath(name)
@@ -640,7 +830,13 @@ def _untracked(script, project):
 def _cd(args, ctx):
     pos = [a for a in args if a != "--" and not a.startswith("-") or a == "-"]
     target = _expand(pos[0], ctx) if pos else None
-    ctx.set_cwd(None if target in (None, "-") else target)
+    physical = False
+    for a in args:  # the last of -L and -P wins, clusters included (-PL is logical)
+        if a == "--" or not a.startswith("-") or a == "-":
+            break
+        for letter in a[1:]:
+            physical = True if letter == "P" else False if letter == "L" else physical
+    ctx.set_cwd(None if target in (None, "-") else target, physical)
 
 
 def _export(name, args, ctx, certain):
@@ -673,30 +869,70 @@ def _awk(args, ctx):
             return
         i += 2 if a in ("-F", "-v") else 1
     if i < len(args):
-        program = args[i]
+        program = _expand(args[i], ctx)  # the text awk runs: a variable or a substitution is read, or asks
+        if program is None:
+            ctx.ask(f"awk {_raw(args[i])!r}: a program the hook cannot read before bash expands it")
+            return
     if program and AWK_RISK.search(program.replace("||", "")):
         ctx.ask("awk with a program that could run a command or write a file")
 
 
+def _vanishes(word, value):
+    """Whether a word that is not empty as written expands to nothing: bash drops it when it is unquoted, which the
+    hook cannot tell once the quotes are gone."""
+    return value == "" and _raw(word) != ""
+
+
+def _resolved(name, args, ctx):
+    """The arguments as bash hands them to the program: each expanded where the hook can; one it cannot read (an
+    unknown variable, a substitution, a bare pattern) asks, since it may become an option, and is checked as written."""
+    out = []
+    for a in args:
+        value = _expand(a, ctx)
+        if value is None or _bare_glob(a):
+            ctx.ask(f"{name} {_raw(a)!r}: an argument the hook cannot read before bash expands it")
+            value = str(a)
+        elif _vanishes(a, value):  # unquoted, bash drops it and the next word moves up: checked as dropped
+            ctx.ask(f"{name} {_raw(a)!r}: an expansion to nothing, which bash drops unless it is quoted")
+            continue
+        if value == a:
+            out.append(a)  # nothing to expand: the word as it was, with what it says is quoted
+            continue
+        word = Word(value)
+        word.raw = value.replace("$", LITERAL)  # already expanded: a `$` left is text
+        out.append(word)
+    return out
+
+
 def _tar(args, ctx):
-    if any(a.startswith(TAR_DENY) for a in args):
+    args = _resolved("tar", args, ctx)
+    if any(a.startswith("--") and _long_match(a, TAR_DENY, TAR_EXACT) for a in args):
         raise Denied("tar with an option that runs a program or deletes files")
-    letters, archive, long_ops = "", None, set()
-    for n, a in enumerate(args):  # the option bundles: `xf`, `-xf`, `-C`; and the long options
+    letters, archive, long_ops, into = "", None, set(), "."
+    for n, a in enumerate(args):  # the option bundles: `xf`, `-xf`, `-C`; and the long options (any prefix)
+        nxt = args[n + 1] if n + 1 < len(args) else None
         if re.fullmatch(r"-[A-Za-z]+", a) or (n == 0 and re.fullmatch(r"[A-Za-z]+", a)):
             letters += a.lstrip("-")
-            if "f" in a and n + 1 < len(args):
-                archive = args[n + 1]
-        elif a.startswith("--file="):
-            archive = a.split("=", 1)[1]
-        elif a == "--file" and n + 1 < len(args):
-            archive = args[n + 1]
+            if "f" in a and nxt is not None:
+                archive = nxt
+            if a == "-C" and nxt is not None:
+                into = nxt
         elif a.startswith("--"):
-            long_ops.add(a.split("=", 1)[0])
+            given, eq, value = a.partition("=")
+            name = _long_match(given, ("--file", "--directory", "--extract", "--get", "--create", "--append",
+                                       "--update", "--delete", "--concatenate", "--catenate", "--force-local"))
+            long_ops.add(name or given)
+            if name in ("--file", "--directory"):
+                value = value if eq else nxt
+                if name == "--file":
+                    archive = value
+                elif value is not None:
+                    into = value
     if set(letters) & {"I", "F"}:
         raise Denied("tar with an option that runs a program")
+    if archive and ":" in archive.split("/")[0] and "--force-local" not in long_ops:
+        raise Denied("tar with an archive on another host runs a remote shell")
     if "x" in letters or long_ops & {"--extract", "--get"}:
-        into = next((args[n + 1] for n, a in enumerate(args[:-1]) if a == "-C"), ".")
         _writes([into], ctx, "extracting into")
         ctx.ask(f"tar extracts an archive into {into!r}: its members are what the guest sent")
     elif set(letters) & set("cruA") or long_ops & {"--create", "--append", "--update", "--delete", "--concatenate",
@@ -744,17 +980,31 @@ def _files(name, args, ctx):
                 targets.append(child)
     else:
         targets = operands
-    recursive = name == "mv" or (name == "rm" and any(
-        a == "--recursive" or (not a.startswith("--") and ("r" in a or "R" in a)) for a in options))
+    # a recursive copy merges a directory into its destination: what is inside that is reached as well
+    recursive = name == "mv" or (name in ("rm", "cp") and any(
+        a in ("--recursive", "--archive") or (not a.startswith("--") and set(a) & set("rRa" if name == "cp" else "rR"))
+        for a in options))
     _writes(targets, ctx, {"rm": "removing", "mv": "moving to or from"}.get(name, f"{name} writes"),
             removing=name in ("rm", "mv"), recursive=recursive)
 
 
-def _git(args):
+def _git_denied(arg, options):
+    """Whether a git argument names one of `options` as git parses it: a long option or a prefix of it, with or
+    without `=value`; a short option alone, with its value attached (-x<cmd>), or in a cluster (-ix<cmd>)."""
+    if arg.startswith("--"):
+        return _long_match(arg, [o for o in options if o.startswith("--")]) is not None
+    if arg.startswith("-") and len(arg) > 1:
+        return any(o[1] in arg[1:] for o in options if len(o) == 2 and o[0] == "-")
+    return arg in options  # a subcommand word: `submodule foreach`, `bisect run`
+
+
+def _git(args, ctx):
+    args = _resolved("git", args, ctx)
     i = 0
     while i < len(args) and args[i].startswith("-"):
         a = args[i]
-        if a in GIT_GLOBAL_DENY or a.startswith(tuple(o + "=" for o in GIT_GLOBAL_DENY if o.startswith("--"))):
+        if (a in GIT_GLOBAL_DENY or a.startswith(tuple(o + "=" for o in GIT_GLOBAL_DENY if o.startswith("--")))
+                or (a.startswith("-c") and not a.startswith("--"))):
             raise Denied(f"git {a} can run another program")
         i += 2 if a in ("-C", "--git-dir", "--work-tree", "--namespace") else 1
     if i >= len(args):
@@ -762,13 +1012,15 @@ def _git(args):
     sub, rest = args[i], args[i + 1:]
     if sub in GIT_DENY_COMMANDS:
         raise Denied(f"git {sub} runs other programs")
-    if sub in GIT_DENY and GIT_DENY[sub] & {r.split("=", 1)[0] for r in rest}:
+    if sub in GIT_DENY and any(_git_denied(r, GIT_DENY[sub]) for r in rest):
         raise Denied(f"git {sub} with an option that runs a program")
     if sub == "config" and (GIT_CONFIG_WRITE & set(rest) or (
             not GIT_CONFIG_READ & set(rest) and len([r for r in rest if not r.startswith("-")]) != 1)):
         raise Denied("git config may only read here: a setting can make git run a program")
-    if any(r.startswith(("--upload-pack", "--receive-pack")) or r == "--exec" for r in rest):
-        raise Denied("git with an option that runs a program")
+    if any(r.startswith("--") and _long_match(r, GIT_DENY_LONG) for r in rest):
+        raise Denied("git with an option that runs a program or writes a file")
+    if sub in GIT_WRITES and not (sub == "format-patch" and "--stdout" in rest):
+        ctx.ask(f"git {sub} writes files where the hook does not look")
 
 
 def _gh(args, ctx):
@@ -782,7 +1034,10 @@ def _gh(args, ctx):
     if len(args) == 3 and args[0] == "pr" and args[1] in GH_PR_RESTART and args[2].isdigit():
         return
     if args and args[0] == "api" and not any(
-            a in GH_API_WRITE or a.startswith(tuple(w + "=" for w in GH_API_WRITE if w.startswith("--"))) for a in args):
+            a in GH_API_WRITE or a.startswith(tuple(w + "=" for w in GH_API_WRITE if w.startswith("--")))
+            # a short flag takes its value attached (-XPOST) and joins a cluster (-iXPOST)
+            or (a.startswith("-") and not a.startswith("--") and _option_hit([a], (), "XfF", "pHqt"))
+            for a in args[1:]):
         return
     ctx.ask("gh " + " ".join(args[:2]) + ": it changes something on GitHub, which is public and hard to undo")
 
@@ -847,11 +1102,12 @@ def _sed(args, ctx):
         _writes([f + s for f in files for s in suffixes if s], ctx, "sed -i backs up to")
 
 
-def check(command, project, tracked):
-    """None when `command` may run on the host; else ("ask", reason) or ("deny", reason)."""
+def check(command, project, tracked, start=None):
+    """None when `command` may run on the host; else ("ask", reason) or ("deny", reason). `start` is the directory
+    Bash starts in (the project when not given)."""
     taint = set()
     for _ in range(4):  # a name set where the hook was unsure is unknown from the start of the next pass
-        ctx = Context(project, tracked, taint)
+        ctx = Context(project, tracked, taint, start)
         try:
             _check(command, ctx)
         except Denied as e:
@@ -864,14 +1120,39 @@ def check(command, project, tracked):
     return ("ask", "; ".join(ctx.asks)) if ctx.asks else None
 
 
+def _queue(ctx, inner):
+    """Keep a substitution's body for later: it runs where the command it is part of runs."""
+    ctx.substs.append(inner)
+    return f"{SUBST}{len(ctx.substs) - 1}\x00"
+
+
+def _run_substs(ctx, words):
+    """Check the substitutions in these words as commands of their own, from the directory the command runs in."""
+    for word in words:
+        for m in SUBST_AT.finditer(_raw(word) or ""):
+            n = int(m.group(1))
+            if ctx.substs[n] is not None:
+                inner, ctx.substs[n] = ctx.substs[n], None
+                _check(inner, ctx.fork())
+
+
+def _unknown_dir(ctx):
+    ctx.cwd = None
+    return ctx
+
+
 def _check(command, ctx):
     text, expanding = _heredocs(command)
-    for body in expanding:
-        _substitutions(body, lambda inner: _check(inner, ctx.fork()), ctx.ask)
-    text = _substitutions(text, lambda inner: _check(inner, ctx.fork()), ctx.ask)
+    for body in expanding:  # when the body is read is not tracked: from a directory the hook does not know
+        _substitutions(_join_body(body), lambda inner: (_check(inner, _unknown_dir(ctx.fork())), SUBST + "0\x00")[1],
+                       ctx.ask, body=True)
+    text = _substitutions(_join_lines(text), lambda inner: _queue(ctx, inner), ctx.ask)
     for item in _commands(_tokens(text), ctx):
         if item[0] == "open":
             ctx.stack.append((ctx.cwd, dict(ctx.vars), ctx.depth, ctx.chain_cwd, set(ctx.chain_vars)))
+            if item[1] in ("&&", "|", "|&"):  # the group runs only if the link before it worked: a cd included
+                ctx.chain_cwd = False
+                ctx.chain_vars.clear()
         elif item[0] == "close":
             if ctx.stack:
                 ctx.cwd, ctx.vars, ctx.depth, ctx.chain_cwd, ctx.chain_vars = ctx.stack.pop()  # the next operator decides
@@ -887,42 +1168,64 @@ def _check(command, ctx):
             ctx.certain = alone and before in (None, ";", "\n", "(")
             ctx.var_chain = alone and before == "&&"
             ctx.cd_ok = alone and before in (None, ";", "\n", "(", "&&") and after == "&&"
+            saved = ctx.certain, ctx.var_chain, ctx.cd_ok
+            _run_substs(ctx, [*words, *redirects])  # expanded where the command runs, before it runs
+            ctx.certain, ctx.var_chain, ctx.cd_ok = saved
             for target in redirects:  # written before the command's own cd or assignment takes effect
                 _write_target(target, ctx)
             _check_words(words, ctx)
+    # what was never part of a command checked above (a case word, a pattern): from a directory the hook does not know
+    for n, inner in enumerate(ctx.substs):
+        if inner is not None:
+            ctx.substs[n] = None
+            _check(inner, _unknown_dir(ctx.fork()))
 
 
 def tracked_unmodified(project):
-    """A predicate for the repository scripts: tracked, and equal to HEAD. Two git calls for the whole command."""
+    """A predicate for the repository scripts: tracked, and equal to HEAD in content (a new timestamp alone is not a
+    change). Two git calls for the whole command."""
     known = []
 
-    def git(*args):  # the names it printed, or None when git failed: a failure is not an empty answer
-        done = subprocess.run(["git", "-C", project, *args], capture_output=True, check=False)
+    def git(*args):  # the names it printed, or None when git failed or did not start: neither is an empty answer
+        try:
+            done = subprocess.run(["git", "-C", project, *args], capture_output=True, check=False)
+        except OSError:
+            return None
         return set(done.stdout.decode(errors="replace").split("\0")) if done.returncode == 0 else None
 
     def tracked(path):
         if not known:
             known.append((git("ls-files", "-z", "--", "tests/vm", "tests/container"),
-                          git("diff-index", "--name-only", "-z", "HEAD", "--", "tests/vm", "tests/container")))
+                          git("diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", "HEAD", "--",
+                              "tests/vm", "tests/container")))
         files, changed = known[0]
         return files is not None and changed is not None and path in files and path not in changed
     return tracked
 
 
+def _emit(decision, reason):
+    json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
+                                      "permissionDecisionReason": f"host-exec-guard: {reason}"}}, sys.stdout)
+
+
 def main():
+    """Fails closed: an input it cannot read or an error of its own denies (Claude Code runs the command after any
+    other non-zero exit of a hook)."""
     try:
         event = json.load(sys.stdin)
-    except ValueError:
-        event = {}
-    if event.get("tool_name") != "Bash":
-        return 0
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
-    project = str(Path(project).resolve())
-    verdict = check(str(event.get("tool_input", {}).get("command", "")), project, tracked_unmodified(project))
+        if not isinstance(event, dict):
+            raise TypeError("not an object")
+        if event.get("tool_name") != "Bash":
+            return 0
+        project = str(Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()).resolve())
+        start = event.get("cwd")  # where Bash starts: Claude Code carries a cd from one call to the next
+        start = str(Path(start).resolve()) if isinstance(start, str) and start.startswith("/") else None
+        verdict = check(str(event.get("tool_input", {}).get("command", "")), project, tracked_unmodified(project),
+                        start)
+    except Exception as e:  # noqa: BLE001  (any failure, a RecursionError included, must not let the command run)
+        verdict = ("deny", f"the hook could not check the command ({type(e).__name__}): run it in the guest")
     if verdict:
-        decision, reason = verdict
-        json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
-                                          "permissionDecisionReason": f"host-exec-guard: {reason}"}}, sys.stdout)
+        _emit(*verdict)
     return 0
 
 

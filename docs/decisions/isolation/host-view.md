@@ -4,7 +4,7 @@
 is kept, and what it shows is documented. An opt-in per-app list stays a deferred option.*
 
 **Context.** The jail binds the host's `/usr`, `/bin`, `/sbin` and `/lib*` read-only ([bubblewrap](bubblewrap.md)), so
-an app can run any program of the host and list what is installed, and its behaviour depends on the host; Flatpak mounts
+an app can run any program of the host and list what is installed, and its behavior depends on the host; Flatpak mounts
 a runtime there instead ([Flatpak compared](../project/flatpak-comparison.md)). A runtime is out of scope. The question
 is whether the host's view could be narrowed. The list of libraries an ELF file links does not answer it, because it
 leaves out the programs an app starts, the files it opens at run time and what the kernel opens by itself, so the
@@ -36,7 +36,7 @@ the Debian 13 guest, in four variants of the view, three rounds each, then on Ub
   `bash`, `env`, `ln`, `dirname`, `basename` and `readlink`, plus on Ubuntu and Fedora `bwrap`, `xdg-user-dir` and a
   loader under `/usr/libexec/glycin-loaders` that GTK's image library runs; and it would be the list of these four. The
   next app, or the next release of one, can need another, and the failure is a missing program inside the app, not a
-  message from appjail (principle 4 asks that what cannot be honoured is refused, not ignored).
+  message from appjail (principle 4 asks that what cannot be honored is refused, not ignored).
 - *A per-app allowlist (A2).* It works when its list is right. It would need a way to record the list (a trace mode of
   `run`, which means a tracer in the jail's command line), a place in the manifest, review at `update` (a new release
   can run a new helper), and a way to see which feature failed for lack of a program. That is a permission with

@@ -29,7 +29,7 @@ make you run something you did not choose.
 ### Reviewing the repository
 
 Before anything is downloaded, `add` shows the repository and its owner: the owner's name, whether it is a person or an
-organisation, its **numeric account id** and when the account was created, the number of stars, and whether the
+organization, its **numeric account id** and when the account was created, the number of stars, and whether the
 repository is a fork, archived or renamed. A young account or very few stars produce a warning. This is the moment to
 notice a typosquat: a lookalike name rarely has an old account and an established project behind it.
 

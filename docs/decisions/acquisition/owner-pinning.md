@@ -11,6 +11,6 @@ reuses. `update` compares it with the current owner's id and blocks when it diff
 on, the app must be removed and added again after checking the repository. A rename or transfer that keeps the same
 account, and an archived repository, are shown as cautions, not blocks.
 
-**Consequences.** One more API request per check. A project that moves to a new organisation on purpose needs a
+**Consequences.** One more API request per check. A project that moves to a new organization on purpose needs a
 `remove` and `add`, which also deletes the app's private home. Manifests written before owner pinning get a warning,
 and the id is pinned once the user approves an update.

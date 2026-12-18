@@ -28,7 +28,7 @@ The build tools are pinned by version and hash in `.github/requirements-build.tx
 `.github/requirements-docs.txt`; both are installed with `--require-hashes --only-binary=:all:`. Release notes are made
 by `.github/scripts/release_notes.py` from the commits since the previous tag, grouped by the files they touch
 (Security, Interface, Logic, Documentation, Tests, Other); merge commits are not listed, and commits that came through a
-pull request are left to GitHub's generated notes, categorised by `.github/release.yml`. The scripts are tested offline
+pull request are left to GitHub's generated notes, categorized by `.github/release.yml`. The scripts are tested offline
 (`tests/test_release_notes.py`, `tests/test_bump_tools.py`, `tests/test_check_platforms.py`,
 `tests/test_commit_hygiene.py`).
 

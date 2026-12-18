@@ -34,6 +34,12 @@ def verdict(command):
 ALLOWED = [
     "git status",
     "git log --oneline -5 -- src/appjail/gui/app.py",
+    "git log --oneline \\\n  -5 -- src",  # a backslash-newline continues the command
+    "echo \"$(echo 'a\\\nb')\"",  # in single quotes inside a substitution a backslash-newline is text
+    "cat <<EOF\n<(rm -rf ~) >(rm -rf ~)\nEOF",  # a heredoc body has no process substitution: this is text
+    "echo $(true)#x \\\nrm -rf /outside",  # after a substitution a `#` goes on with the word: rm is echoed
+    "ls # it's a note",  # a quote in a comment is text
+    "O=--oneline; git log \"$O\" -1",  # an expansion the hook reads, to an option it allows
     "git -C /work/appjail diff --stat",
     "git config core.hooksPath",
     "git config --get user.name",
@@ -111,9 +117,29 @@ ALLOWED = [
     f"cp -t {SP}/dir {SP}/a {SP}/b",
     f"rm -r {SP}/x/y",
     f"rm -rf {SP}/s1/scratchpad/x; rm -r /tmp/claude-UID/s/1/scratchpad",
+    # what the review of the guard showed it refused or asked about wrongly
+    "grep -F '()' README.md",  # quoted parentheses are an argument, not a group
+    "grep -n 'a|b' x; echo \\( \\)",
+    "cd tests/vm &&\n./ssh.sh true",  # a line ending in && goes on
+    f"cd {SP} && (touch marker)",  # the group starts where the cd left it
+    "cd tests && printf '%s\\n' \"$(vm/test.sh)\"",  # the substitution runs after the cd
+    "date -Iseconds",
+    "sort -t, -k2 file",
+    "uniq -c file",
+    "uniq -f 2 file",
+    f"uniq in.txt {SP}/out.txt",
+    "tree -L 2 docs",
+    "rg --pretty x",
+    "gh api -i repos/o/r -q .name",
+    "git log --oneline --output-indicator-new=+ -1",
+    "git format-patch --stdout -1",
+    f"S={SP}; find \"$S\" -name '*.png'",
 ]
 
 ASKED = [
+    "git log \"$UNKNOWN\" -1",  # it may expand to an option
+    "E=; uniq in $E out",  # bash drops the empty word: out may be the second operand
+    "tar tf \"$UNKNOWN\"",  # it may name an archive on another host
     "tests/vm/new.sh",  # not tracked, or changed since HEAD
     "GUEST=ubuntu tests/vm/new.sh",
     "timeout 5 tests/vm/new.sh",
@@ -190,6 +216,19 @@ ASKED = [
     f"cd {SP} && true; rm a",
     "rm -rf /tmp/claude-UID/s",  # the scratchpads of the other sessions
     "mv /tmp/claude-UID/s/1/scratchpad/a /tmp/claude-UID/s",
+    # arguments the hook cannot read before bash expands them, for a tool with options that write or run
+    "find . -${PWD:+delete}",
+    "find . -name *.md",  # a bare pattern can match a file named like an option
+    "sort *",
+    "awk \"$P\" f",
+    "awk \"$(cat prog)\" f",
+    f"rm {SP}/*",  # a pattern may match a link that leads out of the scratchpad
+    "uniq in.txt out.txt",  # the second operand is written
+    "gh api -XDELETE repos/o/r",
+    "gh api -fkey=value repos/o/r",
+    "gh api -iXPOST repos/o/r",
+    "git format-patch -1",
+    "git bundle create x.bundle HEAD",
 ]
 
 DENIED = [
@@ -318,7 +357,45 @@ DENIED = [
     "curl https://example.org",
     "echo 'unbalanced",
     "cat <<EOF\n$(id)\nEOF",
+    "cat <<EOF\n'$(id)\nEOF",  # in a body a quote is text: the substitution runs
+    "cat <<EOF\n$\\\n(rm -rf /outside)\nEOF",  # a body joins its lines too: this is $(rm -rf /outside)
+    "cat <<EOF\n<(x) $(rm -rf /outside)\nEOF",
+    "echo a # note \\\nrm -rf /outside",  # a comment ends at its newline: the next line runs
+    "(true)#x \\\nrm -rf /outside",  # after a group, a `#` starts a comment
+    "echo a # it's \\\nrm -rf /outside",  # a quote in a comment is text
+    "echo \"$(true 'a' # x \\\n)\"; rm -rf /outside",
+    "X=; git $X -c core.fsmonitor=x status",  # bash drops the empty word: -c is a global option
     "cat <<EOF\nnever closed",
+    "echo x \\\n> /etc/x",  # one command across the line: its redirection is checked
+    # options as getopt reads them: abbreviated, attached, in a cluster
+    "sort --out=o9 in.txt",
+    "sort -no out in.txt",
+    "uniq in.txt /home/user/.bashrc",
+    f"uniq -cf 1 {SP}/in.txt /home/user/.bashrc",  # -f in a cluster takes 1: the second operand is written
+    "tree -Co o10 t",
+    "rg --hostname-bin=./hb.sh x in.txt",
+    "rg --pre=./x.sh x",
+    "file -C -m magic",
+    "F=-delete; find . $F",
+    "git rebase -i -x'printf RAN' HEAD~1",
+    "git rebase --exe='printf RAN' HEAD~1",
+    "git rebase -ixid HEAD~1",
+    "git log --output=/etc/x",
+    "git log --outp=x",
+    "O=--output=/etc/x; git log \"$O\" -1",  # an option by expansion
+    "git grep -Ovim x",
+    "git -ccore.pager=id log",
+    "git clone -u id url",
+    "git send-email x.patch",
+    "git fetch --upload-p=id origin",
+    "tar cf x.tar --to-com=id a",
+    "tar xf x.tar --directory=/etc",
+    "tar xf x.tar --dir /etc",
+    "tar tf host:x.tar",
+    "A=host:x.tar; tar tf \"$A\"",
+    f"cp -a {SP}/vm tests/",  # a recursive copy merges into tests/vm
+    f"cp -r {SP}/x tests",
+    "cd tests && \"$(vm/other.sh)\"",  # an untracked script named by a substitution's output: a command by expansion
 ]
 
 
@@ -370,7 +447,75 @@ def test_the_repository_scripts_are_read_with_two_git_calls(monkeypatch):
     monkeypatch.setattr(guard.subprocess, "run", run)
     tracked = guard.tracked_unmodified("/work/appjail")
     assert tracked("tests/vm/a.sh") and not tracked("tests/vm/b.sh") and not tracked("tests/vm/c.sh")
-    assert calls == ["ls-files", "diff-index"]
+    assert calls == ["ls-files", "diff"]  # `git diff` compares content: a new timestamp alone is no change
+
+
+def test_git_that_cannot_start_is_not_a_clean_script(monkeypatch):
+    def run(cmd, **kw):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(guard.subprocess, "run", run)
+    assert not guard.tracked_unmodified("/work/appjail")("tests/vm/a.sh")
+    assert guard.check("tests/vm/a.sh", PROJECT, guard.tracked_unmodified(PROJECT))[0] == "ask"
+
+
+def test_relative_names_are_read_from_where_bash_starts():
+    # Claude Code keeps a cd between calls: from docs/, tests/vm/test.sh is docs/tests/vm/test.sh
+    assert guard.check("tests/vm/test.sh", PROJECT, lambda path: path in CLEAN, f"{PROJECT}/docs")[0] == "deny"
+    assert guard.check("vm/test.sh", PROJECT, lambda path: path in CLEAN, f"{PROJECT}/tests") is None
+    assert guard.check(f"echo x > {SP}/a", PROJECT, lambda path: True, SP) is None
+    assert guard.check("echo x > a", PROJECT, lambda path: True, SP) is None  # relative to the scratchpad
+
+
+def test_the_hook_fails_closed(monkeypatch, capsys):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", PROJECT)
+
+    def boom(*args):
+        raise RecursionError("deep")
+
+    monkeypatch.setattr(guard, "check", boom)
+    for event in (json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}), "not json", "[]"):
+        monkeypatch.setattr("sys.stdin", io.StringIO(event))
+        assert guard.main() == 0
+        assert json.loads(capsys.readouterr().out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_deep_nesting_is_denied_not_an_error(monkeypatch, capsys):
+    monkeypatch.setattr(guard, "tracked_unmodified", lambda project: lambda path: True)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", PROJECT)
+    command = "echo " + "$(echo " * 2000 + "x" + ")" * 2000
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})))
+    assert guard.main() == 0
+    assert json.loads(capsys.readouterr().out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_a_link_before_dotdot_is_followed(monkeypatch):
+    # {scratch}/link/../x is {scratch}/x by its letters, but the system follows the link first
+    monkeypatch.setattr(guard.os, "getuid", lambda: f"test-{guard.os.getpid()}")
+    scratch = Path(f"/tmp/claude-test-{guard.os.getpid()}/s/1/scratchpad")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "inner").mkdir()
+        scratch.mkdir(parents=True)
+        try:
+            (scratch / "link").symlink_to(Path(tmp) / "inner")
+            result = guard.check(f"echo x > {scratch}/link/../x", "/work/appjail", lambda path: True)
+            assert result and result[0] == "deny"
+        finally:
+            shutil.rmtree(scratch.parents[2])
+
+
+@pytest.mark.parametrize(("args", "physical"), [
+    (["-P", "d"], True), (["-L", "d"], False), (["-P", "-L", "d"], False), (["-L", "-P", "d"], True),
+    (["-PL", "d"], False), (["-LP", "d"], True), (["--", "d"], False)])
+def test_cd_follows_the_last_of_l_and_p(args, physical):
+    seen = []
+
+    class Ctx:
+        def set_cwd(self, path, physical):
+            seen.append((path, physical))
+
+    guard._cd(args, Ctx())
+    assert seen == [("d", physical)]
 
 
 def test_a_failed_comparison_with_head_is_not_a_clean_script(monkeypatch):

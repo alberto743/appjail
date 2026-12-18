@@ -66,7 +66,7 @@ limits](../understand/isolation/resource-limits.md).
 
 When an app's output goes to your terminal, appjail gives the app no input and removes the control sequences from what
 it prints: some of them set your clipboard or window title, rewrite the screen or make the terminal type into your
-input. A command-line tool that only prints keeps working (without colours, and its output may come late). A tool that
+input. A command-line tool that only prints keeps working (without colors, and its output may come late). A tool that
 asks questions, or a full-screen program such as `htop`, needs your terminal as it is:
 
 ```sh

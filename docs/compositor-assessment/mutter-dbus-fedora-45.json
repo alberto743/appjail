@@ -3,7 +3,7 @@
   "gnome-shell": {
    "capture": {
     "bytes": 2359296,
-    "colours": 25621,
+    "colors": 25621,
     "connector": "Meta-0",
     "gst_error": "",
     "gst_ok": true,
@@ -35,7 +35,7 @@
   "mutter": {
    "capture": {
     "bytes": 2359296,
-    "colours": 404,
+    "colors": 404,
     "connector": "Meta-0",
     "gst_error": "",
     "gst_ok": true,

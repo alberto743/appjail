@@ -11,7 +11,7 @@ is drawn ([evidence](../../develop/performance-evidence.md)). What the per-run h
 |---|---|---|---|
 | The app itself | No: the tree is bound read-only at `/app` | | |
 | Another jailed app | No: appjail's own files are never granted ([policy](../../reference/policy.md)) | | |
-| A process of the same user outside any jail | Yes, and it can also rewrite the recorded digest, the manifest or appjail itself | only when it does not rewrite the digest | the same |
+| A process of the same user outside any jail | Yes, and it can also rewrite the recorded digest, the manifest or appjail itself | only when it does not rewrite the digest | the same, except writes through a shared mapping it already holds (below): not until the next full check |
 | An accident: an edit, a sync or cleanup tool, a restored backup | Yes | yes | yes |
 | Silent disk corruption on a filesystem without checksums, such as ext4 | Yes | yes | no, until the next full check |
 | root: raw writes to the disk, a changed clock | Yes | yes | no; outside the threat model |
@@ -34,13 +34,21 @@ The change time carries the weight: writing to a file or changing its inode info
 ([inode(7)](https://man7.org/linux/man-pages/man7/inode.7.html)), including writes through a shared mapping
 ([mmap(2)](https://man7.org/linux/man-pages/man2/mmap.2.html)), and setting the other times sets it as well
 ([utimensat(2)](https://man7.org/linux/man-pages/man2/utimensat.2.html)), so an unprivileged process cannot put it back.
-A file swapped for another has a new inode; a hard link changes the link count.
+A file swapped for another has a new inode; a hard link changes the link count. One exception: for writes through a
+shared mapping, [mmap(2)](https://man7.org/linux/man-pages/man2/mmap.2.html) promises only that the times "will be
+updated after a write to the mapped region, and before a subsequent msync(2)", not at each write, so a process that
+mapped a file writable before the snapshot may change it again without a new change time. Only a process of the same
+user outside any jail can map the tree writable (a jail binds it read-only), and that process can already change the
+manifest or appjail itself; such a change is caught by the next full check, not at the next start.
 
 The kernel stamps change times from a clock that moves in ticks of 1 to 10 ms, so a change in the same tick as the
 snapshot could keep every field the same; Git calls such entries racily clean
 ([racy-git](https://git-scm.com/docs/racy-git)). The snapshot is therefore taken before the hashes, so a change made
 while they run is never recorded as verified, and only once the clock has passed the newest change time in the tree by
-50 ms; right after an extraction that is a wait of up to 50 ms.
+50 ms; right after an extraction that is a wait of up to 50 ms. A change time more than a second ahead of the clock
+(a clock set back) is not waited for: no record is written and the next start makes the full check. When the tree is
+extracted again after the hash, the new snapshot is kept only if the AppImage's metadata is still what it was before
+the hash; a full check that fails removes the record.
 
 One flat digest, not a Merkle tree: a Merkle tree tells which entry changed, so that only it is hashed or repaired, but
 appjail never repairs part of a tree (a changed tree is extracted again whole), and the usual cause of a difference, a

@@ -1,0 +1,82 @@
+# Review settings for CodeRabbit. Why and how the project uses it: docs/decisions/project/code-review.md
+language: en-US
+tone_instructions: "Plain, precise American English. State the concrete failure scenario and the exact lines. No praise, no emoji, no poem."
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!coderabbit-review/**"
+    - "!site/**"
+    - "!vm/**"
+    - "!src/appjail/gui/drawn.zip"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        appjail is an AppImage manager written in Python with the standard library only; it never fetches or runs
+        code to update itself, and it treats catalogs, release metadata and AppImages as untrusted data. Do not
+        suggest third-party dependencies. The documentation in docs/ is the specification: when code and docs
+        disagree, say which one is wrong. Read CLAUDE.md for the project rules.
+    - path: "src/appjail/**/*.py"
+      instructions: |
+        Check these rules (docs/develop/source-tour.md, "Rules the code relies on"):
+        - A read-modify-write of persistent state runs under a lock (store.app_lock, store.file_lock) and re-reads
+          the state after any user confirmation.
+        - A change spanning several files has one commit point (one record, or the pointer written last); a
+          rollback restores each step independently and re-raises the original error.
+        - Checks fail closed: an unexpected error means refuse, never allow.
+        - Text shortened for display (textsafe.clean with a length) is never reused as data; the raw value is
+          validated first.
+        - Paths are resolved before any lexical normalization; os.path.normpath is never applied to a path that
+          will be bound or opened.
+        - Every wait and sleep has an upper bound, except a wait for the app the user runs to exit (runner, jail), which
+          lasts as long as the app; every error path closes the descriptors and threads it owns.
+        - Every write uses store.atomic_write or store.staging; every printed line goes through console.Console.
+        - The manifest loader keeps refused values readable so that `appjail perms` can remove them; launch
+          refuses them.
+        Limits that the docs already state (docs/understand/*, "Limits" sections) are accepted design choices:
+        flag them only when the code or the docs contradict that statement.
+    - path: "src/appjail/gui/**"
+      instructions: |
+        The window only runs the CLI (gui/argv.py) and never reimplements a command or passes --yes. Values
+        submitted back to the CLI must be the raw values, never display text.
+    - path: "native/**"
+      instructions: |
+        native/wlfilter mirrors src/appjail/wlproxy.py and native/termfilter mirrors the Python terminal filter:
+        a defect in one is very likely in the other; name both places.
+    - path: "docs/understand/**"
+      instructions: |
+        Concept pages keep the headings What it is, Why it matters, How appjail uses it, Connections, Limits,
+        References. A sentence stating a guarantee must name its exceptions or link to the Limits section that does;
+        check claims against the code in src/appjail.
+    - path: "docs/{reference,decisions}/**"
+      instructions: |
+        Reference pages must match the code exactly (commands, options, keys, defaults, exit statuses). Decision
+        pages record context, options, decision and consequences; check that the decision still matches the code.
+    - path: "docs/{develop/*-evidence.md,compositor-assessment/**}"
+      instructions: |
+        These are measurement records: check that conclusions follow from the data shown and that the commands
+        reproduce it; do not ask to rewrite past results.
+    - path: "tests/**"
+      instructions: |
+        Tests run in a qemu guest (tests/vm/). A test must fail when the behavior it names breaks: flag waits
+        without a bound, environment, umask or working-directory changes that are not restored, cleanup of things
+        the test did not create, and skips where a failure is due. Shared helpers live in tests/helpers.py and
+        tests/conftest.py.
+    - path: ".claude/hooks/**"
+      instructions: |
+        A guard rail for a coding agent on the host, not a sandbox: it must fail closed (deny or ask) on anything
+        it cannot prove read-only or confined; check option abbreviations, attached option values and shell
+        expansions.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CLAUDE.md"
+      - "docs/develop/source-tour.md"
+      - "docs/develop/writing-docs.md"

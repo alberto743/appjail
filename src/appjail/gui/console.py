@@ -3,7 +3,7 @@
 
 """The Console the GUI hands to the commands. It runs on a worker thread and never touches tkinter.
 
-Output and prompts go to a queue the Tk thread drains. A prompt blocks the worker until the Tk thread answers; a cancelled
+Output and prompts go to a queue the Tk thread drains. A prompt blocks the worker until the Tk thread answers; a canceled
 dialog (or a closing window) answers None, which aborts the command. Confirmations default to No.
 """
 
@@ -50,7 +50,7 @@ class GuiConsole(Console):
         self.events.put(("ask", req))
         answer = req.wait()
         if answer is None:
-            raise Abort("cancelled")
+            raise Abort("canceled")
         return answer
 
     def ask(self, prompt):

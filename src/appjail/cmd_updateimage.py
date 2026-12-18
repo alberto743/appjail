@@ -14,10 +14,11 @@ import shutil
 from dataclasses import replace
 from urllib.parse import urlsplit
 
-from . import history, manifest, store, updater
+from . import history, store, updater
 from .cmd_addimage import private_redirects
 from .console import INDENTED_LABEL, Abort, human_size
 from .errors import JailError
+from .fetcher import strong_etag
 from .imagesrc import (
     DEFAULT_MAX_MIB,
     check_appimage,
@@ -34,6 +35,7 @@ from .install import (
     NEED_SQUASHFS,
     check_record,
     finish_update,
+    save_manifest,
     show_change,
     show_quarantine,
     swap_in,
@@ -57,7 +59,7 @@ def confirm_installed_hash(run, expected):
     if expected is None or expected != m.sha256:
         return False
     if m.evidence_tier == 5:
-        manifest.dump(store.manifest_path(run.name), replace(m, evidence_tier=4))
+        save_manifest(run.name, m, replace(m, evidence_tier=4))
         history.record(f"tier {run.name} 5 -> 4 (--sha256 matches the installed file)")
         run.console.out("  --sha256 matches the installed file: evidence tier 5 → 4")
     else:
@@ -70,7 +72,7 @@ def install(run, staged, stage, record):
     name = run.name
     if not run.svc.extract_ok():
         raise Abort(NEED_SQUASHFS)
-    entries, size = swap_in(name, staged, stage, record, run.svc.extract, False)
+    entries, size = swap_in(name, staged, stage, record, run.svc.extract, False, expect=run.m)
     return finish_update(run, record, entries, size)
 
 
@@ -96,6 +98,7 @@ def update_file(run):
             raise Abort("the file changed while it was copied")
         digest = store.sha256_file(staged)
         if digest == m.sha256:
+            check_expected(digest, expected)  # a --sha256 that does not match the file is an error, not ignored
             if not confirm_installed_hash(run, expected):
                 console.out("  this is the installed file already")
             return "current"
@@ -139,6 +142,9 @@ def probe(run, pending):
         return which, res
     if res["status"] == "no-range":
         return "unknown", res
+    was, is_now = strong_etag(etag), strong_etag(res.get("etag"))
+    if was and is_now and was != is_now:  # the server says it is another file: samples that match do not outweigh that
+        return "new", res
     now = (res["size"], res["chunks"])
     if now == (m.fingerprint.size, m.fingerprint.chunks):
         return "installed", res
@@ -152,7 +158,7 @@ def refresh_validators(run, res):
     etag, modified = res.get("etag"), res.get("last_modified")
     f = run.m.fingerprint
     if (etag or modified) and (etag, modified) != (f.etag, f.last_modified):
-        manifest.dump(store.manifest_path(run.name), replace(run.m, fingerprint=replace(f, etag=etag, last_modified=modified)))
+        save_manifest(run.name, run.m, replace(run.m, fingerprint=replace(f, etag=etag, last_modified=modified)))
         history.record(f"validators {run.name}")  # otherwise `run` would report this as an edit made outside appjail
 
 
@@ -222,7 +228,7 @@ def update_url(run):
 def download_and_decide(run, pending, where, expected):
     """A full download: of a new candidate, or of the waiting one to compare it with what was recorded."""
     m, console = run.m, run.console
-    comparing = bool(pending) and where != "new"
+    comparing = bool(pending)  # a waiting candidate is compared, even when the server now calls the file "new"
     if not console.confirm(f"Download {'the candidate' if comparing else 'the file'} from {urlsplit(m.target).hostname} "
                            "in a network-only jail" + (" to compare it with the one recorded during the quarantine?" if comparing else "?")):
         return "declined"
@@ -237,6 +243,10 @@ def download_and_decide(run, pending, where, expected):
             console.warn(DOWNGRADE)
             return "blocked"
         if comparing and pending["sha256"] == digest:
+            updater.refresh_pending_validators(run.name, digest, info["etag"], info["last_modified"])
+            due = updater.quarantine_ends(updater.parse_stamp(pending["first_seen"]), run.args.quarantine)
+            if run.now < due:  # --verify confirms the candidate; it does not shorten its quarantine
+                return report_waiting(console, pending, due, "the download matches the recorded candidate")
             return conclude(run, stage, staged, digest, info, expected)
         if pending:
             console.warn(f"CHANGED DURING QUARANTINE: the file hashed {pending['sha256']} when first seen but is "
@@ -251,7 +261,7 @@ def start_quarantine(run, stage, staged, digest, info, expected):
     show_change(run.console, run.m, digest, tier, info["size"])
     updater.clear_pending(run.name)
     pending = updater.pending_image(run.name)
-    part = pending.with_name(pending.name + ".part")
+    part = stage / "pending.AppImage"  # this run's own copy, removed with its stage if anything fails
     shutil.copyfile(staged, part)
     os.replace(part, pending)  # a crash leaves no half-written pending image under its real name
     updater.record_url_candidate(run.name, version_of(digest), run.now, digest, fp, info["etag"], info["last_modified"])
