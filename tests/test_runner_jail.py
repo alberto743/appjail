@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import contextlib
 import json
 import os
 import shutil
@@ -117,22 +118,23 @@ def drive(tmp_path):
     sudo, loop devices and mkfs.vfat, as in the guests); FAT carries the labels and ownership options of real media."""
     user = runtimejail._user_name()
     mkfs = shutil.which("mkfs.vfat", path=os.environ["PATH"] + ":/usr/sbin")  # Debian keeps it out of an ordinary user's PATH
-    if not (shutil.which("sudo") and mkfs) or subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
+    if not (shutil.which("sudo") and mkfs) or subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=30).returncode:
         pytest.skip("needs passwordless sudo and mkfs.vfat to mount a drive under /run/media")
     image = tmp_path / "drive.img"
-    subprocess.run(["truncate", "-s", "20M", str(image)], check=True)
-    subprocess.run([mkfs, "-n", "PHOTOS", str(image)], check=True, capture_output=True)
+    subprocess.run(["truncate", "-s", "20M", str(image)], check=True, timeout=30)
+    subprocess.run([mkfs, "-n", "PHOTOS", str(image)], check=True, capture_output=True, timeout=30)
     mount = Path("/run/media") / user / f"PHOTOS-{os.getpid()}"
     assert not mount.exists(), f"{mount} is left from an earlier run: remove it"
     # only the directories this fixture creates are removed afterwards, deepest first, and only when empty
     created = [p for p in (mount, mount.parent, mount.parent.parent) if not p.exists()]
-    subprocess.run(["sudo", "install", "-d", "-o", str(os.getuid()), str(mount)], check=True)
+    subprocess.run(["sudo", "install", "-d", "-o", str(os.getuid()), str(mount)], check=True, timeout=30)
 
     def clean():
         for p in created:
-            subprocess.run(["sudo", "rmdir", str(p)], check=False, capture_output=True)
+            with contextlib.suppress(subprocess.TimeoutExpired):  # one that hangs does not keep the others
+                subprocess.run(["sudo", "rmdir", str(p)], check=False, capture_output=True, timeout=30)
 
-    mounted = subprocess.run(["sudo", "mount", "-o", f"loop,uid={os.getuid()},gid={os.getgid()}", str(image), str(mount)], capture_output=True)
+    mounted = subprocess.run(["sudo", "mount", "-o", f"loop,uid={os.getuid()},gid={os.getgid()}", str(image), str(mount)], capture_output=True, timeout=30)
     if mounted.returncode:
         clean()
         pytest.skip(f"cannot loop-mount a FAT image: {mounted.stderr.decode().strip()}")
@@ -140,7 +142,8 @@ def drive(tmp_path):
     try:
         yield mount
     finally:
-        subprocess.run(["sudo", "umount", str(mount)], check=False, capture_output=True)  # the test may have done it
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the test may have done it
+            subprocess.run(["sudo", "umount", str(mount)], check=False, capture_output=True, timeout=30)
         clean()
 
 
@@ -156,7 +159,7 @@ def test_a_drive_under_run_media_is_granted_to_its_own_user_and_nothing_else_of_
 
 @integration
 def test_the_directory_left_where_a_drive_was_is_not_granted(sandbox, runtime, drive):
-    subprocess.run(["sudo", "umount", str(drive)], check=True)  # the drive is gone; its mount point stays, part of /run
+    subprocess.run(["sudo", "umount", str(drive)], check=True, timeout=30)  # the drive is gone; its mount point stays
     with pytest.raises(RunError, match="is not a mounted volume"):
         run_in_jail(sandbox, runtime, dirs=(f"{drive}:rw",))
 

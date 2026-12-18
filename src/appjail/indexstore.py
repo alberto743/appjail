@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from . import catalog, manifest, store
 from .catalog import CatalogMissing, IndexProblem
 from .github import COMMIT_RE
+from .textsafe import clean
 
 BUILTIN = "appjail-db"
 BUILTIN_REPO = "alberto743/appjail-db"  # GitHub owner/repo of the reference catalog
@@ -87,8 +88,12 @@ def _registry():
 
 def _entry_problem(name, spec):
     if name == BUILTIN:
-        return (f"a source was added as '{BUILTIN}' before that became the built-in's name; it is skipped: "
-                f"`appjail index remove {BUILTIN}` drops it, and `appjail index add` adds it again under another name")
+        where = spec.get("location") if isinstance(spec, dict) else None
+        where = f" ({clean(where, 200)})" if isinstance(where, str) else ""
+        return (f"a source{where} was added as '{BUILTIN}' before that became the built-in's name; it and the "
+                f"built-in, which share a directory, are skipped until it is removed: `appjail index remove {BUILTIN}` "
+                f"drops it with the catalogs kept under that name, the next `appjail index update` fetches the "
+                f"built-in again, and `appjail index add` adds yours again under another name")
     if (not SOURCE_RE.fullmatch(name) or name.endswith(".json") or not isinstance(spec, dict)
             or spec.get("kind") not in EXTRA_KINDS or not isinstance(spec.get("location"), str)):
         return f"the registered index source {name!r} is malformed and is skipped (`appjail index remove` drops it)"
@@ -103,6 +108,8 @@ def sources():
         raw = _registry()
     except IndexProblem:
         return found
+    if BUILTIN in raw:  # its directory may hold that source's catalogs: none of them is served as the built-in's
+        del found[BUILTIN]
     for name in sorted(raw):
         if _entry_problem(name, raw[name]) is None:
             found[name] = Source(name, raw[name]["kind"], raw[name]["location"])
@@ -154,8 +161,9 @@ def _unregister(name):
         raise IndexProblem(f"unknown index source '{name}'")
     del raw[name]  # a malformed entry included: removing it is how it is fixed
     _save_registry(raw)
-    if name == BUILTIN:
-        return  # a source registered under the built-in's name: the directory is the built-in's own
+    if name == BUILTIN:  # a source registered under the built-in's name: what the shared directory holds may be its
+        shutil.rmtree(base() / name, ignore_errors=True)  # catalogs, so all goes and the built-in is fetched again
+        return
     try:
         check_name(name)
     except IndexProblem:
@@ -290,7 +298,12 @@ def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY)
         entry["commit"] = commit
     if not _path(name, entry).is_file():
         _write(_path(name, entry), text)
-    keep = cur if present and cur["sha256"] != digest else None  # only a catalog that is there can be rolled back to
+    # only a catalog that is there can be rolled back to: with the current one gone, the previous one stays the target
+    prev = state["previous"]
+    if present:
+        keep = cur if cur["sha256"] != digest else None
+    else:
+        keep = prev if prev and prev["sha256"] != digest and _path(name, prev).is_file() else None
     new = {"current": entry, "previous": keep}
     _write_state(directory, entry, keep)  # the commit point
     _prune(name, new)

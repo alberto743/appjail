@@ -285,6 +285,15 @@ def test_a_dot_dot_after_a_link_names_the_place_around_its_target(tmp_path, monk
     assert cli.files_from_args(["./notes.txt"], cwd=work) == (f"{work / 'notes.txt'}:ro",)  # no '..': kept as typed
 
 
+def test_a_link_target_named_like_a_mode_is_not_read_as_one(tmp_path):
+    (tmp_path / "actual").mkdir()
+    (tmp_path / "actual:rw").mkdir()
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "docs").symlink_to(tmp_path / "actual:rw")
+    with pytest.raises(Abort, match="':' in it cannot be granted"):  # not `actual`, read-write
+        permargs.dirs_from_args(["sub/../docs"], home=tmp_path, cwd=tmp_path)
+
+
 @pytest.mark.parametrize("spec", ["missing.txt", "."])
 def test_files_from_args_rejects_non_files(tmp_path, spec):
     with pytest.raises(cli.Abort, match="not a regular file"):

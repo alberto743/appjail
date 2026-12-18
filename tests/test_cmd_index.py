@@ -428,15 +428,29 @@ def test_an_unreadable_registry_leaves_the_built_in_and_is_never_overwritten():
 
 
 def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_until_removed():
-    indexstore.install(DB, catalog.dumps(BASE), NOW)  # the built-in's own catalog
-    spec = {"kind": "url", "location": "https://x.org/a"}  # what an appjail before 0.3 registered as appjail-db
+    # what an appjail before 0.3 left: a source registered as appjail-db, its catalog in the built-in's directory
+    indexstore.install(DB, catalog.dumps(cat(("custom", "not the built-in's", ""))), NOW)
+    spec = {"kind": "url", "location": "https://x.org/a"}
     (indexstore.base() / "sources.json").write_text(json.dumps({"sources": {DB: spec}}))
-    assert f"`appjail index remove {DB}` drops it" in indexstore.problems()[0]
-    assert indexstore.get(DB).kind == "repo"  # the built-in, not the registered entry
+    problem = indexstore.problems()[0]
+    assert f"`appjail index remove {DB}` drops it" in problem and "(https://x.org/a)" in problem
+    assert DB not in indexstore.sources() and indexstore.loaded() == []  # its catalog is not served as the built-in's
+    with pytest.raises(IndexProblem, match="no local index"):
+        index.search(["custom"])
     indexstore.unregister(DB)
-    assert indexstore.problems() == [] and indexstore.load(DB).revision == C1  # its catalogs are left alone
+    assert indexstore.problems() == [] and indexstore.load(DB) is None  # gone: the next update fetches the built-in
+    assert DB in indexstore.sources()
     with pytest.raises(IndexProblem, match="cannot be removed"):
         indexstore.unregister(DB)
+
+
+def test_fetching_a_missing_current_catalog_again_keeps_the_previous_one_to_roll_back_to():
+    indexstore.install(DB, catalog.dumps(BASE), NOW)
+    second = catalog.dumps(cat(("a", "b", "github:c/d"), revision=C2))
+    indexstore.install(DB, second, NOW)
+    (indexstore.base() / DB / f"{hashlib.sha256(second.encode()).hexdigest()}.json").unlink()
+    assert indexstore.install(DB, second, NOW) is True  # the missing file is written again
+    assert indexstore.previous(DB)["revision"] == C1 and indexstore.load(DB, "previous").revision == C1
 
 
 @pytest.mark.parametrize("name", ["sources.json", "x.json"])

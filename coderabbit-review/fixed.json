@@ -538,5 +538,70 @@
     "status": "fixed",
     "ref": "the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'",
     "note": "add deletes the marked entry an earlier app of the name left; open already deletes it with no app installed"
+  },
+  "PR49:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "portals --revoke-all for a removed app also forgets the remembered decisions; docs say so"
+  },
+  "PR49:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the decision no longer promises release notes: the errors and the Consequences say what to do"
+  },
+  "PR49:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the legacy appjail-db recovery is documented, and the warning names the source location"
+  },
+  "PR49:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "remove reports every cleanup failure (a note when the app has no portals now)"
+  },
+  "PR49:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "show was not a command: removed from the list"
+  },
+  "PR49:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "one command removes every refused grant"
+  },
+  "PR49:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "the command is built with shlex.join"
+  },
+  "PR49:8": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "--rm-dir resolves .. like --add-dir"
+  },
+  "PR49:9": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a legacy appjail-db entry skips the built-in too; removing it deletes the shared directory"
+  },
+  "PR49:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a resolved path with : is refused"
+  },
+  "PR49:11": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "a removed-app revoke takes the app lock and aborts if an app of the name was added"
+  },
+  "PR49:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "with the current file gone, a readable previous catalog stays the rollback target"
+  },
+  "PR49:13": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 3'",
+    "note": "every wait in the drive fixture is bounded"
   }
 }

@@ -43,7 +43,8 @@ restrict an app it recognizes as sandboxed, and only offer the dialogs its backe
   `--revoke-all`), through the portal itself, so the files disappear from the app's view at once. `remove` also tries to
   delete the app's grants and its remembered portal decisions, so a later app with the same name starts with none. This
   is best effort: when the portal services do not answer, the removal goes on and says which step failed, and
-  `appjail portals NAME` still works after the app is gone, to revoke what is left.
+  `appjail portals NAME` still works after the app is gone: `--revoke-all` then revokes the grants left and forgets the
+  remembered decisions, unless an app of that name was added meanwhile.
 
 ### The portals appjail knows
 

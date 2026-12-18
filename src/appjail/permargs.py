@@ -35,7 +35,11 @@ def resolved_dir(spec, home, cwd):
         return spec
     if path.startswith("~/"):
         path = os.path.join(str(home), path[2:])
-    return absolute(cwd, path) + mode
+    real = absolute(cwd, path)
+    if ":" in real:  # a link's target named like `x:rw` would be read as a mode, and select x
+        raise manifest.ManifestError(f"{real!r}: a directory path with ':' in it cannot be granted "
+                                     "(':' separates the mode)")
+    return real + mode
 
 
 def dirs_from_args(specs, home=None, cwd=None):

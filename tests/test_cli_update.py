@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import shlex
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -475,12 +476,27 @@ def test_a_grant_refused_since_it_was_saved_can_be_shown_and_removed(h):
     with pytest.raises(manifest.ManifestError, match="--rm-"):
         manifest.load(path)  # what a launch and an update read: refused, naming the way out
     shown = perms(h).text
-    assert "perms app --rm-dir ~/.ssh" in shown and "perms app --rm-dbus org.freedesktop.a11y.Manager" in shown
+    command = shown.split("this removes them: ")[1].splitlines()[0]
+    assert command == "appjail perms app --rm-dbus org.freedesktop.a11y.Manager --rm-dir '~/.ssh'"  # one, quoted
     with pytest.raises(manifest.ManifestError):
         perms(h, "--allow", "gpu")  # a save keeps every grant the policy refuses: none is saved
-    perms(h, "--rm-dir", "~/.ssh", "--rm-dbus", "org.freedesktop.a11y.Manager")
+    perms(h, *shlex.split(command)[3:])  # the printed command, as a shell splits it
     p = manifest.load(path).permissions
     assert p.dirs == () and p.dbus_filter == ()
+
+
+def test_a_folder_added_with_dot_dot_is_removed_the_same_way(h, monkeypatch, tmp_path):
+    path = installed(h)
+    home = tmp_path / "home"  # not the real one
+    monkeypatch.setenv("HOME", str(home))
+    work = home / "work"
+    work.mkdir(parents=True)
+    (home / "docs").mkdir()
+    monkeypatch.chdir(work)
+    perms(h, "--add-dir", "../docs")
+    assert manifest.load(path).permissions.dirs == ("~/docs",)
+    perms(h, "--rm-dir", "../docs")
+    assert manifest.load(path).permissions.dirs == ()
 
 
 def test_perms_declined_or_invalid_changes_nothing(h, tmp_path):
