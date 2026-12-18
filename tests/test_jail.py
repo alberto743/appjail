@@ -158,13 +158,21 @@ def test_the_trust_store_of_every_supported_system_is_bound_when_present(monkeyp
 
 
 @integration
-def test_a_helper_jail_reads_the_trust_store_and_not_the_private_keys(tmp_path):
+def test_a_helper_jail_reads_the_trust_store_and_not_the_private_keys():
     """Run on each guest: the CA bundle the system's OpenSSL uses is readable, the key folders are absent."""
-    out = tmp_path / "out"
-    out.mkdir()
-    script = ("import os, ssl; n = len(ssl.create_default_context().get_ca_certs()) or "
-              "len(ssl.create_default_context(cafile=ssl.get_default_verify_paths().cafile).get_ca_certs()); "
-              "print(n, any(os.path.exists(p) for p in ('/etc/ssl/private', '/etc/pki/tls/private')))")
+    # every file of the default locations OpenSSL names, loaded one by one (a directory's certificates are otherwise
+    # only loaded when a peer needs them, so get_ca_certs() of a default context lists none on Fedora)
+    script = ("import os, ssl\n"
+              "p = ssl.get_default_verify_paths()\n"
+              "d = p.openssl_capath\n"
+              "files = [p.openssl_cafile] + ([os.path.join(d, n) for n in os.listdir(d)] if os.path.isdir(d) else [])\n"
+              "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\n"
+              "for f in files:\n"
+              "    try:\n"
+              "        ctx.load_verify_locations(cafile=f)\n"
+              "    except (OSError, ssl.SSLError):\n"
+              "        pass\n"
+              "print(len(ctx.get_ca_certs()), any(os.path.exists(k) for k in ('/etc/ssl/private', '/etc/pki/tls/private')))")
     argv = (["bwrap"] + jail.common_args() + jail.etc_args()
             + ["--", "/usr/bin/python3", "-I", "-c", script])
     r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
