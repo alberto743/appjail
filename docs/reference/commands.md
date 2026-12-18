@@ -173,7 +173,7 @@ registers the granted `schemes` that the app's own entry declares.
 | Command | Effect |
 |---|---|
 | `appjail index add NAME --url URL` or `--file FILE` | add a catalog source (an https URL, or a local file); `--allow-private-redirects` with `--url` |
-| `appjail index remove NAME` | remove a source you added (`appjail-db` cannot be removed) |
+| `appjail index remove NAME` | remove a source you added (`appjail-db` cannot be removed; a source an appjail before 0.3 let you register under that name can) |
 | `appjail index update [NAME] [--commit COMMIT] [--allow-private-redirects]` | refresh one source or all; `--commit` (40 hex digits, `appjail-db` only) fetches that commit |
 | `appjail index rollback [NAME]` | go back to the previous catalog of a source (default `appjail-db`); can itself be rolled back |
 | `appjail index status [--json]` | the sources, their revisions, commits and update times |

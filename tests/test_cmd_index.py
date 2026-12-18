@@ -427,16 +427,16 @@ def test_an_unreadable_registry_leaves_the_built_in_and_is_never_overwritten():
     assert (indexstore.base() / "sources.json").read_text() == "{"
 
 
-def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_renamed_with_its_catalog():
-    mine = catalog.dumps(cat(("a", "b", "github:c/d"), revision="mine"))
-    indexstore.install(DB, mine, NOW)  # what an appjail before 0.3 stored for a source the user named appjail-db
-    spec = {"kind": "url", "location": "https://x.org/a"}
+def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_until_removed():
+    indexstore.install(DB, catalog.dumps(BASE), NOW)  # the built-in's own catalog
+    spec = {"kind": "url", "location": "https://x.org/a"}  # what an appjail before 0.3 registered as appjail-db
     (indexstore.base() / "sources.json").write_text(json.dumps({"sources": {DB: spec}}))
-    assert "before that became the built-in's name" in indexstore.problems()[0]
-    assert indexstore.sweep() == [(f"the index source you added as '{DB}' is now '{DB}-old': '{DB}' is the built-in "
-                                   "source's name")]
-    assert indexstore.get(f"{DB}-old").location == spec["location"] and indexstore.load(f"{DB}-old").revision == "mine"
-    assert indexstore.current(DB) is None and indexstore.problems() == []
+    assert f"`appjail index remove {DB}` drops it" in indexstore.problems()[0]
+    assert indexstore.get(DB).kind == "repo"  # the built-in, not the registered entry
+    indexstore.unregister(DB)
+    assert indexstore.problems() == [] and indexstore.load(DB).revision == C1  # its catalogs are left alone
+    with pytest.raises(IndexProblem, match="cannot be removed"):
+        indexstore.unregister(DB)
 
 
 @pytest.mark.parametrize("name", ["sources.json", "x.json"])
@@ -515,21 +515,32 @@ def test_a_crash_while_rolling_back_leaves_both_catalogs(monkeypatch):
     assert indexstore.load(DB).revision == "x" and indexstore.load(DB, "previous").revision == C1
 
 
-def test_an_older_layout_is_moved_and_an_interrupted_install_of_it_keeps_what_was_committed():
-    # an older appjail wrote previous.json (a copy of current), then current.json, then the state: cut before the state
-    old, new = catalog.dumps(BASE), catalog.dumps(cat(("a", "b", "github:c/d"), revision="x"))
-    sha = hashlib.sha256
+def test_an_earlier_layout_is_not_read_and_the_next_update_fetches_the_catalog_again():
+    # an earlier appjail kept current.json and previous.json; this one reads neither (no compatibility before 1.0)
+    old = catalog.dumps(BASE)
     directory = indexstore.base() / DB
     directory.mkdir(parents=True)
-    entry = {"sha256": sha(old.encode()).hexdigest(), "revision": C1, "updated": "2026-10-01T00:00:00Z"}
+    entry = {"sha256": hashlib.sha256(old.encode()).hexdigest(), "revision": C1, "updated": "2026-10-01T00:00:00Z"}
     (directory / "state.json").write_text(json.dumps({"current": entry, "previous": None}))
-    (directory / "previous.json").write_text(old)
-    (directory / "current.json").write_text(new)  # never committed
-    assert indexstore.load(DB, "previous") is None
-    assert indexstore.load(DB).revision == C1  # read before any move: the committed catalog, not current.json
-    assert indexstore.install(DB, catalog.dumps(cat(("e", "f", "github:g/h"), revision="y")), NOW) is True
-    assert indexstore.load(DB, "previous").revision == C1  # the committed catalog, not the uncommitted one
-    assert not (directory / "current.json").exists() and not (directory / "previous.json").exists()
+    (directory / "current.json").write_text(old)
+    with pytest.raises(catalog.CatalogMissing, match="`appjail index update appjail-db` fetches it again"):
+        indexstore.load(DB)
+    assert indexstore.install(DB, old, NOW) is True  # the same catalog, fetched again: written, nothing kept to roll back to
+    assert indexstore.load(DB).revision == C1 and indexstore.previous(DB) is None
+    assert sorted(p.name for p in directory.iterdir()) == sorted([f"{entry['sha256']}.json", "state.json"])
+
+
+def test_update_over_an_earlier_layout_installs_with_nothing_to_compare():
+    old = catalog.dumps(BASE)
+    directory = indexstore.base() / DB
+    directory.mkdir(parents=True)
+    entry = {"sha256": hashlib.sha256(old.encode()).hexdigest(), "revision": C1, "updated": "2026-10-01T00:00:00Z"}
+    (directory / "state.json").write_text(json.dumps({"current": entry, "previous": None}))
+    (directory / "current.json").write_text(old)
+    new = cat(("a", "b", "github:c/d"), revision=C2)
+    console, code = update_db(new, C2)
+    assert code == 0 and "There is no previous catalog to compare with." in console.text
+    assert indexstore.load(DB).revision == C2 and not (directory / "current.json").exists()
 
 
 def test_state_without_its_fields_is_a_clean_error():

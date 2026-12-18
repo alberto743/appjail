@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (358 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (353 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,7 +25,7 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 38 findings
+## P1: 37 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
@@ -66,7 +66,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/cmd_updateimage.py:107` `PR4:15`: A plain file update can replace a tier 4 app after a concurrent promotion.
   - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy.
 
-### jail, grants and proxies (13)
+### jail, grants and proxies (12)
 
 - **Major** `src/appjail/wlproxy.py:509` `PR34:9`: Close received descriptors when filtering fails.
   - wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak.
@@ -78,8 +78,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - check_owners adds owned names to granted only when they are not in dbus_filter, while rules still emits --own for them, so the shared-owner check can be skipped for a name granted both ways.
 - **Major** `src/appjail/fetcher.py:157` `PR4:22`: Scope `304` responses to the resource that supplied the validator.
   - check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag.
-- **Major** `src/appjail/manifest.py:163` `PR6:17`: Upgrading makes existing app manifests unloadable.
-  - manifest.loads rejects a source without a kind prefix; manifests of earlier releases (source = "owner/repo") fail to load, with no migration. Only upgrades from before v0.2 are affected.
 - **Major** `src/appjail/wlproxy.py:416` `PR34:8`: A full compositor backlog can stall the whole proxy loop.
   - wlproxy creates the upstream socket in blocking mode and connect()s before setblocking(False), so a full compositor backlog blocks the proxy loop.
 - **Minor** `src/appjail/wlproxy.py:198` `PR36:33`: Reject a reused object ID before `_track` changes the recorded type.
@@ -120,7 +118,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Trivial** (review-summary note) `PR18:12`: grants._removable_media judges the path only, never whether anything is mounted there.
   - grants._removable_media judges the path only, never whether anything is mounted there.
 
-## P2: 90 findings
+## P2: 86 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -265,7 +263,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/jail.py:215` `PR1:12`: Check the watched directory when the child exits.
   - supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs.
 
-### state, races and rollback (review-summary notes) (30)
+### state, races and rollback (review-summary notes) (26)
 
 - **Major** (review-summary note) `PR5:8`: Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
   - Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
@@ -281,12 +279,8 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer source is cut.
 - **Minor** (review-summary note) `PR15:2`: XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
   - XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
-- **Minor** (review-summary note) `PR15:3`: manifest.dumps writes display_size whenever it is not the default, whatever the display mode.
-  - manifest.dumps writes display_size whenever it is not the default, whatever the display mode.
 - **Minor** (review-summary note) `PR30:54`: relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
   - relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
-- **Minor** (review-summary note) `PR17:123`: manifest.SCHEMA_VERSION has been 1 since the project's first commit, the unknown-key check (_unknown) rejects 
-  - manifest.SCHEMA_VERSION has been 1 since the project's first commit, the unknown-key check (_unknown) rejects any key a reader does not know, and the writer emits mic, camera, audio_mode and linger when set; git log shows each add… Also: PR12:6, PR18:14 same schema issue
 - **Minor** (review-summary note) `PR24:15`: updater.py unlinks the shared image .part file of an app when a new attempt starts.
   - updater.py unlinks the shared image .part file of an app when a new attempt starts.
 - **Trivial** (review-summary note) `PR35:20`: treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock
@@ -307,16 +301,12 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back.
 - **Trivial** (review-summary note) `PR11:6`: cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catche
   - cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError.
-- **Trivial** (review-summary note) `PR12:6`: Same verified cause: linger was added after schema 1 was fixed, the writer emits linger = true, and an older r
-  - Same verified cause: linger was added after schema 1 was fixed, the writer emits linger = true, and an older reader rejects the unknown key.
 - **Trivial** (review-summary note) `PR12:7`: indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no r
   - indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no repair path.
 - **Trivial** (review-summary note) `PR14:5`: _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fie
   - _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft.
 - **Trivial** (review-summary note) `PR16:12`: bump_tools treats a remote branch found by ls-remote as an existing proposal.
   - bump_tools treats a remote branch found by ls-remote as an existing proposal.
-- **Trivial** (review-summary note) `PR18:14`: Same verified cause: the [env] table was added to schema 1 without a bump, and an older reader rejects the key
-  - Same verified cause: the [env] table was added to schema 1 without a bump, and an older reader rejects the key.
 - **Trivial** (review-summary note) `PR31:7`: The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy i
   - The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy is set, so it is not postponed.
 - **Trivial** (review-summary note) `PR31:8`: gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after th
@@ -816,12 +806,13 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 60 findings
+## Closed: 65 findings
 
 | Status | Count |
 |---|---|
 | fixed | 56 |
 | limit | 4 |
+| wontfix | 5 |
 
 - `PR34:6` `src/appjail/runner.py:115`: fixed, a193df9
 - `PR34:20` `.claude/hooks/host_exec_guard.py:430`: fixed, c6f5f92
@@ -846,6 +837,7 @@ Test, tooling and development-documentation hygiene.
 - `PR4:21` `src/appjail/fetcher.py:152`: fixed, ee0f3b7
 - `PR4:23` `src/appjail/fetcher.py:174`: fixed, ee0f3b7
 - `PR6:15` `src/appjail/indexstore.py:100`: fixed, 1037795
+- `PR6:17` `src/appjail/manifest.py:163`: wontfix, docs/decisions/project/compatibility.md
 - `PR1:4` `src/appjail/cmd_update.py:107`: fixed, 6a6f552
 - `PR1:6` `src/appjail/cmd_update.py:123`: fixed, a193df9
 - `PR35:11` `src/appjail/treecheck.py:44`: fixed, a193df9
@@ -878,9 +870,13 @@ Test, tooling and development-documentation hygiene.
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR8:18` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR15:3` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:10` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
+- `PR17:123` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
 - `PR12:5` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR12:6` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR18:13` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR18:14` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 

@@ -16,14 +16,13 @@ Only the current and the previous catalog are kept. The index only feeds `search
 
 import hashlib
 import json
-import os
 import re
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from . import catalog, manifest, store
-from .catalog import IndexProblem
+from .catalog import CatalogMissing, IndexProblem
 from .github import COMMIT_RE
 
 BUILTIN = "appjail-db"
@@ -34,7 +33,6 @@ OPTIONAL_FIELDS = ("commit",)  # the appjail-db commit a catalog was fetched at
 SOURCE_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
 SHA_RE = re.compile(r"[0-9a-f]{64}")
 EXTRA_KINDS = ("url", "file")  # what `index add` registers; `repo` is the built-in
-LEGACY = ("current", "previous")  # an older appjail kept <name>/current.json and previous.json, moved on the next change
 ANY = object()  # install(expect=ANY): whatever is current
 
 
@@ -89,8 +87,8 @@ def _registry():
 
 def _entry_problem(name, spec):
     if name == BUILTIN:
-        return (f"a source was added as '{BUILTIN}' before that became the built-in's name; it is skipped until "
-                "`appjail index update` renames it")
+        return (f"a source was added as '{BUILTIN}' before that became the built-in's name; it is skipped: "
+                f"`appjail index remove {BUILTIN}` drops it, and `appjail index add` adds it again under another name")
     if (not SOURCE_RE.fullmatch(name) or name.endswith(".json") or not isinstance(spec, dict)
             or spec.get("kind") not in EXTRA_KINDS or not isinstance(spec.get("location"), str)):
         return f"the registered index source {name!r} is malformed and is skipped (`appjail index remove` drops it)"
@@ -149,13 +147,15 @@ def _register(source):
 
 
 def _unregister(name):
-    if name == BUILTIN:
-        raise IndexProblem("the built-in source cannot be removed")
     raw = _registry()
+    if name == BUILTIN and name not in raw:
+        raise IndexProblem("the built-in source cannot be removed")
     if name not in raw:
         raise IndexProblem(f"unknown index source '{name}'")
     del raw[name]  # a malformed entry included: removing it is how it is fixed
     _save_registry(raw)
+    if name == BUILTIN:
+        return  # a source registered under the built-in's name: the directory is the built-in's own
     try:
         check_name(name)
     except IndexProblem:
@@ -182,31 +182,6 @@ def add_source(source, text, now=None):
         except BaseException:
             _unregister(source.name)
             raise
-
-
-def _migrate_registry():
-    """Rename a source an appjail before 0.3 let you add as 'appjail-db', with its catalogs, so the built-in can have
-    the name. Returns what was done, one sentence each. Call it under index_lock()."""
-    try:
-        raw = _registry()
-    except IndexProblem:
-        return []
-    if BUILTIN not in raw:
-        return []
-    n, new = 1, f"{BUILTIN}-old"
-    while new in raw or (base() / new).exists():
-        n += 1
-        new = f"{BUILTIN}-old-{n}"
-    raw[new] = raw.pop(BUILTIN)
-    old_dir = base() / BUILTIN
-    try:
-        cur = _state(BUILTIN)["current"]
-    except IndexProblem:
-        cur = None
-    if old_dir.is_dir() and not (cur and cur.get("commit")):  # the built-in records a commit; this is the old source's
-        os.replace(old_dir, base() / new)
-    _save_registry(raw)
-    return [f"the index source you added as '{BUILTIN}' is now '{new}': '{BUILTIN}' is the built-in source's name"]
 
 
 # -- snapshots ------------------------------------------------------------------------------------
@@ -250,21 +225,16 @@ def load(name, which="current"):
         entry = _state(name)[which]
         if entry is None:
             return None
-        # then an older appjail's layout, until the next change moves it: only a file whose content the state names
-        # (an interrupted older install left an uncommitted current.json)
-        legacy = [base() / name / f"{w}.json" for w in LEGACY]
-        for path in (_path(name, entry), *legacy):
-            try:
-                text = path.read_text(encoding="utf-8")
-            except FileNotFoundError:
-                continue
-            except OSError as e:
-                raise IndexProblem(f"cannot read {path}: {e}") from e
-            if path in legacy and hashlib.sha256(text.encode("utf-8")).hexdigest() != entry["sha256"]:
-                continue
-            return catalog.parse(text)
-    raise IndexProblem(f"the {which} catalog of index source '{name}' is missing; "
-                       f"`appjail index update {name}` fetches it again")
+        path = _path(name, entry)
+        try:
+            return catalog.parse(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            raise IndexProblem(f"cannot read {path}: {e}") from e
+    # deleted, or kept in the layout of an earlier appjail, which this one does not read (no compatibility before 1.0)
+    raise CatalogMissing(f"the {which} catalog of index source '{name}' is missing; "
+                         f"`appjail index update {name}` fetches it again")
 
 
 def loaded():
@@ -285,45 +255,12 @@ def _write_state(directory, current, previous):
 
 
 def _prune(name, state):
-    """Remove the catalogs the state no longer names, after it was written."""
-    keep = {f"{e['sha256']}.json" for e in state.values() if e}
+    """Remove every file of the source that the state no longer names, after it was written (an earlier appjail's
+    files included)."""
+    keep = {"state.json"} | {f"{e['sha256']}.json" for e in state.values() if e}
     for path in (base() / name).glob("*.json"):
-        if SHA_RE.fullmatch(path.stem) and path.name not in keep:
+        if path.name not in keep:
             path.unlink(missing_ok=True)
-
-
-def _migrate_layout(name):
-    """Move an older appjail's current.json and previous.json to the files named after their hash. Each is kept only
-    if the state names its content: an older appjail interrupted between its writes left files the state does not
-    describe, and the state is what was committed. Call it under index_lock()."""
-    directory = base() / name
-    legacy = [directory / f"{which}.json" for which in LEGACY]
-    if not any(p.is_file() for p in legacy):
-        return
-    state = _state(name)
-    texts = {}
-    for path in legacy:
-        try:
-            text = path.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            continue
-        except (OSError, UnicodeDecodeError) as e:
-            raise IndexProblem(f"cannot read {path}: {e}") from e
-        texts[hashlib.sha256(text.encode("utf-8")).hexdigest()] = text
-    fixed = {}
-    for which, entry in state.items():
-        if entry and entry["sha256"] in texts:
-            if not _path(name, entry).is_file():
-                _write(_path(name, entry), texts[entry["sha256"]])
-            fixed[which] = entry
-        else:
-            fixed[which] = entry if entry and _path(name, entry).is_file() else None
-    if fixed["current"] is None and fixed["previous"] is not None:
-        fixed = {"current": fixed["previous"], "previous": None}
-    if fixed != state:
-        _write_state(directory, fixed["current"], fixed["previous"])
-    for path in legacy:
-        path.unlink(missing_ok=True)
 
 
 def install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY):
@@ -335,14 +272,14 @@ def install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY):
 
 
 def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY):
-    _migrate_layout(name)
     digest = digest or hashlib.sha256(text.encode("utf-8")).hexdigest()
     state = _state(name)
     cur = state["current"]
     if expect is not ANY and (cur["sha256"] if cur else None) != expect:
         raise IndexProblem(f"index source '{name}' was changed by another appjail command while its review was shown; "
                            "nothing was installed: run the update again to review against the new catalog")
-    if cur and cur["sha256"] == digest:
+    present = cur is not None and _path(name, cur).is_file()  # a state can name a file that is gone: fetched again
+    if present and cur["sha256"] == digest:
         if commit and cur.get("commit") != commit:  # the same catalog at another commit: record where it now is
             _write_state(base() / name, {**cur, "commit": commit}, state["previous"])
         return False
@@ -353,8 +290,9 @@ def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY)
         entry["commit"] = commit
     if not _path(name, entry).is_file():
         _write(_path(name, entry), text)
-    new = {"current": entry, "previous": cur}
-    _write_state(directory, entry, cur)  # the commit point
+    keep = cur if present and cur["sha256"] != digest else None  # only a catalog that is there can be rolled back to
+    new = {"current": entry, "previous": keep}
+    _write_state(directory, entry, keep)  # the commit point
     _prune(name, new)
     return True
 
@@ -363,7 +301,6 @@ def rollback(name):
     """Swap the current and previous catalogs (so it can be undone): one write of the state. Returns (from entry,
     to entry)."""
     with store.index_lock():
-        _migrate_layout(name)
         state = _state(name)
         if not state["previous"] or not _path(name, state["previous"]).is_file():
             raise IndexProblem(f"index source '{name}' has no previous catalog to roll back to")
@@ -372,14 +309,12 @@ def rollback(name):
 
 
 def sweep():
-    """Rename a source that holds the built-in's name, and remove the temp files an interrupted change left behind
-    (none can be in progress: every change holds the lock). Returns what was renamed, one sentence each."""
+    """Remove the temp files an interrupted change left behind (none can be in progress: every change holds the
+    lock)."""
     with store.index_lock():
-        notices = _migrate_registry()
         root = base()
         for stale in list(root.glob(".*.tmp")) + list(root.glob("*/.*.tmp")):
             stale.unlink(missing_ok=True)
-        return notices
 
 
 # -- review ---------------------------------------------------------------------------------------

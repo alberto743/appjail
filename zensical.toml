@@ -146,6 +146,7 @@ nav = [
       "decisions/project/workflows.md",
       "decisions/project/release-notes.md",
       "decisions/project/commit-hygiene.md",
+      "decisions/project/compatibility.md",
       "decisions/project/code-review.md",
       "decisions/project/related-projects.md",
       "decisions/project/flatpak-comparison.md",

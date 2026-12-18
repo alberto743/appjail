@@ -36,6 +36,10 @@ class IndexProblem(Exception):
     """A catalog or index operation cannot proceed; the message says why."""
 
 
+class CatalogMissing(IndexProblem):
+    """The state of a source names a catalog file that is not there; `index update` fetches it again."""
+
+
 HOST_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
 SEGMENT_RE = re.compile(r"(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}")
 CODEBERG_HOST = "codeberg.org"

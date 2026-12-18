@@ -408,5 +408,30 @@
     "status": "fixed",
     "ref": "the commit 'Keep a grant refused since it was saved removable'",
     "note": "lenient load for perms, list, show, remove and the window; --rm-dir skips the policy check; launch, update and saves stay strict"
+  },
+  "PR12:6": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR17:123": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR18:14": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR15:3": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
+  },
+  "PR6:17": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "no compatibility promise before 1.0 (maintainer decision, 2026-12-17): a downgrade needs the older state; older formats are not migrated"
   }
 }
