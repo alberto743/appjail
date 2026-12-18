@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (334 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (332 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,7 +25,7 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 26 findings
+## P1: 24 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
@@ -77,7 +77,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/relay.py:92` `PR30:30`: Preserve accepted link bytes when decoding the FIFO.
   - relay decodes FIFO lines with decode("utf-8", "replace") while send encodes with surrogateescape.
 
-### state, races and rollback (review-summary notes) (8)
+### state, races and rollback (review-summary notes) (6)
 
 - **Minor** (review-summary note) `PR35:16`: runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive
   - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
@@ -89,10 +89,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - The same revoke step in cmd_apps can fail and remove still deletes the manifest.
 - **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
   - indexstore replaces current.json and state.json in two writes with no lock.
-- **Minor** (review-summary note) `PR30:53`: cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a
-  - cmd_open validates links against the schemes it loaded, and runner.launch loads the manifest again later, so a revoke in between is not seen.
-- **Minor** (review-summary note) `PR4:29`: desktop entries are matched by the X-Appjail-App marker with the app name only.
-  - desktop entries are matched by the X-Appjail-App marker with the app name only.
 - **Minor** (review-summary note) `PR24:14`: store.refuse_if_running measures the launcher lock, as the finding describes.
   - store.refuse_if_running measures the launcher lock, as the finding describes.
 
@@ -768,11 +764,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 84 findings
+## Closed: 86 findings
 
 | Status | Count |
 |---|---|
-| fixed | 75 |
+| fixed | 77 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -852,6 +848,8 @@ Test, tooling and development-documentation hygiene.
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:10` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR18:11` (review-summary note): fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR30:53` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
+- `PR4:29` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
 - `PR17:123` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR18:16` `docs/decisions/isolation/refused-paths.md:14`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92

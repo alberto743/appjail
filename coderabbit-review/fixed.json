@@ -528,5 +528,15 @@
     "status": "fixed",
     "ref": "the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'",
     "note": "a .. is resolved with realpath; normalize_dir refuses an unresolved one"
+  },
+  "PR30:53": {
+    "status": "fixed",
+    "ref": "the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'",
+    "note": "runner.launch re-checks links against the manifest it launches with"
+  },
+  "PR4:29": {
+    "status": "fixed",
+    "ref": "the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'",
+    "note": "add deletes the marked entry an earlier app of the name left; open already deletes it with no app installed"
   }
 }

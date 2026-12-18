@@ -84,7 +84,7 @@ def cmd_open(args, files, console):
         if links and not specs and relay.send(name, links):
             console.out(f"Sent {len(links)} link{'s' * (len(links) > 1)} to the running {name}.")
             return 0
-        return runner.launch(name, links, say=console.out, warn=console.warn, extra_files=tuple(specs))
+        return runner.launch(name, links=tuple(links), say=console.out, warn=console.warn, extra_files=tuple(specs))
     except (Abort, JailError, RunError, manifest.ManifestError) as e:
         notify(str(e))
         raise

@@ -11,7 +11,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from appjail import appimage, cli, github, install, manifest, store, treecheck, updater
+from appjail import (
+    appimage,
+    cli,
+    desktop,
+    github,
+    install,
+    manifest,
+    store,
+    treecheck,
+    updater,
+)
 from appjail.cli import Abort
 from appjail.services import Services
 
@@ -439,6 +449,15 @@ def test_a_new_app_is_not_installed_over_one_added_meanwhile(h):
     installed(h)
     with pytest.raises(Abort, match="changed by another appjail command"):
         install.check_unchanged("app", None)
+
+
+def test_a_new_app_does_not_inherit_the_menu_entry_left_by_an_earlier_one(h):
+    """An entry of a removed app opens files read-write: an app added later under its name must not get those files."""
+    for name in ("app", "other"):
+        desktop.write_entry(name, desktop.build_entry(name, {}, ["text/plain"], rw=True, argv=["/x/appjail"]))
+    h.add()
+    assert desktop.marker_of(desktop.entry_path("app")) is None
+    assert desktop.marker_of(desktop.entry_path("other")) == "other"  # only the entry of the name added
 
 
 def refused_grants(path):

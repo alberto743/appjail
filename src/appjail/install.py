@@ -138,6 +138,10 @@ def swap_in(name, staged, stage, record, extract, fallback, *, expect):
         check_unchanged(name, expect)
         if store.app_dir(name).exists():
             store.refuse_if_running(name)
+        if expect is None:
+            # a menu entry left by an earlier app of this name (removed outside appjail) carries what you allowed that
+            # app: files opened read-write, the links it handled. A new app starts without it.
+            desktop.remove(name)
         return _swap_in(name, staged, stage, record, extract, fallback)
 
 

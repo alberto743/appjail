@@ -14,7 +14,7 @@ from .helpers import Script
 def launched(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     calls = []
-    monkeypatch.setattr(runner, "launch", lambda name, args, **kw: calls.append((name, list(args), kw)) or 0)
+    monkeypatch.setattr(runner, "launch", lambda name, args=(), **kw: calls.append((name, [*kw.get("links", ()), *args], kw)) or 0)
     notes = []
     monkeypatch.setattr(cmd_open, "notify", notes.append)
     return calls, notes

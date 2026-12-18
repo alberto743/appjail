@@ -756,7 +756,7 @@ def test_appjail_open_sends_to_a_running_app_and_starts_one_otherwise(sandbox, r
     install(sandbox, schemes=("gemini",), display="none")
     home = store.home_path("app")
     env = {"XDG_RUNTIME_DIR": str(runtime), "LANG": "C.UTF-8", "WAYLAND_DISPLAY": "wayland-test"}
-    monkeypatch.setattr(runner, "launch", lambda name, args, **kw: LAUNCH(
+    monkeypatch.setattr(runner, "launch", lambda name, args=(), **kw: LAUNCH(
         name, args, host_env=env, extract=AppRunTree(ONCE), **kw))
     ns = argparse.Namespace(app="app", rw=False)
     console = Console()
