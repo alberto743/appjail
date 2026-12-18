@@ -130,7 +130,9 @@ def warn_new_grants(console, old, new):
     for risky, text in RISKY_GRANTS:
         if getattr(new, risky) and not getattr(old, risky):
             console.warn(f"this grants {text}")
-    if new.audio and new.audio_mode == "pulse" and not new.mic and not (old.audio and old.audio_mode == "pulse"):
+    # told whenever a change leads to it (a `--deny mic` in pulse mode too: it saves mic = no, and capture stays)
+    if (new.audio and new.audio_mode == "pulse" and not new.mic
+            and not (old.audio and old.audio_mode == "pulse" and not old.mic)):
         console.warn("audio in pulse mode uses the host's Pulse socket, which also lets the app record from the microphone; "
                      "that cannot be denied in this mode, and the server can be told to create files and listeners in your name "
                      "and, if it is PulseAudio itself, to load the app's own code (appjail refuses the socket then)")

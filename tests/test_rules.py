@@ -100,8 +100,6 @@ def test_no_normpath_before_binding():
 
 # Checks fail closed: text from /proc (process names, socket paths) is not UTF-8 by contract.
 PROC_TEXT_KNOWN = {
-    ("audiomode.py", "_holders"),            # PR17:1 also-check
-    ("audiomode.py", "host_server"),         # PR17:1
     ("linger.py:SUPERVISOR", "stat"),        # same class: a process name that is not UTF-8 ends the supervisor
 }
 

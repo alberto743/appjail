@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (346 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (340 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,7 +25,7 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 34 findings
+## P1: 30 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
@@ -36,10 +36,8 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/catalog.py:129` `PR5:1`: Do not truncate source identifiers before validation.
   - catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text.
 
-### commands and desktop integration (7)
+### commands and desktop integration (6)
 
-- **Major** `src/appjail/permargs.py:101` `PR17:9`: `perms --deny mic` saves a pulse-mode app without disclosing that capture stays available.
-  - Same code as PR17:67: the warning is skipped when the app was already in pulse mode.
 - **Major** `src/appjail/history.py:55` `PR1:33`: Keep unrelated manifest edits out of AppJail's history commits.
   - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
 - **Major** `src/appjail/cmd_open.py:22` `PR6:6`: Preserve the selected file when resolving symlinks.
@@ -62,16 +60,10 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/cmd_updateimage.py:107` `PR4:15`: A plain file update can replace a tier 4 app after a concurrent promotion.
   - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy.
 
-### jail, grants and proxies (12)
+### jail, grants and proxies (9)
 
 - **Major** `src/appjail/wlproxy.py:509` `PR34:9`: Close received descriptors when filtering fails.
   - wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak.
-- **Major** `src/appjail/dbusproxy.py:151` `PR17:6`: Owner lookup errors make the launch check fail open.
-  - bus_owners treats any non-zero GetNameOwner exit as no owner (found = [] when returncode != 0), including a timeout or error reply.
-- **Major** `src/appjail/audiomode.py:54` `PR17:1`: Parse the Unix socket table without strict text decoding.
-  - host_server reads /proc/net/unix with read_text() (strict UTF-8) and catches only OSError; UnicodeDecodeError would propagate.
-- **Major** `src/appjail/dbusproxy.py:163` `PR17:7`: Owned names that also appear in `dbus_filter` skip the shared-owner check.
-  - check_owners adds owned names to granted only when they are not in dbus_filter, while rules still emits --own for them, so the shared-owner check can be skipped for a name granted both ways.
 - **Major** `src/appjail/fetcher.py:157` `PR4:22`: Scope `304` responses to the resource that supplied the validator.
   - check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag.
 - **Major** `src/appjail/wlproxy.py:416` `PR34:8`: A full compositor backlog can stall the whole proxy loop.
@@ -112,7 +104,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Trivial** (review-summary note) `PR18:12`: grants._removable_media judges the path only, never whether anything is mounted there.
   - grants._removable_media judges the path only, never whether anything is mounted there.
 
-## P2: 86 findings
+## P2: 84 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -234,7 +226,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/cmd_add.py:191` `PR4:3`: An unwritable applications directory makes `add --desktop` report a failed add after the app is installed.
   - install_entry converts only DesktopError, so an OSError while writing the menu entry makes add --desktop report failure after the app is installed (same as PR33:0).
 
-### jail, grants and proxies (10)
+### jail, grants and proxies (8)
 
 - **Minor** `src/appjail/wayland.py:473` `PR34:7`: Close `ready_r` when startup fails.
   - wayland.Proxy start allocates ready_r after the listener and pipe, and only the select block closes it; an exception from seccomp.open_fd or argument building before that leaks it.
@@ -246,14 +238,10 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - relay.serving closes its FIFO descriptor and unlinks the path without the acquisition lock.
 - **Minor** `src/appjail/audiojail.py:231` `PR17:0`: The final audio check can accept a graph after the Pulse socket is gone.
   - _look_again accepts a graph when the wanted nodes are present and does not look at the sockets again, which _wait_until_up required.
-- **Minor** `src/appjail/audiomode.py:108` `PR17:3`: Explicit `audio_mode = pulse` with no Pulse socket gives silent no sound.
-  - resolve returns (PULSE, None) when usable_pulse finds no socket and no refusal reason, so an explicit pulse app with no host Pulse socket runs silently without sound.
 - **Minor** `src/appjail/runtimejail.py:300` `PR17:11`: Keep the app launch working when a camera is unplugged.
   - runtimejail camera binding calls os.stat(node) on nodes found by _capture_nodes with no handling of a node that vanished in between.
 - **Minor** `src/appjail/audiojail.py:65` `PR17:66`: Use the same executable paths for detection and startup.
   - availability accepts any tool found under /usr (including /usr/local/bin) while DAEMONS runs bare names under PATH=/usr/bin:/bin.
-- **Minor** `src/appjail/audiomode.py:108` `PR17:67`: `--deny mic` has no effect in `audio_mode = "pulse"`, and the CLI does not report this.
-  - warn_new_grants warns about the pulse microphone only when the old state was not pulse; perms --deny mic on a pulse app saves mic=False and says nothing (permargs.py line 133). Also: docs/understand/desktop/audio.md and docs/reference should state that mic denial has no effect in pulse mode
 - **Minor** `src/appjail/jail.py:215` `PR1:12`: Check the watched directory when the child exits.
   - supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs.
 
@@ -792,11 +780,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 72 findings
+## Closed: 78 findings
 
 | Status | Count |
 |---|---|
-| fixed | 63 |
+| fixed | 69 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -810,6 +798,10 @@ Test, tooling and development-documentation hygiene.
 - `PR32:5` `.claude/hooks/host_exec_guard.py:223`: fixed, c6f5f92
 - `PR32:6` `.claude/hooks/host_exec_guard.py:217`: fixed, c6f5f92
 - `PR32:7` `.claude/hooks/host_exec_guard.py:250`: fixed, c6f5f92
+- `PR17:6` `src/appjail/dbusproxy.py:151`: fixed, the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'
+- `PR17:1` `src/appjail/audiomode.py:54`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
+- `PR17:7` `src/appjail/dbusproxy.py:163`: fixed, the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'
+- `PR17:9` `src/appjail/permargs.py:101`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR32:8` `.claude/hooks/host_exec_guard.py:262`: fixed, c6f5f92
 - `PR32:10` `.claude/hooks/host_exec_guard.py:294`: fixed, c6f5f92
 - `PR32:0` `.claude/hooks/host_exec_guard.py:26`: fixed, c6f5f92
@@ -853,8 +845,10 @@ Test, tooling and development-documentation hygiene.
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
+- `PR17:3` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:35` `docs/understand/desktop/portals.md:46`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:59` `docs/understand/desktop/portals.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:67` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7

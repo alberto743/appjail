@@ -468,5 +468,35 @@
     "status": "fixed",
     "ref": "the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'",
     "note": "each cleanup step on its own, failures reported; portals works for a removed app; docs say best effort"
+  },
+  "PR17:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'",
+    "note": "only NameHasNoOwner leaves a name out; any other error stops the launch"
+  },
+  "PR17:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'",
+    "note": "owned names are always checked, also when confined talk names"
+  },
+  "PR17:1": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "/proc read with surrogateescape (comm too)"
+  },
+  "PR17:9": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "warning whenever a change leads to pulse without mic"
+  },
+  "PR17:67": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "--deny mic in pulse mode warns that capture stays"
+  },
+  "PR17:3": {
+    "status": "fixed",
+    "ref": "the commit 'Tell every Pulse-mode case and read /proc without strict decoding'",
+    "note": "pulse mode without a Pulse socket gives a note"
   }
 }
