@@ -10,10 +10,11 @@ no terminal, so a refusal is also shown as a notification when notify-send exist
 """
 
 import contextlib
+import os
 import shutil
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote_to_bytes, urlsplit
 
 from . import desktop, grants, manifest, permargs, relay, runner, store
 from .console import Abort
@@ -43,7 +44,7 @@ def classify(arg, schemes):
             parts = urlsplit(arg)
             if parts.netloc not in ("", "localhost") or not parts.path.startswith("/") or parts.query or parts.fragment:
                 raise Abort(f"not a local file: {clean(arg, 100)}")
-            return "file", unquote(parts.path)
+            return "file", os.fsdecode(unquote_to_bytes(parts.path))  # the file name's bytes, as the file system has them
         if low in schemes:
             try:
                 return "link", grants.check_link(arg, schemes)
@@ -85,6 +86,6 @@ def cmd_open(args, files, console):
             console.out(f"Sent {len(links)} link{'s' * (len(links) > 1)} to the running {name}.")
             return 0
         return runner.launch(name, links=tuple(links), say=console.out, warn=console.warn, extra_files=tuple(specs))
-    except (Abort, JailError, RunError, manifest.ManifestError) as e:
+    except (Abort, JailError, RunError, manifest.ManifestError, OSError, UnicodeError) as e:  # no terminal: notified
         notify(str(e))
         raise

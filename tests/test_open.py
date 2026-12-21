@@ -3,9 +3,11 @@
 
 """`appjail open`: what the menu entry runs; every file is bound alone, read-only unless asked."""
 
+import os
+
 import pytest
 
-from appjail import cli, cmd_open, desktop, grants, runner
+from appjail import cli, cmd_open, desktop, grants, manifest, runner
 
 from .helpers import Script
 
@@ -76,6 +78,24 @@ def test_urls_and_missing_files_are_refused_and_notified(h, launched, bad):
     calls, notes = launched
     assert open_(["open", "app", "--", bad]) == 1
     assert calls == [] and len(notes) == 1
+
+
+def test_a_file_url_keeps_the_bytes_of_the_file_name(h, launched, tmp_path):
+    h.add()
+    name = os.fsdecode(b"a\xff.txt")  # not UTF-8: the file manager sends it as %FF
+    (tmp_path / name).write_text("x")
+    (tmp_path / "a\ufffd.txt").write_text("another file")  # what replacing the byte would have opened
+    assert open_(["open", "app", "--", f"file://{tmp_path}/a%FF.txt"]) == 0
+    assert launched[0][0][2]["extra_files"] == (f"{tmp_path / name}:ro",)
+
+
+@pytest.mark.parametrize("error", [OSError("disk gone"), manifest.ManifestError("broken manifest")])
+def test_every_failure_of_a_menu_launch_is_notified(h, launched, monkeypatch, error):
+    """A menu entry runs without a terminal: an error that is only printed is never seen."""
+    h.add()
+    monkeypatch.setattr(runner, "launch", lambda *a, **kw: (_ for _ in ()).throw(error))
+    open_(["open", "app", "--"])
+    assert launched[1] == [str(error)]
 
 
 def test_directories_are_refused(h, launched, tmp_path):

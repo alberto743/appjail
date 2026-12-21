@@ -109,6 +109,17 @@ def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tm
     assert proc.stderr.read().count(b"refused") == 4
 
 
+def test_a_link_reaches_the_app_with_the_bytes_open_accepted(tmp_path):
+    """open accepts a link that is not UTF-8 (argv bytes): the relay must not replace the byte with U+FFFD."""
+    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
+    push(fifo, b"gemini://x/\xff\n")
+    log = tmp_path / "log"
+    assert wait_for(lambda: log.exists() and log.read_bytes(), 10)
+    proc.terminate()
+    proc.wait(timeout=10)
+    assert log.read_bytes() == b"gemini://x/\xff\n"
+
+
 def test_the_end_of_a_line_too_long_to_hold_is_not_read_as_a_link(tmp_path):
     proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
     fd = os.open(fifo, os.O_WRONLY)

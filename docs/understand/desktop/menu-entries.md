@@ -39,7 +39,8 @@ meant to give it.
   Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the
-  portal's file chooser.
+  portal's file chooser. A `file://` URL is decoded to the bytes of the name, so a name that is not UTF-8 opens that
+  file and not another; a link keeps its bytes the same way on its way through the relay.
 - **Icons are rewritten.** A PNG icon is rebuilt by appjail's own code without decoding a pixel: its structure checked,
   its data inflated to exactly the size its header states, and only the essential chunks written. An SVG icon is first
   rendered to PNG by `rsvg-convert` in a jail without network, then rebuilt the same way. This happens at `add` and
