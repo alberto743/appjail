@@ -48,6 +48,15 @@ def test_a_missing_or_broken_archive_means_drawing(archive, content):
     assert drawn.image("update_dot", 12) == icons.update_dot(12)
 
 
+def test_a_member_that_expands_past_the_limit_is_not_read_into_memory(archive, monkeypatch):
+    k = drawn.key("logo", (32,))
+    archive({k: b"\0" * 2048})  # compresses to a few bytes
+    monkeypatch.setattr(drawn, "MAX_MEMBER", 1024)
+    monkeypatch.setattr(drawn._read, "__defaults__", (1024,))
+    assert drawn._stored(k) is None  # refused, not decompressed whole
+    assert drawn.image("logo", 32) == icons.logo(32)  # drawn instead
+
+
 def test_only_the_window_drawings_can_be_asked_for(archive):
     archive({})
     with pytest.raises(ValueError):

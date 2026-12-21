@@ -35,13 +35,26 @@ def stamp():
     return hashlib.sha256(Path(icons.__file__).read_bytes()).hexdigest()
 
 
+MAX_MEMBER = 4 * 1024 ** 2  # far above the largest drawing (a few kB at scale 3)
+
+
+def _read(z, name, limit=MAX_MEMBER):
+    """A member's bytes, decompressed up to `limit`: a larger one (whatever its header says) raises KeyError, so a few
+    compressed bytes cannot expand into gigabytes in memory."""
+    with z.open(name) as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise KeyError(f"{name} is larger than {limit} bytes")
+    return data
+
+
 def _open():
     try:
         z = zipfile.ZipFile(ARCHIVE)
     except (OSError, zipfile.BadZipFile):
         return False
     try:
-        if z.read(STAMP).decode() == stamp():
+        if _read(z, STAMP, 64).decode() == stamp():
             return z
     except (OSError, KeyError, zipfile.BadZipFile, UnicodeDecodeError):
         pass
@@ -56,7 +69,7 @@ def _stored(k):
     if not _archive:
         return None
     try:
-        return _archive.read(k)
+        return _read(_archive, k)
     except (OSError, KeyError, zipfile.BadZipFile):
         return None
 
