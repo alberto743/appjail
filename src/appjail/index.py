@@ -45,7 +45,8 @@ def search(keywords, limit=20):
     words = [w.lower() for w in keywords if w.strip()]
     if not words:
         raise IndexProblem("give at least one keyword")
-    ranked = sorted((r, source.name, app) for source, cat in searched for app in cat.apps
-                    if (r := _rank(app, words)) is not None)
+    # the key ends with the name, unique within a catalog: two hits never fall through to comparing App objects
+    ranked = sorted(((r, source.name, app) for source, cat in searched for app in cat.apps
+                     if (r := _rank(app, words)) is not None), key=lambda hit: (hit[0], hit[1], hit[2].name))
     hits = [Hit(app.name, app.description, app.source, app.note, catalog_name) for _, catalog_name, app in ranked[:limit]]
     return hits, len(ranked), [s.name for s, _ in searched]

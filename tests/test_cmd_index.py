@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import shlex
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -210,6 +211,32 @@ def test_search_and_status_as_json():
     assert cli.main(["index", "status", "--json"], console=out) == 0
     (src,) = json.loads(out.text)
     assert src["name"] == DB and src["current"]["sha256"] and src["previous"] is None
+
+
+def test_the_printed_add_command_is_quoted_and_whole():
+    url = "https://example.org/$(id);x&y/" + "a" * 1100 + ".AppImage"
+    indexstore.install(DB, catalog.dumps(cat(("web", "d", f"url:{url}"))), NOW)
+    out = Script()
+    assert cli.main(["search", "web"], console=out) == 0
+    line = next(line for line in out.text.splitlines() if line.lstrip().startswith("add "))
+    words = shlex.shlex(line, posix=True, punctuation_chars=True)  # ; and & end a command in a shell
+    words.whitespace_split = True
+    assert list(words)[1:] == ["appjail", "add", "--url", url]  # what a shell runs: one command, the URL as it is
+    assert shlex.quote(url) in line
+
+
+def test_status_shows_the_whole_revision():
+    revision = "r" * 76
+    indexstore.install(DB, catalog.dumps(cat(("a", "b", ""), revision=revision)), NOW)
+    out = Script()
+    assert cli.main(["index", "status"], console=out) == 0
+    assert f"revision {revision}," in out.text.replace("\n" + " " * 12, " ")  # the wrapped value, joined again
+
+
+def test_hits_whose_names_differ_only_in_case_are_ranked_without_comparing_apps():
+    indexstore.install(DB, catalog.dumps(cat(("gh", "x", ""), ("Gh", "y", ""))), NOW)
+    hits, total, _ = index.search(["gh"])
+    assert total == 2 and [h.name for h in hits] == ["Gh", "gh"]
 
 
 def test_search_hints_depend_on_what_add_can_install():
