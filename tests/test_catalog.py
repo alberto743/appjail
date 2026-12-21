@@ -41,6 +41,37 @@ def test_texts_are_stripped_of_terminal_escapes_and_cut():
     assert app.note == "bell"
 
 
+def test_a_source_is_kept_whole_up_to_the_longest_url_a_manifest_takes():
+    url = "https://example.org/" + "a" * (2048 - len("https://example.org/") - len(".AppImage")) + ".AppImage"
+    assert len(url) == 2048
+    (app,) = catalog.parse(doc(apps=[{"name": "x", "source": f"url:{url}"}])).apps
+    assert app.source == f"url:{url}"  # not cut and given a "…", which would be another URL
+    with pytest.raises(IndexProblem, match="longer than"):
+        catalog.parse(doc(apps=[{"name": "x", "source": f"url:{url}a"}]))
+
+
+def test_a_source_with_an_escape_sequence_is_refused_not_cleaned_into_another():
+    with pytest.raises(IndexProblem, match="control characters or escape sequences"):
+        catalog.parse(doc(apps=[{"name": "x", "source": "github:cli/\x1b[0mcli"}]))
+
+
+@pytest.mark.parametrize("field", ["description", "note", "source", "origin"])
+def test_text_that_cannot_be_written_as_utf8_is_refused(field):
+    app = {"name": "x", field: "a\ud800b"} if field != "origin" else {"name": "x"}
+    text = json.dumps({"format": "appjail-catalog", "version": 1, "apps": [app],
+                       **({"origin": "a\ud800b"} if field == "origin" else {})})
+    with pytest.raises(IndexProblem, match="not valid text"):
+        catalog.parse(text)
+
+
+def test_a_catalog_whose_stored_form_is_too_large_is_refused(monkeypatch):
+    cat = Catalog(tuple(App(f"app{i}", "d" * 50) for i in range(100)))
+    size = len(catalog.dumps(cat).encode())
+    monkeypatch.setattr(catalog, "MAX_BYTES", size - 1)  # the stored form, indented, is read back with this limit
+    with pytest.raises(IndexProblem, match="too large once stored"):
+        catalog.dumps(cat)
+
+
 @pytest.mark.parametrize("text,message", [
     ("not json", "not valid JSON"),
     ("[]", "must be a JSON object"),
