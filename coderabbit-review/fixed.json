@@ -728,5 +728,165 @@
     "status": "fixed",
     "ref": "the commit 'Fix the review of wave 4'",
     "note": "as PR56:4"
+  },
+  "PR1:10": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "the watchdog runs before the launcher signals, and a pid-1 shell kills the namespace"
+  },
+  "PR16:7": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "supervise watches the deadline and the limits until the captures end"
+  },
+  "PR1:12": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "a final check of the watched tree when the child exits"
+  },
+  "PR12:2": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "a zombie leader still counts as live"
+  },
+  "PR26:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "a launch that must extract again refuses while the app runs"
+  },
+  "PR30:29": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "links go to the running instance when no relay serves yet"
+  },
+  "PR30:31": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "the FIFO is unlinked under the lock and only if it is still ours"
+  },
+  "PR26:4": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "the notify path catches OSError, which StoreBusy is; a test now covers it"
+  },
+  "PR17:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "daemons that cannot start raise AudioUnavailable, so the fallback applies"
+  },
+  "PR17:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "the compositor connect has a timeout and a full queue is reported"
+  },
+  "PR34:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "ready_r is closed on the error path"
+  },
+  "PR4:6": {
+    "status": "fixed",
+    "ref": "the commit 'Copy and read the very file that was checked'",
+    "note": "the copy is bounded by the size shown"
+  },
+  "PR4:24": {
+    "status": "fixed",
+    "ref": "the commit 'Copy and read the very file that was checked'",
+    "note": "opened with O_NOFOLLOW|O_NONBLOCK and checked by fstat against the shown file; the catalog file too"
+  },
+  "PR36:33": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a live id given again closes the connection, in both implementations"
+  },
+  "PR34:9": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "descriptors received with refused bytes are closed, salvage included"
+  },
+  "PR36:6": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "as PR34:9, in the C++ prototype (an owner that closes on unwind)"
+  },
+  "PR34:8": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "the upstream connect does not wait; both implementations"
+  },
+  "PR34:2": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "as PR34:8"
+  },
+  "PR34:3": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "held descriptors are closed before the protocol error; both implementations"
+  },
+  "PR36:0": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a fixed target and a quoted output path; the termfilter Makefile too"
+  },
+  "PR36:1": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "SIGPIPE is ignored"
+  },
+  "PR36:3": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a failed epoll change ends that pair"
+  },
+  "PR36:4": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "salvage stops at the queued-descriptor budget; both implementations"
+  },
+  "PR36:5": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "no write after the grace; both implementations"
+  },
+  "PR36:7": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "ready only after the listener and the pipe are watched; both implementations"
+  },
+  "PR24:14": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "the pasta watchdog takes the run lock shared before the app starts and holds it until the namespace ends"
+  },
+  "PR17:0": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "the final look also needs the daemons running and both sockets"
+  },
+  "PR17:66": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "tools are looked for on the jail PATH; pw-dump uses the same lookup"
+  },
+  "PR8:3": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "the pipe and the filter are made inside the guarded block"
+  },
+  "PR30:32": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "a symlink that cannot be unlinked is left unless strict"
+  },
+  "PR17:11": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "a node gone before planning is left out; the binds are -try binds"
+  },
+  "PR17:4": {
+    "status": "fixed",
+    "ref": "the commit 'Name the intranet exception in the add summary'",
+    "note": "the summary names the intranet exception (no DNS lookup before consent)"
   }
 }
