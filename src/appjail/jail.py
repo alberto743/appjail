@@ -139,10 +139,17 @@ class Lifeline:
 
 def _watchdog(fifo):
     """Shell prefix: when the lifeline FIFO reaches end-of-file, kill every process of the namespace but pid 1 (which
-    exec'd bwrap and exits with its child). Only if this shell is pid 1 of a private pid namespace: `kill -1` outside
-    one would hit all of the user's processes."""
-    return (f'( cat < {shlex.quote(fifo)}; if [ "$$" = 1 ]; then for i in 1 2 3 4 5; do kill -KILL -1; sleep 0.2; done; fi ) '
-            '>/dev/null 2>&1 & ')
+    exec'd bwrap and exits with its child), again and again until the namespace ends with it, so an app started after
+    the end-of-file is killed too. Only if this shell is pid 1 of a private pid namespace: `kill -1` outside one would
+    hit all of the user's processes.
+
+    The jail starts only once the watcher is reading: `: >` opens the FIFO for writing, which waits for a reader. With
+    the launcher alive its descriptor is one and the open returns at once; with the launcher already gone it waits for
+    the watcher's open, and on closing leaves the watcher at end-of-file. Without it the watcher's open would wait for
+    a writer that is gone, forever, while the app ran."""
+    q = shlex.quote(fifo)
+    return (f'( cat < {q}; if [ "$$" = 1 ]; then while :; do kill -KILL -1; sleep 0.2; done; fi ) >/dev/null 2>&1 & '
+            f': > {q}; ')
 
 
 # The oldest bubblewrap appjail relies on: --bind-fd and --ro-bind-fd (grants are bound by descriptor, so a path swapped
@@ -288,34 +295,43 @@ def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=
     for c in captures:
         c.start()
     deadline = time.monotonic() + timeout
+
+    def over_limits():
+        if any(c.total > max_output for c in captures):
+            return "output too large"
+        if watch:
+            used, entries = tree_usage(watch[0])
+            if used > watch[1] or entries > watch[2]:
+                return "output too large"
+        return None
+
     reason = None
     try:
-        while reason is None:
-            try:
-                proc.wait(timeout=0.25)
+        # until the command and both captures are done: a descendant can keep the pipes open after the leader exits
+        while True:
+            exited = proc.poll() is not None
+            reading = [c for c in captures if c.is_alive()]
+            if exited and not reading:
+                reason = over_limits()  # a last look: the tree can pass its limit after the last poll
                 break
-            except subprocess.TimeoutExpired:
-                pass
-            if time.monotonic() > deadline:
-                reason = "timed out"
-            elif any(c.total > max_output for c in captures):
-                reason = "output too large"
-            elif watch:
-                used, entries = tree_usage(watch[0])
-                if used > watch[1] or entries > watch[2]:
-                    reason = "output too large"
+            if not exited:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=0.25)
+            else:
+                reading[0].join(timeout=0.25)
+            reason = "timed out" if time.monotonic() > deadline else over_limits()
+            if reason:
+                break
     except BaseException:
         reason = "interrupted"
         raise
     finally:
         if reason:
             with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGKILL)
+                os.killpg(proc.pid, signal.SIGKILL)  # the group, also once its leader has exited
             proc.wait()
         for c in captures:
             c.join(timeout=5)
-    if reason is None and any(c.total > max_output for c in captures):
-        reason = "output too large"
     if reason:
         raise (OutputTooLarge if reason == "output too large" else JailError)(f"jailed command aborted: {reason}")
     return subprocess.CompletedProcess(argv, proc.returncode, captures[0].text(), captures[1].text())

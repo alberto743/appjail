@@ -778,6 +778,29 @@ def test_terminating_the_launcher_stops_the_whole_jail(tmp_path, mode, sig):
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
 
 
+@integration
+def test_a_launcher_gone_before_the_watcher_reads_stops_the_jail(tmp_path):
+    """The launcher can die between starting pasta and the watcher opening the FIFO: no writer is left, so a plain
+    read-only open would wait forever while the app runs."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(40000 + os.getpid() % 10000)
+    life = jail.Lifeline(str(tmp_path))
+    os.close(life.fd)  # the launcher's descriptor, gone before anything inside the namespace opened the FIFO
+    life.fd = None
+    argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
+                         required=True, lifeline=life.path)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        proc.wait(timeout=15)  # the jail ends on its own: nobody is left to stop it
+        assert not _alive(marker), "the app outlived a launcher that was already gone"
+    finally:
+        proc.kill()
+        proc.wait()
+        subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
+        life.close()
+
+
 def test_display_none_has_no_wayland_socket_and_no_toolkit_hints(sandbox, runtime):
     args = runtimejail.runtime_args(**build(sandbox, runtime, display="none"), wayland_socket=None)
     env = {k: v for k, v in pairs(args, "--setenv")}

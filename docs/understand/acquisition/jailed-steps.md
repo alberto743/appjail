@@ -55,7 +55,9 @@ SHA-256 is computed and must equal GitHub's digest when there is one, and the fi
 `unsquashfs` runs with no network at all, a read-only root, the AppImage visible read-only and one work directory
 writable. The jail is watched while it runs and killed beyond 4 GiB of disk use, 500,000 entries or 15 minutes; its
 output is drained as it arrives, only the first and last 16 KiB are kept, and an output stream beyond 64 MiB also kills
-it. The apparent size is checked again afterwards, so sparse files cannot hide a huge tree. The same jail runs the
+it. These limits hold until the output is closed, not only until the first process exits: a process it left behind
+is killed with it at the time limit, and the tree is measured once more when the step ends. The apparent size is
+checked again afterwards, so sparse files cannot hide a huge tree. The same jail runs the
 pinned DwarFS extractor, and the AppImage's own `--appimage-extract` when you accept that fallback.
 
 ### Validating the tree
