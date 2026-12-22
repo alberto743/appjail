@@ -63,7 +63,9 @@ For an app that is not a GitHub release, you give the file. A URL must be https 
 may be redirected to another host, but not to a private network address (unless your URL is itself on one, or you pass
 `--allow-private-redirects`), and a redirect through plain http needs an extra confirmation unless you give the
 expected hash with `--sha256`. A local file must be a regular file; it is copied, and the copy is what gets checked and
-installed. Nothing identifies the publisher in either case, which the [evidence tier](evidence.md) records.
+installed. The copy reads the very file that was shown to you, up to the size shown: a FIFO, another file or a larger
+one put under its name meanwhile is refused. Nothing identifies the publisher in either case, which the
+[evidence tier](evidence.md) records.
 
 ## Connections
 

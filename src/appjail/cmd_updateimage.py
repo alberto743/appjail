@@ -24,6 +24,7 @@ from .imagesrc import (
     check_appimage,
     check_download_info,
     check_expected,
+    copy_checked,
     parse_sha256,
     regular_file,
     timestamp,
@@ -93,9 +94,7 @@ def update_file(run):
         raise Abort(f"unexpected file size ({st.st_size} bytes)")
     with store.staging() as stage:
         staged = stage / "download.AppImage"
-        shutil.copyfile(real, staged)
-        if staged.stat().st_size != st.st_size:
-            raise Abort("the file changed while it was copied")
+        copy_checked(real, st, staged)  # the file that was checked, bounded by its size
         digest = store.sha256_file(staged)
         if digest == m.sha256:
             check_expected(digest, expected)  # a --sha256 that does not match the file is an error, not ignored

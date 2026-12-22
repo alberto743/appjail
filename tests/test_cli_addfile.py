@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from appjail import appimage, cli, cmd_addimage, manifest, store
+from appjail import appimage, cli, cmd_addimage, imagesrc, manifest, store
 from appjail.cli import Abort
 from appjail.services import Services
 
@@ -117,6 +117,44 @@ def test_directory_fifo_and_missing_are_refused(h, tmp_path):
         with pytest.raises(Abort, match="--file"):
             add_file(h, bad, "--name", "x")
     h.assert_nothing_installed("x")
+
+
+def _swap_after_the_check(monkeypatch, swap):
+    """Run swap(real) between the check of the file and its copy (after the confirmation)."""
+    checked = imagesrc.regular_file
+
+    def check(path):
+        real, st = checked(path)
+        swap(real)
+        return real, st
+    monkeypatch.setattr(cmd_addimage, "regular_file", check)
+
+
+def test_a_fifo_swapped_in_after_the_check_is_refused_without_blocking(h, image, monkeypatch):
+    def to_fifo(real):
+        real.unlink()
+        os.mkfifo(real)  # nobody writes to it: a blocking open would wait forever
+    _swap_after_the_check(monkeypatch, to_fifo)
+    with pytest.raises(Abort, match="replaced after it was checked"):
+        add_file(h, image, "--name", "x")
+    h.assert_nothing_installed("x")
+
+
+def test_a_file_that_grows_while_it_is_copied_is_refused_at_the_size_shown(h, image, monkeypatch):
+    _swap_after_the_check(monkeypatch, lambda real: real.open("ab").write(b"\0" * 4096))
+    with pytest.raises(Abort, match="changed while it was copied"):
+        add_file(h, image, "--name", "x")
+    h.assert_nothing_installed("x")
+
+
+def test_another_file_put_in_its_place_is_refused(h, image, monkeypatch):
+    def replace(real):
+        data = real.read_bytes()
+        real.unlink()
+        real.write_bytes(data)  # the same bytes, but not the file that was checked
+    _swap_after_the_check(monkeypatch, replace)
+    with pytest.raises(Abort, match="replaced after it was checked"):
+        add_file(h, image, "--name", "x")
 
 
 def test_existing_name_is_refused(h, image):

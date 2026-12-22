@@ -8,7 +8,6 @@ tier 4 when `--sha256` was given and matched, tier 5 (trust on first use) otherw
 """
 
 import re
-import shutil
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -22,6 +21,7 @@ from .imagesrc import (
     check_appimage,
     check_download_info,
     check_expected,
+    copy_checked,
     parse_sha256,
     regular_file,
     timestamp,
@@ -73,9 +73,7 @@ def cmd_add_file(args, console, svc=None, now=None):
 
     with store.staging() as stage:
         staged = stage / "download.AppImage"
-        shutil.copyfile(real, staged)
-        if staged.stat().st_size != st.st_size:
-            raise Abort("the file changed while it was copied")
+        copy_checked(real, st, staged)  # the file that was shown, bounded by its size
         digest = store.sha256_file(staged)
         tier = check_expected(digest, expected)
         check_appimage(staged)
