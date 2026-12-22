@@ -341,14 +341,19 @@ def _camera_args(sysfs=True):
     """
     args = []
     for node in _capture_nodes():
-        args += ["--dev-bind", str(node), str(node)]
+        # a camera unplugged since it was asked is left out, here or (the -try binds) when bwrap binds it: an app runs
+        # without a camera as it does with none present
+        try:
+            st = os.stat(node)
+        except OSError:
+            continue
+        args += ["--dev-bind-try", str(node), str(node)]
         if not sysfs:
             continue
-        st = os.stat(node)
         link = f"/sys/dev/char/{os.major(st.st_rdev)}:{os.minor(st.st_rdev)}"
         real = os.path.realpath(link)
         if real != link and os.path.isdir(real):
-            args += ["--ro-bind", real, real, "--symlink", real, link]
+            args += ["--ro-bind-try", real, real, "--symlink", real, link]
     return args
 
 

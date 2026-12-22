@@ -173,6 +173,22 @@ def test_remove_tree_of_a_symlink_removes_the_link_and_leaves_its_target_alone(t
     (target / "sub").chmod(0o755)
 
 
+def test_a_symlink_that_cannot_be_removed_is_left_quietly_unless_strict(tmp_path):
+    """Cleanup of scratch space must not replace the error that led to it."""
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    link = parent / "link"
+    link.symlink_to(tmp_path)
+    parent.chmod(0o555)  # the link cannot be unlinked
+    try:
+        store.remove_tree(link)
+        assert os.path.lexists(link)
+        with pytest.raises(PermissionError):
+            store.remove_tree(link, strict=True)
+    finally:
+        parent.chmod(0o755)
+
+
 def test_remove_tree_handles_unreadable_dirs(tree):
     """A mode-000 directory (an app can make one in its home) must not survive and must not be reported removed."""
     deep = tree / "a" / "b"

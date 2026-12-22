@@ -47,7 +47,7 @@ most command-line tools, converters and editors render fine without a GPU.
 ## Limits
 
 - Every capture device present at start is visible; there is no per-camera choice, and a camera plugged in later appears
-  at the next start.
+  at the next start. One unplugged while the jail is being set up is left out, and the app starts without it.
 - An app that finds its camera by listing `/dev` and filtering on the file type sees none. bwrap builds `/dev` as a
   tmpfs and mounts each granted node over a placeholder file, so a directory listing reports the node as a regular file,
   while `stat` and `open` on its path see the device. Apps that open `/dev/video0` by path work; Webcamoid's V4L2
