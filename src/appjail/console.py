@@ -65,10 +65,10 @@ class Console:
     def out(self, line="", max_len=2000):
         print(textsafe.clean(line, max_len))
 
-    def kv(self, label, value, width=11):
-        """`Label      value`, the label padded to width; a long value wraps under itself."""
-        for line in wrapped(textsafe.clean(f"{label:<{width}} {value}"), hang=width + 1):
-            self.out(line)
+    def kv(self, label, value, width=11, max_len=2000):
+        """`Label      value`, the label padded to width; a long value wraps under itself. max_len=None: never cut."""
+        for line in wrapped(textsafe.clean(f"{label:<{width}} {value}", max_len), hang=width + 1):
+            self.out(line, max_len=None)
 
     def item(self, text, indent=2):
         """A bullet line."""
@@ -107,11 +107,11 @@ class Console:
         for text in wrapped(textsafe.clean("note: " + line), hang=2):
             self.out(text)
 
-    def warn(self, line):
+    def warn(self, line, max_len=2000):
         prefix = "! warning:"
         if color_enabled(sys.stdout):
             prefix = f"\x1b[33m{prefix}\x1b[0m"
-        lines = wrapped("! warning: " + textsafe.clean(line), hang=2)
+        lines = wrapped("! warning: " + textsafe.clean(line, max_len), hang=2)
         lines[0] = lines[0].replace("! warning:", prefix, 1)
         print("\n".join(lines))
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from appjail import catalog, cli, github, index, indexstore, jail
+from appjail import catalog, cli, cmd_index, github, index, indexstore, jail
 from appjail.catalog import App, Catalog, IndexProblem
 
 from .helpers import Script
@@ -607,3 +607,16 @@ def test_update_sweeps_what_an_interrupted_one_left_behind():
     (indexstore.base() / DB / ".current.json.tmp").write_text("x")
     update_db(BASE)
     assert not (indexstore.base() / DB / ".current.json.tmp").exists()
+
+
+def test_a_review_shows_changed_sources_whole(capsys):
+    """Two sources that differ only past a display cut must both be seen before the catalog is accepted."""
+    long = "url:https://example.org/" + "a" * 2000
+    old = cat(("web", "d", long + "/one.AppImage"), ("own", "d", "url:https://example.org/" + "b" * 2000 + "/x"))
+    new = cat(("web", "d", long + "/two.AppImage"), ("own", "d", "url:https://other.example/" + "b" * 2000 + "/x"))
+    d = indexstore.diff(old, new)
+    assert len(d.source_changed) == 1 and len(d.owner_changed) == 1
+    cmd_index.show_diff(cli.Console(), "c" * 40, d)
+    text = capsys.readouterr().out
+    for app in (*old.apps, *new.apps):
+        assert app.source in text

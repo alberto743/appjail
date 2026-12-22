@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (315 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (314 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -248,7 +248,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
-## P3: 92 findings
+## P3: 91 findings
 
 Documents that promise more than the code, and tests that can pass vacuously.
 
@@ -421,7 +421,7 @@ Documents that promise more than the code, and tests that can pass vacuously.
 - **Minor** `docs/decisions/project/flatpak-comparison.md:31` `PR24:16`: Qualify the owner-pinning guarantee.
   - flatpak-comparison.md says the repository owner is pinned without limiting it to pinned GitHub sources.
 
-### tests and test tooling (9)
+### tests and test tooling (8)
 
 - **Major** `tests/test_wlproxy.py:445` `PR34:19`: Bound the readiness wait and clean up on startup failure.
   - start_proxy in tests/test_wlproxy.py asserts the ready byte with an unbounded os.read before the try/finally.
@@ -439,8 +439,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - test_helpers_that_never_exit starts helpers that exec sleep 300 and the test terminates only the supervisor.
 - **Major** `tests/test_relay_stress.py:556` `PR30:49`: Signal only the relay owned by this test.
   - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
-- **Major** `tests/test_relay.py:93` `PR30:51`: Bound the wait for the supervisor to open the FIFO.
-  - test_relay.push opens the FIFO with a blocking os.open(fifo, O_WRONLY).
 
 ## P4: 132 findings
 
@@ -724,11 +722,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 103 findings
+## Closed: 104 findings
 
 | Status | Count |
 |---|---|
-| fixed | 94 |
+| fixed | 95 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -770,6 +768,7 @@ Test, tooling and development-documentation hygiene.
 - `PR8:1` `src/appjail/cmd_apps.py:101`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR8:7` `src/appjail/gui/apps.py:37`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR18:4` `src/appjail/jail.py:31`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR30:51` `tests/test_relay.py:93`: fixed, the commit 'Fix the review of wave 4'
 - `PR33:1` `src/appjail/gui/drawn.py:44`: fixed, the commit 'Bound the members read from the drawn-image archive'
 - `PR4:16` `src/appjail/cmd_updateimage.py:252`: fixed, 6a6f552
 - `PR4:33` `src/appjail/indexstore.py:58`: fixed, 1037795

@@ -25,7 +25,8 @@ lookalike repository would be a typosquat delivered by your own tool. And every 
 - **Data in a strict format.** A catalog is one JSON document (`appjail-catalog`, version 1) with a list of apps, each
   with a name, and optionally a description, a source (`github:`, `gitlab:`, `forgejo:`, `codeberg:`, `url:`) and a
   note. An unknown key, a wrong version, a duplicate name, a malformed source, more than 50,000 apps or 16 MiB refuse
-  the whole catalog; texts are cleaned of control sequences and cut. appjail stores its own serialization of what it
+  the whole catalog; texts are cleaned of control sequences and cut, but a source is data: checked as given and refused
+  if too long or not clean. appjail stores its own serialization of what it
   validated, never the downloaded bytes.
 - **Pinned to a commit.** `index update` asks GitHub which commit of appjail-db is current, downloads `catalog.json` at
   exactly that commit in the download jail, and records the commit, so the catalog in use can be traced to an exact

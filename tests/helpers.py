@@ -120,7 +120,7 @@ class Answers(cli.Console):
     def out(self, line="", max_len=None):
         self.lines.append(line)
 
-    def warn(self, line):
+    def warn(self, line, max_len=None):
         self.lines.append("! warning: " + line)
 
     def error(self, line):
@@ -139,7 +139,7 @@ class Script(cli.Console):
     def out(self, line="", max_len=None):
         self.lines.append(line)
 
-    def warn(self, line):
+    def warn(self, line, max_len=None):
         self.lines.append("! warning: " + line)
 
     def error(self, line):

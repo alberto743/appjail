@@ -27,7 +27,7 @@ NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,80}")
 TOP_KEYS = {"format", "version", "origin", "revision", "apps"}
 APP_KEYS = {"name", "description", "source", "note"}
 DESCRIPTION_MAX = 300
-SOURCE_MAX = 2048 + len("url:")  # the longest URL a manifest takes (manifest.MAX_URL), with its kind
+SOURCE_MAX = 2048  # the whole source, kind included: what this accepts, a version that cut sources reads whole too
 NOTE_MAX = 200
 LABEL_MAX = 300
 
@@ -141,11 +141,12 @@ def _app(raw, position):
     if not isinstance(name, str) or not NAME_RE.fullmatch(name):
         raise IndexProblem(f"{where}: name must match {NAME_RE.pattern}")
     # the source is data, not text to show: checked whole, never cut or cleaned into another value
-    source = _text(raw.get("source", ""), f"{where}.source").strip()
+    source = _text(raw.get("source", ""), f"{where}.source")  # checked as given, before anything is stripped
     if len(source) > SOURCE_MAX:
         raise IndexProblem(f"{where} ({name}): the source is longer than {SOURCE_MAX} characters")
     if textsafe.clean(source, None) != source:
         raise IndexProblem(f"{where} ({name}): the source contains control characters or escape sequences")
+    source = source.strip(" ")
     if source:
         try:
             source = "{}:{}".format(*parse_source(source))

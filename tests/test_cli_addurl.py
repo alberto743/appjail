@@ -156,3 +156,13 @@ def test_private_redirects_are_allowed_only_on_request(h):
 def test_private_redirects_switch_is_refused_where_it_does_not_apply(h, argv, message):
     console = Script(())
     assert cli.main(argv, console=console) == 1 and message in console.text
+
+
+def test_the_whole_url_is_shown_before_the_download_is_asked(h):
+    url = "https://example.org/dl/" + "a" * (2040 - len("https://example.org/dl/") - len(".AppImage")) + ".AppImage"
+    console = Script(["n"])
+    args = cli.build_parser().parse_args(["add", "--url", url])
+    with pytest.raises(Abort):
+        cmd_addimage.cmd_add_url(args, console, Services(download_url=Downloader(), extract=h.extract,
+                                                          extract_ok=lambda: True), now=NOW)
+    assert any(url in line for line in console.lines)  # not cut at a display length: this is what is approved
