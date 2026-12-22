@@ -113,7 +113,7 @@ def cmd_add_url(args, console, svc=None, now=None):
     env = env_from_args((), args.env, (), flag="--env")
     require_network_isolation(perms)
 
-    console.kv("URL", url)
+    console.kv("URL", url, max_len=None)  # validated, at most 2048: shown whole before the download is approved
     console.kv("Limit", f"{human_size(max_mib * 1024 ** 2)}; redirects may go to any host, also over plain http, "
                + ("private network addresses included" if args.allow_private_redirects
                   else "but not to a private network address"))

@@ -240,6 +240,14 @@ def test_dumps_refuses_invalid():
         manifest.dumps(make(sha256="zz"))
 
 
+def test_a_manifest_that_is_not_utf8_is_a_manifest_error(tmp_path):
+    """Like any other broken manifest: the list, the window and every command handle ManifestError, not UnicodeError."""
+    path = tmp_path / "gh.toml"
+    path.write_bytes(b'name = "gh"\ndescription = "\xff"\n')
+    with pytest.raises(ManifestError, match="not valid UTF-8"):
+        manifest.load(path)
+
+
 def test_dump_and_load_are_atomic(tmp_path):
     path = tmp_path / "sub" / "gh.toml"
     m = make()

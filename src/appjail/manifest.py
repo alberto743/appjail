@@ -362,7 +362,11 @@ def load(path, lenient=False):
     """The manifest at `path`, which must be named after its app: the commands find an app's files by that name.
     `lenient`: see `validate`."""
     path = Path(path)
-    m = loads(path.read_text(encoding="utf-8"), lenient)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:  # a manifest like any other broken one: the callers handle ManifestError
+        raise ManifestError(f"{path.name} is not valid UTF-8 (byte {e.start})") from None
+    m = loads(text, lenient)
     if m.name != path.stem:
         raise ManifestError(f"the manifest of '{m.name}' is in a file named {path.name}")
     return m

@@ -5,6 +5,7 @@
 
 import functools
 import hashlib
+import shlex
 from urllib.parse import urlsplit
 
 from . import catalog, github, index, indexstore, jail, manifest, store
@@ -19,8 +20,8 @@ def add_hint(source):
     if kind not in catalog.INSTALLABLE:
         return "(no resolver for this forge yet: appjail add cannot install it)"
     if kind == "github":
-        return f"appjail add {target}"
-    return f"appjail add --url {target}"
+        return f"appjail add {shlex.quote(target)}"
+    return f"appjail add --url {shlex.quote(target)}"  # a URL may hold $( ) ; & : quoted, as a shell must read it
 
 
 def cmd_search(args, console):
@@ -37,7 +38,7 @@ def cmd_search(args, console):
         console.out(f"{h.name}  -  {h.description}" + (f"   [{h.catalog}]" if many else ""))
         if h.source:
             console.kv("    source", h.source)
-            console.kv("    add", add_hint(h.source))
+            console.out(f"{'    add':<11} {add_hint(h.source)}", max_len=None)  # whole and on one line, to be copied
         if h.note:
             console.kv("    note", h.note)
     if hits:
@@ -151,9 +152,9 @@ def show_diff(console, since, d):
         if names:
             console.out(f"  {label}: " + ", ".join(names[:15]) + (f", … (+{len(names) - 15})" if len(names) > 15 else ""))
     for name, a, b in d.owner_changed:
-        console.warn(f"OWNER CHANGE for {name}: {a} → {b}. Check this before adding it.")
+        console.warn(f"OWNER CHANGE for {name}: {a} → {b}. Check this before adding it.", max_len=None)  # whole: approved
     for name, a, b in d.source_changed[:20]:
-        console.out(f"  source changed: {name}: {a} → {b}")
+        console.out(f"  source changed: {name}: {a} → {b}", max_len=None)  # sources are checked whole: shown whole
     if len(d.source_changed) > 20:
         console.out(f"  … and {len(d.source_changed) - 20} more source changes")
 
@@ -251,7 +252,7 @@ def cmd_index_status(console, as_json=False):
         where = f"github:{source.location}" if source.kind == "repo" else source.location
         console.out(f"{source.name} ({source.kind}: {where})")
         if cur:
-            console.kv("    current", f"{cur['sha256'][:12]}, revision {cur['revision'][:72] or '-'}, updated {cur['updated']}"
+            console.kv("    current", f"{cur['sha256'][:12]}, revision {cur['revision'] or '-'}, updated {cur['updated']}"
                        + (f", commit {cur['commit'][:12]}" if cur.get("commit") else ""))
             if prev:
                 console.kv("    previous", prev["sha256"][:12])

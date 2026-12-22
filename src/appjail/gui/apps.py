@@ -7,7 +7,7 @@ import os
 import struct
 import zlib
 
-from .. import desktop, index, manifest, portal, store, textsafe, updater
+from .. import catalog, desktop, index, manifest, portal, store, textsafe, updater
 from ..cmd_apps import list_details, list_row
 from ..cmd_desktop import file_type_state
 from ..cmd_portals import names_for
@@ -92,7 +92,7 @@ def file_types(name):
     except (OSError, ValueError):
         return [], [], [], False, False
     def clean(items):
-        return [textsafe.clean(m, 130) for m in items]
+        return [textsafe.clean(m, 255) for m in items]  # a well-formed type is at most 255: shown and submitted whole
 
     return clean(offered), clean(ignored), clean(registered), rw, has_entry
 
@@ -144,5 +144,7 @@ def portal_grants(name, host_env=None):
 def search_hits(words, limit, show_all):
     """(hits, total, catalogs searched) like `appjail search`; texts cleaned. Raises catalog.IndexProblem."""
     hits, total, searched = index.search(words.split(), limit=10 ** 9 if show_all or not limit else limit)
-    clean = [index.Hit(*(textsafe.clean(v, 300) for v in (h.name, h.description, h.source, h.note, h.catalog))) for h in hits]
+    # the source goes into the Add form: cut at the catalog's own bound, which it never exceeds, not at a display width
+    clean = [index.Hit(*(textsafe.clean(v, catalog.SOURCE_MAX if i == 2 else 300)
+                         for i, v in enumerate((h.name, h.description, h.source, h.note, h.catalog)))) for h in hits]
     return clean, total, searched

@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (332 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (314 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,18 +25,11 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 24 findings
+## P1: 20 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
-### catalog and index (2)
-
-- **Major** `src/appjail/cmd_index.py:23` `PR5:2`: Quote the catalog URL in the printed `appjail add` command.
-  - cmd_index.add_hint prints `appjail add --url <target>` with the catalog's text unquoted; a catalog is untrusted and a terminal user may paste the line.
-- **Minor** `src/appjail/catalog.py:129` `PR5:1`: Do not truncate source identifiers before validation.
-  - catalog._app cleans the source with textsafe.clean(…, SOURCE_MAX), which cuts at the limit and appends an ellipsis, then parse_source validates the altered text.
-
-### commands and desktop integration (5)
+### commands and desktop integration (4)
 
 - **Major** `src/appjail/history.py:55` `PR1:33`: Keep unrelated manifest edits out of AppJail's history commits.
   - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
@@ -46,8 +39,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - cmd_open sends links only if relay.send finds a FIFO; runner.launch then starts the app even when relay.serving yields None because another launch won the FIFO, so two simultaneous link opens can start two instances.
 - **Minor** `src/appjail/desktop.py:384` `PR8:4`: Protect an existing icon before replacing or deleting it.
   - install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours.
-- **Minor** `src/appjail/cmd_open.py:47` `PR30:28`: Preserve filename bytes when decoding file URLs.
-  - classify decodes file: URLs with urllib.parse.unquote, which replaces invalid UTF-8 with U+FFFD instead of preserving the bytes.
 
 ### install, update and integrity (3)
 
@@ -58,7 +49,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** `src/appjail/cmd_updateimage.py:107` `PR4:15`: A plain file update can replace a tier 4 app after a concurrent promotion.
   - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy.
 
-### jail, grants and proxies (8)
+### jail, grants and proxies (7)
 
 - **Major** `src/appjail/wlproxy.py:509` `PR34:9`: Close received descriptors when filtering fails.
   - wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak.
@@ -74,8 +65,6 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - supervise leaves the monitor loop when the leader exits and joins the readers for 5 s only; a descendant holding the pipes open is neither killed nor limited afterwards.
 - **Major** `src/appjail/wayland.py:204` `PR17:12`: Restore the timeout before connecting.
   - wayland._connect calls sock.connect before _list sets the timeout, so a full compositor backlog blocks the connect.
-- **Minor** `src/appjail/relay.py:92` `PR30:30`: Preserve accepted link bytes when decoding the FIFO.
-  - relay decodes FIFO lines with decode("utf-8", "replace") while send encodes with surrogateescape.
 
 ### state, races and rollback (review-summary notes) (6)
 
@@ -92,7 +81,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** (review-summary note) `PR24:14`: store.refuse_if_running measures the launcher lock, as the finding describes.
   - store.refuse_if_running measures the launcher lock, as the finding describes.
 
-## P2: 84 findings
+## P2: 71 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -113,20 +102,16 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `.github/scripts/check_platforms.py:115` `PR24:1`: Check beyond the latest 200 issues before creating a report.
   - check_platforms lists issues with --limit 200.
 
-### GUI (16)
+### GUI (12)
 
 - **Major** `src/appjail/gui/worker.py:30` `PR8:10`: Preserve foreground commands when the window closes.
   - App.close destroys the root at once and the command thread is a daemon thread, so a command running when the window closes is cut off in the middle. Also: The same applies to Python being killed during any multi-step write (swap_in has rollback only for exceptions)
 - **Major** `src/appjail/gui/app.py:103` `PR8:6`: Limit the output processed in each poll.
   - App._drain loops while the queue is not empty with no bound, and _poll calls it for every queue before rescheduling.
-- **Major** `src/appjail/gui/apps.py:37` `PR8:7`: Handle invalid UTF-8 as an unreadable manifest.
-  - apps.card catches ManifestError and OSError; manifest.load can raise UnicodeDecodeError, which is neither. Also: gui/apps.py card, detail and any other manifest.load caller that catches only ManifestError and OSError
 - **Major** `src/appjail/gui/worker.py:41` `PR8:11`: Keep the output reader alive after the GUI closes.
   - spawn_detached gives the app a pipe to the GUI process; the pump is a daemon thread and the pipe closes with the GUI, so a later write from the app gets SIGPIPE.
 - **Major** `src/appjail/gui/theme.py:248` `PR31:4`: Scrollbar thumbs cannot be dragged.
   - Tk's ttk::scrollbar::Press (library/ttk/scrollbar.tcl, read from the upstream source) starts a drag only when the identified element matches the case-sensitive glob *thumb or *grip, and gui/theme.py names the layout element Vertic…
-- **Minor** `src/appjail/gui/drawn.py:44` `PR33:1`: Bound the uncompressed size of archive members before `_open` and `_stored` read them.
-  - drawn._open reads the stamp and _stored reads members with ZipFile.read, which decompresses without a bound. The archive ships inside the package, so only a damaged install is exposed.
 - **Minor** `src/appjail/gui/dialogs.py:274` `PR18:3`: Preserve trailing spaces in environment values.
   - ListEditor.add strips the whole entry, so trailing spaces in an environment value are lost.
 - **Minor** `src/appjail/gui/console.py:57` `PR8:9`: Default the GUI menu-entry confirmation to No.
@@ -135,12 +120,8 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - The Add handler sets names_before_add before self.run, which refuses when busy, so a rejected submission overwrites the pending follow-up.
 - **Minor** `src/appjail/gui/app.py:265` `PR11:1`: Initialize the writable checkbox from the installed entry.
   - The menu-entry dialog reads the installed state but drops the writable flag (_rw), and the rw checkbox starts unchecked.
-- **Minor** `src/appjail/gui/apps.py:43` `PR11:2`: Long MIME types are shortened before the GUI submits them.
-  - apps.file_types cleans the MIME lists with a display limit while the CLI accepts types up to 255 characters, so a long type cannot be selected as shown.
 - **Minor** `src/appjail/gui/apps.py:93` `PR14:1`: Empty limit field now shows every catalog match.
   - search_hits passes 10 ** 9 when the limit field is empty, so an empty field means all matches (the CLI default is 20).
-- **Minor** `src/appjail/gui/apps.py:94` `PR14:2`: Long catalog URLs are cut before they reach Add.
-  - apps.search_hits cleans h.source to 300 characters and the Add form is filled from that value; a longer catalog URL is cut.
 - **Minor** `src/appjail/gui/app.py:525` `PR31:1`: Set the focused item before moving keyboard focus into the tree.
   - The filter entry's Down binding only calls self.tree.focus_set(); no item is focused after _fill_list rebuilds the rows.
 - **Minor** `src/appjail/gui/app.py:664` `PR31:2`: Open the portal dialog after the polling callback returns.
@@ -148,22 +129,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/gui/dialogs.py:375` `PR31:3`: Restore the parent dialog's grab after a nested dialog closes.
   - dialogs has a single grab_set and no restoration of a parent's grab after a nested dialog closes.
 
-### catalog and index (6)
-
-- **Minor** `src/appjail/index.py:49` `PR4:32`: Add a tiebreaker to the sort key, or `search` raises `TypeError` on case-variant names.
-  - index.search sorts tuples (rank, source name, App); App is a frozen dataclass without ordering, so two case-variant names with the same lowercased rank raise TypeError.
-- **Minor** `src/appjail/catalog.py:119` `PR4:2`: Keep serialized catalogs within the supported document limit.
-  - fetch_text returns catalog.dumps(parse(text)) with indent=1, which can exceed MAX_BYTES for a catalog accepted at the limit, and review_and_install parses it again.
-- **Minor** `src/appjail/catalog.py:51` `PR6:2`: Reject strings that cannot be encoded as UTF-8.
-  - catalog.parse accepts a JSON \ud800 escape; textsafe.clean keeps it and dumps/encode("utf-8") later raises UnicodeEncodeError, which the index commands do not catch.
-- **Minor** `src/appjail/index.py:147` `PR1:34`: Sort by rank without comparing `Entry` objects.
-  - Same code as PR4:32: the sort key ends with the unorderable App.
-- **Minor** `src/appjail/cmd_index.py:33` `PR5:3`: Preserve the complete installation command in search output.
-  - Same defect as PR5:2: add_hint prints the catalog URL unquoted.
-- **Minor** `src/appjail/cmd_index.py:226` `PR10:1`: Show the full revision in status.
-  - cmd_index status prints cur["revision"][:72], which cuts a longer revision.
-
-### commands and desktop integration (11)
+### commands and desktop integration (10)
 
 - **Minor** `src/appjail/cmd_verify.py:29` `PR35:7`: Extraction timeouts stop bulk verification.
   - cmd_verify catches RunError, ManifestError and OSError; JailError from an extraction timeout is not caught and ends the loop.
@@ -185,8 +151,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - launcher_argv falls back to [sys.executable, -m, appjail] without any PYTHONPATH, so an entry made from a source checkout cannot import appjail.
 - **Minor** `src/appjail/cmd_apps.py:69` `PR4:7`: Detect entries whose app directory is missing.
   - desktop.dangling decides by manifest existence only (default exists lambda).
-- **Minor** `src/appjail/cmd_open.py:49` `PR4:11`: Notify users about manifest and filesystem failures.
-  - cmd_open now notifies for ManifestError, but not for OSError (filesystem failures, StoreBusy), so a menu launch can still fail silently.
 
 ### commit hygiene (4)
 
@@ -233,7 +197,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/jail.py:215` `PR1:12`: Check the watched directory when the child exits.
   - supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs.
 
-### state, races and rollback (review-summary notes) (26)
+### state, races and rollback (review-summary notes) (24)
 
 - **Major** (review-summary note) `PR5:8`: Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
   - Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
@@ -245,8 +209,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - gui/app.py and gui/worker.py run commands in daemon threads, so closing the window can end an approved command.
 - **Minor** (review-summary note) `PR12:3`: desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though 
   - desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing.
-- **Minor** (review-summary note) `PR14:4`: gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer 
-  - gui/apps.py cleans hit.source to 300 characters and _use_hit copies hit.source into the Add form, so a longer source is cut.
 - **Minor** (review-summary note) `PR15:2`: XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
   - XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
 - **Minor** (review-summary note) `PR30:54`: relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
@@ -267,8 +229,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - _menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked.
 - **Trivial** (review-summary note) `PR11:4`: The refused types are joined into the hint of the dialog with no overall limit.
   - The refused types are joined into the hint of the dialog with no overall limit.
-- **Trivial** (review-summary note) `PR11:5`: gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back.
-  - gui/apps.py file_types cleans each MIME type to 130 characters and the cleaned text is the item sent back.
 - **Trivial** (review-summary note) `PR11:6`: cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catche
   - cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError.
 - **Trivial** (review-summary note) `PR12:7`: indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no r
@@ -288,7 +248,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
-## P3: 92 findings
+## P3: 91 findings
 
 Documents that promise more than the code, and tests that can pass vacuously.
 
@@ -461,7 +421,7 @@ Documents that promise more than the code, and tests that can pass vacuously.
 - **Minor** `docs/decisions/project/flatpak-comparison.md:31` `PR24:16`: Qualify the owner-pinning guarantee.
   - flatpak-comparison.md says the repository owner is pinned without limiting it to pinned GitHub sources.
 
-### tests and test tooling (9)
+### tests and test tooling (8)
 
 - **Major** `tests/test_wlproxy.py:445` `PR34:19`: Bound the readiness wait and clean up on startup failure.
   - start_proxy in tests/test_wlproxy.py asserts the ready byte with an unbounded os.read before the try/finally.
@@ -479,8 +439,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - test_helpers_that_never_exit starts helpers that exec sleep 300 and the test terminates only the supervisor.
 - **Major** `tests/test_relay_stress.py:556` `PR30:49`: Signal only the relay owned by this test.
   - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
-- **Major** `tests/test_relay.py:93` `PR30:51`: Bound the wait for the supervisor to open the FIFO.
-  - test_relay.push opens the FIFO with a blocking os.open(fifo, O_WRONLY).
 
 ## P4: 132 findings
 
@@ -764,11 +722,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 86 findings
+## Closed: 104 findings
 
 | Status | Count |
 |---|---|
-| fixed | 77 |
+| fixed | 95 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -786,6 +744,7 @@ Test, tooling and development-documentation hygiene.
 - `PR17:1` `src/appjail/audiomode.py:54`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:7` `src/appjail/dbusproxy.py:163`: fixed, the commit 'Fail closed on D-Bus owner lookups and check owned names that are also confined'
 - `PR17:9` `src/appjail/permargs.py:101`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
+- `PR5:2` `src/appjail/cmd_index.py:23`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR32:8` `.claude/hooks/host_exec_guard.py:262`: fixed, c6f5f92
 - `PR32:10` `.claude/hooks/host_exec_guard.py:294`: fixed, c6f5f92
 - `PR32:0` `.claude/hooks/host_exec_guard.py:26`: fixed, c6f5f92
@@ -807,7 +766,10 @@ Test, tooling and development-documentation hygiene.
 - `PR35:11` `src/appjail/treecheck.py:44`: fixed, a193df9
 - `PR1:29` `src/appjail/cmd_update.py:64`: fixed, 6a6f552
 - `PR8:1` `src/appjail/cmd_apps.py:101`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR8:7` `src/appjail/gui/apps.py:37`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR18:4` `src/appjail/jail.py:31`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR30:51` `tests/test_relay.py:93`: fixed, the commit 'Fix the review of wave 4'
+- `PR33:1` `src/appjail/gui/drawn.py:44`: fixed, the commit 'Bound the members read from the drawn-image archive'
 - `PR4:16` `src/appjail/cmd_updateimage.py:252`: fixed, 6a6f552
 - `PR4:33` `src/appjail/indexstore.py:58`: fixed, 1037795
 - `PR17:8` `src/appjail/grants.py:161`: fixed, the commit 'Keep a grant refused since it was saved removable'
@@ -817,7 +779,10 @@ Test, tooling and development-documentation hygiene.
 - `PR12:1` `src/appjail/grants.py:91`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR34:25` `docs/decisions/isolation/tree-check.md:35`: fixed, a193df9
 - `PR34:27` `src/appjail/treecheck.py:73`: limit, docs/decisions/isolation/tree-check.md
+- `PR5:1` `src/appjail/catalog.py:129`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR8:14` `tests/test_cmd_index.py:141`: fixed, 1037795
+- `PR30:28` `src/appjail/cmd_open.py:47`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR30:30` `src/appjail/relay.py:92`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR17:5` `src/appjail/cmd_update.py:145`: fixed, 6a6f552
 - `PR5:7` `tests/test_cmd_index.py:374`: fixed, 1037795
 - `PR1:26` `src/appjail/cmd_index.py:55`: fixed, 1037795
@@ -831,7 +796,12 @@ Test, tooling and development-documentation hygiene.
 - `PR37:7` `.claude/hooks/host_exec_guard.py:882`: fixed, c6f5f92
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
+- `PR11:2` `src/appjail/gui/apps.py:43`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR14:2` `src/appjail/gui/apps.py:94`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
+- `PR4:32` `src/appjail/index.py:49`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR4:2` `src/appjail/catalog.py:119`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR6:2` `src/appjail/catalog.py:51`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR17:3` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:35` `docs/understand/desktop/portals.md:46`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:59` `docs/understand/desktop/portals.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
@@ -839,11 +809,16 @@ Test, tooling and development-documentation hygiene.
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
+- `PR1:34` `src/appjail/index.py:147`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR5:3` `src/appjail/cmd_index.py:33`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR4:11` `src/appjail/cmd_open.py:49`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
+- `PR10:1` `src/appjail/cmd_index.py:226`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR8:16` (review-summary note): fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR8:18` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR14:4` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR15:3` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:10` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
@@ -853,6 +828,7 @@ Test, tooling and development-documentation hygiene.
 - `PR17:123` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR18:16` `docs/decisions/isolation/refused-paths.md:14`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
+- `PR11:5` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR12:5` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR12:6` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR18:12` (review-summary note): fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'

@@ -603,5 +603,130 @@
     "status": "fixed",
     "ref": "the commit 'Fix the review of wave 3'",
     "note": "every wait in the drive fixture is bounded"
+  },
+  "PR6:2": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "a string that cannot be written as UTF-8 is refused"
+  },
+  "PR5:1": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "a source is checked whole, up to 2048 + url:"
+  },
+  "PR4:2": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "dumps refuses a stored form over MAX_BYTES"
+  },
+  "PR5:2": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "add_hint quotes the target for a shell"
+  },
+  "PR5:3": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "the add line is printed whole on one line"
+  },
+  "PR10:1": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "status shows the whole revision"
+  },
+  "PR4:32": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "search sorts with an explicit key ending in the name"
+  },
+  "PR1:34": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "as PR4:32, the same sort"
+  },
+  "PR30:28": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "file URLs decoded to the name bytes"
+  },
+  "PR30:30": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "the relay keeps link bytes with surrogateescape"
+  },
+  "PR4:11": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "open notifies OSError and UnicodeError too"
+  },
+  "PR8:7": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "manifest.load turns invalid UTF-8 into ManifestError"
+  },
+  "PR11:2": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "MIME types shown whole up to 255"
+  },
+  "PR14:2": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "a hit source cut only at SOURCE_MAX"
+  },
+  "PR33:1": {
+    "status": "fixed",
+    "ref": "the commit 'Bound the members read from the drawn-image archive'",
+    "note": "zip members read with a bound"
+  },
+  "PR14:4": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "as PR14:2"
+  },
+  "PR11:5": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse catalog text that is not valid, and keep sources whole'",
+    "note": "as PR11:2"
+  },
+  "PR56:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "the source is checked as given; only spaces are stripped after"
+  },
+  "PR56:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "the test spies on the reads of a deflated member"
+  },
+  "PR56:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "catalog concept and decision pages state the source rule"
+  },
+  "PR56:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "the relay test opens the FIFO with a bounded wait"
+  },
+  "PR56:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "index review and add --url show sources and the URL whole"
+  },
+  "PR56:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "SOURCE_MAX is 2048 with the kind, so older readers keep every accepted source whole"
+  },
+  "PR56:7": {
+    "status": "wontfix",
+    "ref": "coderabbit-review",
+    "note": "pre-merge template check: replay PRs are review vehicles, not contributions"
+  },
+  "PR30:51": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 4'",
+    "note": "as PR56:4"
   }
 }

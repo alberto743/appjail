@@ -3,6 +3,7 @@
 
 """The link relay: the host FIFO, the supervisor that reads it, and a single-instance app in a real jail."""
 
+import errno
 import os
 import signal
 import subprocess
@@ -89,8 +90,24 @@ def start(tmp_path, schemes, command, helper=None):
     return proc, fifo
 
 
+def open_writer(fifo, timeout=10):
+    """The FIFO's write end, once the supervisor has opened it for reading: a bounded wait, so a supervisor that
+    died before opening it fails the test instead of blocking it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+        except OSError as e:
+            if e.errno != errno.ENXIO or time.monotonic() > deadline:  # ENXIO: no reader yet
+                raise
+            time.sleep(0.02)
+            continue
+        os.set_blocking(fd, True)
+        return fd
+
+
 def push(fifo, *lines):
-    fd = os.open(fifo, os.O_WRONLY)
+    fd = open_writer(fifo)
     for line in lines:
         os.write(fd, line if isinstance(line, bytes) else line.encode() + b"\n")
     os.close(fd)
@@ -109,9 +126,20 @@ def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tm
     assert proc.stderr.read().count(b"refused") == 4
 
 
+def test_a_link_reaches_the_app_with_the_bytes_open_accepted(tmp_path):
+    """open accepts a link that is not UTF-8 (argv bytes): the relay must not replace the byte with U+FFFD."""
+    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
+    push(fifo, b"gemini://x/\xff\n")
+    log = tmp_path / "log"
+    assert wait_for(lambda: log.exists() and log.read_bytes(), 10)
+    proc.terminate()
+    proc.wait(timeout=10)
+    assert log.read_bytes() == b"gemini://x/\xff\n"
+
+
 def test_the_end_of_a_line_too_long_to_hold_is_not_read_as_a_link(tmp_path):
     proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
-    fd = os.open(fifo, os.O_WRONLY)
+    fd = open_writer(fifo)
     os.write(fd, b"x" * 5000)  # no newline: the relay drops what it holds
     time.sleep(0.5)
     os.write(fd, b"gemini://x/end-of-the-long-line\ngemini://x/next\n")

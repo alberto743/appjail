@@ -44,7 +44,7 @@ for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
 
 def good(link):
     scheme, colon, _ = link.partition(":")
-    return (colon and 0 < len(link.encode("utf-8", "replace")) <= MAX and scheme.lower() in schemes
+    return (colon and 0 < len(link.encode("utf-8", "surrogateescape")) <= MAX and scheme.lower() in schemes
             and not any(ord(c) < 32 or ord(c) == 127 for c in link))
 
 tokens, stamp = float(BURST), time.monotonic()
@@ -89,7 +89,7 @@ def serve():
             if rest_of_long:  # the end of a line already refused as too long, not a link of its own
                 rest_of_long = False
                 continue
-            link = line.decode("utf-8", "replace")
+            link = line.decode("utf-8", "surrogateescape")  # the bytes open accepted, given to the app as they are
             if len(line) > MAX or not good(link):
                 print("appjail: a link was refused", file=sys.stderr)
                 continue

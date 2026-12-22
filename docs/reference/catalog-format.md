@@ -31,13 +31,17 @@ One UTF-8 JSON document, at most 16 MiB and 50,000 apps:
 | `apps` | yes | a list of objects with unique names |
 | `apps[].name` | yes | letters, digits, `.`, `_`, `+`, `-`, starting with a letter or digit; up to 81 characters |
 | `apps[].description` | no | one line, up to 300 characters |
-| `apps[].source` | no | `github:owner/repo`, `gitlab:HOST/group/.../project`, `forgejo:HOST/owner/repo`, `codeberg:owner/repo` (shorthand for `forgejo:codeberg.org/...`), `url:https://...`. Hosts are explicit, without port or credentials. Anything else, including `file:` and a bare `owner/repo`, is refused: put other locations in `note` |
+| `apps[].source` | no | `github:owner/repo`, `gitlab:HOST/group/.../project`, `forgejo:HOST/owner/repo`, `codeberg:owner/repo` (shorthand for `forgejo:codeberg.org/...`), `url:https://...` (a source is up to 2048 characters, the kind included). Hosts are explicit, without port or credentials. Anything else, including `file:` and a bare `owner/repo`, is refused: put other locations in `note`. A source is data: one that is too long or holds a control character or an escape sequence is refused, never cut or cleaned |
 | `apps[].note` | no | why there is no usable source, or a flag such as a repackager; up to 200 characters |
 
 Rules:
 
 - Unknown keys are errors, so a catalog means the same thing to every version that accepts it.
-- A catalog that breaks a rule is refused as a whole; texts longer than their limit are cut, not refused.
-- appjail stores its own serialization of the catalog it validated, never the downloaded bytes.
-- `search` offers an `appjail add` command for `github:` and `url:` sources only.
+- A catalog that breaks a rule is refused as a whole; texts longer than their limit (the description, the note, the
+  origin, the revision) are cut, not refused. Every string must be valid text: an unpaired surrogate such as `\ud800`,
+  which JSON allows and UTF-8 cannot hold, is refused.
+- appjail stores its own serialization of the catalog it validated, never the downloaded bytes. That form is indented,
+  so it is larger than a compact download: a catalog whose stored form would pass the size limit is refused.
+- `search` offers an `appjail add` command for `github:` and `url:` sources only, quoted for a POSIX shell (a URL may
+  hold `$`, `(`, `;` or `&`) and printed whole on one line, so it can be copied as it is.
 - An update that moves an app to another kind, host or owner is shown as an owner change.

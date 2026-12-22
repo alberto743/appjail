@@ -39,8 +39,8 @@ class GuiConsole(Console):
     def out(self, line="", max_len=2000):
         self._say(textsafe.clean(line, max_len))
 
-    def warn(self, line):
-        self._say("! warning: " + textsafe.clean(line))
+    def warn(self, line, max_len=2000):
+        self._say("! warning: " + textsafe.clean(line, max_len))
 
     def error(self, line):
         self._say(error_text(line))

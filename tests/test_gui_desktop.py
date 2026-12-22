@@ -105,3 +105,11 @@ def test_file_types_of_an_app_are_plain_data(tmp_path, monkeypatch):
     assert apps.file_types("app") == (["image/png", "text/plain"], ["x-scheme-handler/a"], ["image/png"], True, True)
     monkeypatch.setattr(apps, "file_type_state", lambda name: (_ for _ in ()).throw(OSError("gone")))
     assert apps.file_types("app") == ([], [], [], False, False)
+
+
+def test_a_long_file_type_is_shown_whole_so_it_can_be_submitted(monkeypatch):
+    from appjail.gui import apps
+
+    long = "application/" + "x" * 127  # well-formed, 140 characters: the command accepts it only as declared
+    monkeypatch.setattr(apps, "file_type_state", lambda name: ([long], [], [], False, True))
+    assert apps.file_types("app")[0] == [long]

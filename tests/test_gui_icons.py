@@ -240,6 +240,14 @@ def test_search_hits_ask_for_the_limit_or_everything_and_clean_the_texts(monkeyp
         assert asked[-1][1] == 10 ** 9  # "All", or no limit given: every match
 
 
+def test_a_long_catalog_url_reaches_the_add_form_whole(monkeypatch):
+    from appjail import index
+    source = "url:https://example.org/" + "a" * 1500 + ".AppImage"
+    monkeypatch.setattr(index, "search", lambda words, limit: ([index.Hit("x", "d", source, "", "db")], 1, ["db"]))
+    hits, _, _ = apps.search_hits("x", 20, False)
+    assert hits[0].source == source  # not cut at a display width: it is what Add installs
+
+
 def test_card_badges_name_the_channel_an_update_seen_and_the_menu_entry(h, monkeypatch, tmp_path):
     from datetime import UTC, datetime
 
