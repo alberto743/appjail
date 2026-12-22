@@ -387,3 +387,49 @@ def test_real_compositor_hides_privileged_protocols(sandbox):
         sway.terminate()
         sway.wait(timeout=10)
         log.close()
+
+
+def test_a_compositor_whose_queue_is_full_does_not_hang_the_launch(tmp_path, monkeypatch):
+    """A blocking connect to a Unix socket waits for room in its queue: the timeout must be set before it."""
+    monkeypatch.setattr(wayland, "TIMEOUT", 0.5)
+    path = tmp_path / "wayland-0"
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(path))
+    listener.listen(0)  # nothing is accepted: fill the queue
+    queued = []
+    try:
+        while True:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.setblocking(False)
+            queued.append(s)
+            s.connect(str(path))
+    except BlockingIOError:
+        pass
+    outcome = []
+
+    def connect():
+        try:
+            wayland._connect({}, path)
+        except Exception as e:  # noqa: BLE001 (the outcome is checked below)
+            outcome.append(e)
+    t = threading.Thread(target=connect, daemon=True)
+    t.start()
+    t.join(10)
+    try:
+        assert not t.is_alive(), "the connect waited with no bound"
+        assert outcome and isinstance(outcome[0], RunError) and "not accepting connections" in str(outcome[0])
+    finally:
+        for s in queued:
+            s.close()
+        listener.close()
+
+
+def test_a_proxy_that_cannot_start_leaves_no_descriptor_open(tmp_path):
+    def fail(argv, **kw):
+        raise OSError(2, "No such file or directory")
+    before = len(os.listdir("/proc/self/fd"))
+    for _ in range(5):
+        with pytest.raises(OSError), wayland.FilteringProxy(tmp_path / "upstream", str(tmp_path), popen=fail):
+            pass
+    assert len(os.listdir("/proc/self/fd")) == before
+    assert list(tmp_path.iterdir()) == []

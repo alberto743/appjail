@@ -64,12 +64,18 @@ def find_module_dirs(root="/usr"):
     return [d for pattern in MODULE_DIRS for d in Path(root).glob(pattern)]
 
 
-def availability(host_pulse_socket, which=shutil.which, module_dirs=None):
+def jail_which(tool):
+    """Where the daemons' jail finds a tool: on its own PATH (jail.SAFE_ENV), not the caller's."""
+    return shutil.which(tool, path=jail.SAFE_ENV["PATH"])
+
+
+def availability(host_pulse_socket, which=jail_which, module_dirs=None):
     """(True, "") when the private graph can be tried, else (False, reason)."""
     for tool in TOOLS:
         path = which(tool)
         if not path:
-            return False, f"{tool} is not installed"
+            where = jail.SAFE_ENV["PATH"].replace(":", " or ")
+            return False, f"{tool} is not installed (in {where}, where the audio jail looks)"
         if not _in_jail_system(path):
             return False, f"{tool} is not under /usr, where the audio jail can see it"
     if module_dirs is None:
@@ -147,6 +153,9 @@ class PrivateAudio:
     def __enter__(self):
         try:
             self._start()
+        except (OSError, JailError) as e:  # a daemon that cannot start, like one that exits: the caller falls back
+            self.close()
+            raise AudioUnavailable(f"the private audio daemons could not start: {textsafe.clean(str(e), 200)}") from e
         except BaseException:
             self.close()
             raise
@@ -174,8 +183,8 @@ class PrivateAudio:
         """The listing of the graph, or None when it could not be had (not answering yet, or too slow): never an exception."""
         fd = seccomp.open_fd(False)  # one per jail: bwrap reads it to the end, and a shared descriptor shares its offset
         try:
-            proc = jail.supervise(self._jail_argv(["/usr/bin/pw-dump"], config, passwd, fd), timeout=DUMP_TIMEOUT, keep=1 << 20,
-                                  pass_fds=(fd,))  # whole JSON
+            argv = self._jail_argv([jail_which("pw-dump") or "/usr/bin/pw-dump"], config, passwd, fd)
+            proc = jail.supervise(argv, timeout=DUMP_TIMEOUT, keep=1 << 20, pass_fds=(fd,))  # whole JSON
         except JailError as e:
             self.last_error = textsafe.clean(str(e), 160)
             return None
@@ -233,6 +242,11 @@ class PrivateAudio:
     def _look_again(self, config, passwd, wanted):
         """The nodes seen after the settle: an unreadable look is not a clean one, so it is repeated and then fails."""
         for _ in range(3):
+            # as the first look: the graph can keep its nodes after a daemon went, the Pulse one with its socket
+            if self.proc.poll() is not None:
+                raise AudioUnavailable("the private audio daemons exited" + self._said())
+            if not (self.pipewire_socket.is_socket() and self.pulse_socket.is_socket()):
+                raise AudioUnavailable("the private audio daemons lost their sockets" + self._said())
             text = self._dump(config, passwd)
             nodes = graph_nodes(text)[0] if text is not None else []
             if wanted <= set(nodes):
