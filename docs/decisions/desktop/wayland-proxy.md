@@ -32,8 +32,10 @@ It:
    connection ends with a protocol error, and `run` prints a warning;
 4. **drops** `gtk_surface1.present`, `gtk_surface1.request_focus` and `gtk_shell1.notify_launch`, the requests that let
    a client take the keyboard focus;
-5. **fails closed**: a malformed message, or file descriptors cut off or piling up without a message, ends that client's
-   connection, never the proxy or the app's other connections;
+5. **fails closed**: a malformed message, an object id given again while its object lives, or file descriptors cut off
+   or piling up without a message, ends that client's connection, never the proxy or the app's other connections. The
+   file descriptors that came with the refused bytes are closed, and a protocol error never carries those of an event
+   still incomplete;
 6. **stays small**, whatever the app sends: what waits for a slow peer is bounded per direction (4 MiB and 256 file
    descriptors, after which the sender is not read until the peer takes some), a connection tracks at most 4096 of the
    objects it decodes, and a name from the wire that a log line carries is cut to 64 printable characters. A proxy that
@@ -74,6 +76,15 @@ the Python proxy.
       client never learned why. Now a failed write counts as the end of that side: what it sent before going is read,
       filtered as ever, and passed on, the error included. When the proxy refuses a client itself, its error stays the
       last thing the client gets.
+- **A review of the code** (CodeRabbit) found more of the same kind, fixed in both implementations with tests that run
+  each:
+    - A compositor whose queue of new connections was full made the proxy's connect wait, and every client with it. The
+      connect no longer waits: that client is refused, with a warning.
+    - The proxy wrote to the open end of an ended pair after its 2 seconds when the event came just before they ran
+      out; it no longer does.
+    - The proxy said it was ready before it watched its listener and its pipe, so a failure there looked like a proxy
+      that stopped later. A C++ prototype whose log could no longer be read was ended by `SIGPIPE`; its log now fails
+      quietly, as the Python one does.
 
 **Consequences.**
 

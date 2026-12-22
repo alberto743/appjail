@@ -195,6 +195,8 @@ class Filter:
         return True
 
     def _track(self, new, kind):
+        if new in self.kinds:  # a live id given again would change what the filter takes it for (a registry unfiltered)
+            raise Closed(f"the app reused the live object id {new}")
         self.kinds[new] = kind
         if len(self.kinds) > MAX_OBJECTS:  # the table must not grow with what an app sends
             raise Closed(f"more than {MAX_OBJECTS} objects of one connection")
@@ -413,6 +415,7 @@ class Proxy:
             return
         self.starved = False
         try:
+            upstream.setblocking(False)  # a full compositor queue refuses this one, and never stalls every other
             upstream.connect(self.upstream)
         except OSError as e:
             self.log("warning", f"the compositor refused a connection: {e.strerror or e}")
@@ -431,6 +434,9 @@ class Proxy:
         if reason:
             self.log("warning", f"closed a Wayland connection of the app: {reason}")
         if error and pair.draining is None:
+            for fd in pair.client.held:  # descriptors of an event still incomplete: the error must not carry them
+                os.close(fd)
+            pair.client.held = []
             pair.client.put(error, [])
             self.finish(pair, pair.client, salvage=False)  # the error is the last thing the client gets
             return
@@ -461,6 +467,17 @@ class Proxy:
         self.draining.add(pair)
         self._watch(pair)
 
+    @staticmethod
+    def _filter(pair, side, data, fds):
+        """The bytes `side` sent, filtered; the descriptors received with them are closed when filtering ends the
+        connection, since they belong to nobody until a side takes them with put."""
+        try:
+            return pair.filter.requests(data) if side is pair.client else pair.filter.events(data)
+        except BaseException:
+            for fd in fds:
+                os.close(fd)
+            raise
+
     def _salvage(self, pair, gone, keep):
         """What `gone` sent before it went (a compositor's protocol error, then its close) may still wait unread when
         writing to it fails: read it, filtered as ever, for `keep`. At most MAX_QUEUED bytes; a malformed message ends it."""
@@ -473,14 +490,17 @@ class Proxy:
                         os.close(fd)
                     return
                 total += len(data)
-                keep.put(pair.filter.requests(data) if gone is pair.client else pair.filter.events(data), fds)
-                if len(keep.held) > MAX_HELD_FDS:
+                keep.put(self._filter(pair, gone, data, fds), fds)
+                if len(keep.held) > MAX_HELD_FDS or keep.queued_fds > MAX_QUEUED_FDS:  # put moves held ones to the queue
                     return
 
     def ready(self, pair, side, mask):
         peer = pair.peer[side]
         if pair.draining is not None:
             if side is not pair.draining:  # an event of the side already closed, from the same select
+                return
+            if time.monotonic() >= pair.deadline:  # the grace bounds when the proxy writes, not only when it closes
+                self.drop(pair)
                 return
             try:
                 side.flush()
@@ -506,7 +526,7 @@ class Proxy:
                 if not data and not fds:  # closed: what the other side was sent still reaches it, then it closes too
                     self.finish(pair, peer)
                     return
-                filtered = pair.filter.requests(data) if side is pair.client else pair.filter.events(data)
+                filtered = self._filter(pair, side, data, fds)
                 peer.put(filtered, fds)
                 if len(peer.held) > MAX_HELD_FDS:
                     raise Closed("file descriptors without a message to carry them")
@@ -523,10 +543,13 @@ class Proxy:
             return
         self._watch(pair)
 
-    def serve(self, close_fd):
+    def start(self, close_fd):
+        """Watch the listener and the close pipe: before the proxy says it is ready, so a failure here is a failed start."""
         self.listener.setblocking(False)
         self.sel.register(self.listener, selectors.EVENT_READ, "listen")
         self.sel.register(close_fd, selectors.EVENT_READ, "close")
+
+    def serve(self):
         while True:
             timeout = max(0.0, min(p.deadline for p in self.draining) - time.monotonic()) if self.draining else None
             for key, mask in self.sel.select(timeout):
@@ -554,9 +577,10 @@ def main(argv):
     listener = socket.socket(fileno=int(argv[2]))
     close_fd, ready_fd = int(argv[4]), int(argv[5])
     proxy = Proxy(listener, argv[3], policy)
+    proxy.start(close_fd)
     os.write(ready_fd, b"1")
     os.close(ready_fd)
-    proxy.serve(close_fd)
+    proxy.serve()
     return 0
 
 
