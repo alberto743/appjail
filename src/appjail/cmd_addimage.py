@@ -114,7 +114,7 @@ def cmd_add_url(args, console, svc=None, now=None):
     console.kv("URL", url, max_len=None)  # validated, at most 2048: shown whole before the download is approved
     console.kv("Limit", f"{human_size(max_mib * 1024 ** 2)}; redirects may go to any host, also over plain http, "
                + ("private network addresses included" if args.allow_private_redirects
-                  else "but not to a private network address"))
+                  else "but not to a private network address unless the URL is on one (an intranet server)"))
     console.warn(NO_ORIGIN)
     show_permissions(console, perms)
     show_env(console, env)
