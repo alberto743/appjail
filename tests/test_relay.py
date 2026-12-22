@@ -47,6 +47,16 @@ def test_a_second_launch_does_not_take_over_a_live_fifo(data):
     assert not relay.fifo_path("app").exists()
 
 
+def test_a_launch_ending_does_not_remove_the_fifo_of_the_launch_after_it(data):
+    """The next launch can replace the FIFO between this one's close and its removal: that FIFO is not this one's."""
+    path = relay.fifo_path("app")
+    with relay.serving("app"):
+        path.unlink()
+        os.mkfifo(path, 0o600)  # what a launch that replaced it has
+        theirs = path.stat().st_ino
+    assert path.exists() and path.stat().st_ino == theirs
+
+
 def test_a_fifo_nobody_reads_is_stale_and_replaced(data):
     path = relay.fifo_path("app")
     path.parent.mkdir(parents=True)

@@ -33,9 +33,12 @@ launcher starts the real program in the background and exits would be killed the
 - **Helper processes die with the app.** The D-Bus proxies, the private audio graph and the portal identity are started
   for the app and stopped when it ends; each of them also dies with appjail.
 - **An app's files stay while it runs.** Every launch holds a shared lock on the app (`locks/NAME.run`) from the moment
-  its tree is ready until the jail ends; the kernel drops it when appjail exits, however it exits. `remove` and `reset`
-  refuse while any launch holds it, and so does an update when it comes to replace the tree (the running jail binds the
-  old one, which is then deleted), so a running app never loses its files under it. Changes to the files themselves (an
+  its tree is ready until the jail ends; the kernel drops it when appjail exits, however it exits. Behind `pasta` the
+  lifeline's watcher takes it too, before the app starts, and keeps it until the namespace has ended: an appjail killed
+  outright does not free the app's files while its jail is still being stopped. `remove` and `reset`
+  refuse while any launch holds it, and so do an update when it comes to replace the tree (the running jail binds the
+  old one, which is then deleted) and a launch that finds the tree must be extracted again, so a running app never loses
+  its files under it. Changes to the files themselves (an
   update swapping the tree, a launch extracting it, a removal) take turns through a second, exclusive lock
   (`locks/NAME.lock`): a command that finds it taken waits up to a minute, then gives up with a message.
 

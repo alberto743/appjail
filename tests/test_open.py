@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from appjail import cli, cmd_open, desktop, grants, manifest, runner
+from appjail import cli, cmd_open, desktop, grants, manifest, runner, store
 
 from .helpers import Script
 
@@ -89,7 +89,8 @@ def test_a_file_url_keeps_the_bytes_of_the_file_name(h, launched, tmp_path):
     assert launched[0][0][2]["extra_files"] == (f"{tmp_path / name}:ro",)
 
 
-@pytest.mark.parametrize("error", [OSError("disk gone"), manifest.ManifestError("broken manifest")])
+@pytest.mark.parametrize("error", [OSError("disk gone"), manifest.ManifestError("broken manifest"),
+                                   store.StoreBusy("'app' is busy: another appjail command holds its lock")])
 def test_every_failure_of_a_menu_launch_is_notified(h, launched, monkeypatch, error):
     """A menu entry runs without a terminal: an error that is only printed is never seen."""
     h.add()

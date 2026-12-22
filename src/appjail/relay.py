@@ -133,14 +133,23 @@ def _reader_alive(path):
     return True
 
 
+@contextlib.contextmanager
+def _dir_lock(path):
+    """The lock on the FIFO's directory that setup and removal take, so neither runs in the middle of the other."""
+    lock = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(lock)
+
+
 def _acquire(path):
     """The open FIFO of a new launch (read-write: a launch is its own reader), or None when another launch holds one. Setup
     runs under a lock on the directory, so two launches starting together cannot replace each other's FIFO between the
     `mkfifo` and the open."""
     store.make_private(path.parent)
-    lock = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with _dir_lock(path):
         for _ in range(2):
             alive = _reader_alive(path)
             if alive:
@@ -156,8 +165,6 @@ def _acquire(path):
         else:
             return None
         return os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
-    finally:
-        os.close(lock)
 
 
 @contextlib.contextmanager
@@ -172,9 +179,15 @@ def serving(name):
     try:
         yield path
     finally:
-        os.close(fd)
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(path)
+        # under the setup lock, and only while the name is still this launch's FIFO: once it is closed, another launch
+        # may replace it, and that one's FIFO must not be removed by name
+        with _dir_lock(path):
+            mine = os.fstat(fd)
+            os.close(fd)
+            with contextlib.suppress(FileNotFoundError):
+                now = os.stat(path, follow_symlinks=False)
+                if (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino):
+                    os.unlink(path)
 
 
 def send(name, links):

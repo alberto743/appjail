@@ -66,7 +66,7 @@ def find_pasta():
     return shutil.which("pasta")
 
 
-def net_wrap(argv, required=False, fd_files=None, lifeline=None):
+def net_wrap(argv, required=False, fd_files=None, lifeline=None, run_lock=None):
     """Run a network jail's bwrap inside a private network namespace made by pasta.
 
     pasta gives the namespace outbound access through ordinary host sockets, but no path to the host's loopback
@@ -78,7 +78,8 @@ def net_wrap(argv, required=False, fd_files=None, lifeline=None):
     descriptor, so fd_files ({fd number: host path, or (shell redirect operator, host path)}) are opened inside
     the namespace for bwrap (--seccomp N, and the portal's --json-status-fd / --block-fd through FIFOs): the
     caller keeps those files private and removes them after the run. Descriptor numbers must be one digit (dash).
-    lifeline: path of a Lifeline FIFO; when the launcher dies the jail is killed (see Lifeline).
+    lifeline: path of a Lifeline FIFO; when the launcher dies the jail is killed (see Lifeline). run_lock: the app's run
+    lock, held by the watcher until the namespace ends (see _watchdog).
     """
     global _warned_no_pasta
     pasta = find_pasta()
@@ -102,7 +103,7 @@ def net_wrap(argv, required=False, fd_files=None, lifeline=None):
     items = [(fd, *(spec if isinstance(spec, tuple) else ("<", spec))) for fd, spec in (fd_files or {}).items()]
     if any(not 0 <= fd <= 9 for fd, _, _ in items):
         raise RunError("net_wrap: descriptor numbers must be a single digit")
-    script = (_watchdog(lifeline) if lifeline else "") + "".join(f"p{i}=$1; shift; " for i in range(len(items)))
+    script = (_watchdog(lifeline, run_lock) if lifeline else "") + "".join(f"p{i}=$1; shift; " for i in range(len(items)))
     script += 'exec "$@" ' + " ".join(f'{fd}{op}"$p{i}"' for i, (fd, op, _) in enumerate(items))
     return [pasta, *PASTA_ARGS, "--", "/bin/sh", "-c", script, "sh", *(path for _, _, path in items), *argv]
 
@@ -137,7 +138,7 @@ class Lifeline:
         self.close()
 
 
-def _watchdog(fifo):
+def _watchdog(fifo, run_lock=None):
     """Shell prefix: when the lifeline FIFO reaches end-of-file, kill every process of the namespace but pid 1 (which
     exec'd bwrap and exits with its child), again and again until the namespace ends with it, so an app started after
     the end-of-file is killed too. Only if this shell is pid 1 of a private pid namespace: `kill -1` outside one would
@@ -146,9 +147,18 @@ def _watchdog(fifo):
     The jail starts only once the watcher is reading: `: >` opens the FIFO for writing, which waits for a reader. With
     the launcher alive its descriptor is one and the open returns at once; with the launcher already gone it waits for
     the watcher's open, and on closing leaves the watcher at end-of-file. Without it the watcher's open would wait for
-    a writer that is gone, forever, while the app ran."""
+    a writer that is gone, forever, while the app ran.
+
+    run_lock: the app's run lock (store.running), which the watcher takes shared before it reads: the launcher's own
+    hold ends when the launcher dies, the watcher's when the namespace has ended, so remove and reset wait for the jail
+    itself. pasta closes inherited descriptors, hence the path. Best effort and bounded: without flock, or with a lock
+    that cannot be opened or taken in 5 seconds, the watcher still runs and the jail still starts."""
     q = shlex.quote(fifo)
-    return (f'( cat < {q}; if [ "$$" = 1 ]; then while :; do kill -KILL -1; sleep 0.2; done; fi ) >/dev/null 2>&1 & '
+    hold = ""
+    if run_lock:
+        lq = shlex.quote(run_lock)
+        hold = (f'if {{ :; }} 9<{lq}; then exec 9<{lq}; command -v flock >/dev/null && flock -s -w 5 9; fi; ')
+    return (f'( {hold}cat < {q}; if [ "$$" = 1 ]; then while :; do kill -KILL -1; sleep 0.2; done; fi ) >/dev/null 2>&1 & '
             f': > {q}; ')
 
 

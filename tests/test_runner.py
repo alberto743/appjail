@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import contextlib
+import fcntl
 import os
 import shutil
 import socket
@@ -19,6 +20,7 @@ from appjail import (
     jail,
     linger,
     manifest,
+    relay,
     runner,
     runtimejail,
     seccomp,
@@ -137,6 +139,20 @@ def test_links_are_checked_against_the_manifest_the_launch_uses(sandbox, runtime
     with pytest.raises(RunError, match="refused link: the link is not of a scheme this app handles"):
         go("gemini://x/a")
     assert len(captured) == 1
+
+
+def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, runtime, monkeypatch):
+    """Two link-only opens start together: both find no relay, one launch takes it, the other sends its link there
+    instead of starting a second instance."""
+    captured, sent, said = [], [], []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    with relay.serving("app"):  # the launch that won
+        monkeypatch.setattr(relay, "send", lambda name, links: sent.append((name, links)) or True)
+        code = runner.launch("app", host_env=env, extract=Extractor(), say=said.append, links=("gemini://x/a",),
+                             runner=lambda argv: captured.append(argv) or 0, **COMPOSITOR)
+    assert code == 0 and captured == [] and sent == [("app", ["gemini://x/a"])]
+    assert said[-1] == "Sent 1 link to the running app."
 
 
 def test_a_launch_holds_the_running_lock_until_the_app_ends(sandbox, runtime):
@@ -349,6 +365,31 @@ def test_linger_keeps_the_jail_for_a_detached_child(sandbox, runtime, keep):
     assert proc.returncode == 3, proc.stderr
     assert (kw["home"] / "out.txt").exists() is keep
     assert (took >= 1.0) is keep
+
+
+LEADER_GONE_APP = """
+import ctypes, os, threading, time
+if os.fork() == 0:  # detached: the launcher exits at once
+    def work():
+        time.sleep(1)
+        with open("/tmp/out/done", "w") as f:
+            f.write("x")
+    threading.Thread(target=work).start()
+    ctypes.CDLL(None).pthread_exit(None)  # the main thread ends: the leader is a zombie while the worker runs
+os._exit(0)
+"""
+
+
+@integration
+def test_linger_waits_for_the_threads_of_a_leader_that_exited(sandbox):
+    out = sandbox / "out"
+    out.mkdir()
+    argv = [jail.find_bwrap(), "--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc",
+            "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(out), "/tmp/out", "--",
+            *linger.wrap([linger.PYTHON, "-I", "-c", LEADER_GONE_APP])]
+    proc = jail.supervise(argv, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert (out / "done").exists(), "the jail ended while the app's thread was still running"
 
 
 @integration
@@ -799,6 +840,56 @@ def test_a_launcher_gone_before_the_watcher_reads_stops_the_jail(tmp_path):
         proc.wait()
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
         life.close()
+
+
+def _lock_free(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+    finally:
+        os.close(fd)
+
+
+@integration
+def test_the_run_lock_is_held_until_the_jail_itself_has_ended(tmp_path):
+    """The launcher's hold on the run lock ends when it dies; the jail behind pasta ends only when the watcher has
+    killed it. Until then, remove and reset must still see the app as running."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(50000 + os.getpid() % 10000)
+    lock = tmp_path / "app.run"
+    lock.touch()
+    life = jail.Lifeline(str(tmp_path))
+    argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
+                         required=True, lifeline=life.path, run_lock=str(lock))
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        # the launcher in this test holds no lock: only the watcher can (pasta's own command line names the marker too)
+        assert wait_for(lambda: not _lock_free(lock), 10), "a running jail must hold the run lock"
+        assert wait_for(lambda: _alive(marker), 10)
+        os.close(life.fd)  # the launcher dies
+        life.fd = None
+        proc.wait(timeout=15)
+        assert not _alive(marker)
+        assert wait_for(lambda: _lock_free(lock), 5), "the lock outlived the jail"
+    finally:
+        proc.kill()
+        proc.wait()
+        subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
+        life.close()
+
+
+def test_the_launch_hands_the_run_lock_to_the_watcher(sandbox, runtime, monkeypatch):
+    install(sandbox, network=True)
+    monkeypatch.setattr(jail, "find_pasta", lambda: "/usr/bin/pasta")
+    seen = []
+    runner.launch("app", [], host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
+                  extract=Extractor(), say=lambda *a: None, runner=lambda argv: seen.append(argv) or 0, **COMPOSITOR)
+    script = next(a for a in seen[0] if "cat <" in a)
+    assert f"9<{store.run_lock_path('app')}" in script and "flock -s -w 5 9" in script
 
 
 def test_display_none_has_no_wayland_socket_and_no_toolkit_hints(sandbox, runtime):

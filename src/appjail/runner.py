@@ -122,10 +122,19 @@ def full_check(name, m, extract, say, warn=None, before_extract=None):
     return not valid
 
 
+def _refuse_repair_while_running(name):
+    """A tree extracted again is first removed: never under a launch of the app that still runs from it."""
+    try:
+        store.refuse_if_running(name)
+    except store.StoreBusy:
+        raise RunError(f"{name}: its extracted tree must be extracted again, but {name} is running from it; close it, "
+                       "then start it again") from None
+
+
 def _prepare(name, extract, say, warn):
     m = load_installed(name)
     if not treecheck.unchanged(name, m.sha256):
-        full_check(name, m, extract, say, warn)
+        full_check(name, m, extract, say, warn, before_extract=lambda: _refuse_repair_while_running(name))
     home, etc = store.home_path(name), store.etc_path(name)
     for d in (home, etc):
         store.make_private(d)
@@ -368,7 +377,14 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         if history.modified(name):
             warn(f"the manifest of {name} was changed outside appjail since its last recorded change "
                  f"(see `appjail history {name}` and the config directory's git log)")
-        extra_args = [*_granted_links(links, m.permissions.schemes), *extra_args]
+        granted = _granted_links(links, m.permissions.schemes)
+        # the relay first: when another launch of the app took it since `open` found none, the links go to that launch
+        link_fifo = stack.enter_context(relay.serving(name)) if m.permissions.schemes else None
+        if link_fifo is None and granted and not extra_files and not extra_args and m.permissions.schemes \
+                and relay.send(name, granted):
+            say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
+            return 0
+        extra_args = [*granted, *extra_args]
         perms, opened, extra_args = _open_grants(stack, m.permissions, extra_dirs, extra_files, extra_args, say)
         if raw:
             perms = replace(perms, raw_terminal=True)  # for this run: the app also gets TERM, as with the permission
@@ -384,7 +400,6 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         life, filter_fd, filter_file = _seccomp_filter(stack, perms, env, in_pasta)
         instance, docs, bus = _portal_and_bus(stack, name, perms, env, proxy)
         a11y_socket = _accessibility_bus(stack, perms, env, a11y_proxy)
-        link_fifo = stack.enter_context(relay.serving(name)) if perms.schemes else None
         pipes = _status_pipes(stack, instance, env, in_pasta)
         args = runtimejail.runtime_args(
             root=root, home=home, etc_dir=etc, perms=perms, uid=os.getuid(), host_env=env,
@@ -395,7 +410,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             link_fifo=link_fifo, a11y_socket=a11y_socket)
         argv = [jail.find_bwrap(), *args]
         if in_pasta:
-            argv = jail.net_wrap(opened.reopened(argv), required=True, lifeline=life.path, fd_files={
+            argv = jail.net_wrap(opened.reopened(argv), required=True, lifeline=life.path,
+                                 run_lock=str(store.run_lock_path(name)), fd_files={
                 PASTA_SECCOMP_FD: filter_file,
                 **({PASTA_STATUS_FD: (">", pipes.paths["status"]), PASTA_BLOCK_FD: ("<", pipes.paths["block"])} if pipes else {})})
         if scoped and not in_pasta:  # pasta's private namespace already isolates abstract sockets, and pasta does not

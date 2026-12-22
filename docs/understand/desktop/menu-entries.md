@@ -35,7 +35,9 @@ meant to give it.
   the entry registers those that the app's own entry also declares, and runs `appjail open NAME -- %U`. When the app is
   running, `open` writes the checked link to a FIFO that a small relay inside the jail reads, and the relay starts
   `AppRun LINK` there, so a single-instance app finds its running instance; otherwise the link is checked again against
-  the manifest the new launch reads, so a scheme revoked meanwhile is refused. Files cannot be handed to a running app.
+  the manifest the new launch reads, so a scheme revoked meanwhile is refused. When two links arrive together and no
+  instance runs, the first launch takes the relay and the other sends its link there instead of starting a second
+  instance. Files cannot be handed to a running app.
   Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the

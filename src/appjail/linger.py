@@ -28,7 +28,8 @@ def stat(pid):
 def live():
     out = {}
     for name in os.listdir("/proc"):
-        if name.isdigit() and (s := stat(name)) and s[0] != "Z":
+        if name.isdigit() and (s := stat(name)):  # zombies too: a leader whose threads still run is one, and a
+            # zombie this supervisor can reap is reaped before the next look, after its children were listed
             out[int(name)] = int(s[1])
     return out
 
