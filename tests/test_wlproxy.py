@@ -456,7 +456,7 @@ def start_proxy(tmp_path, command):
     listener.close()
     os.close(close_r)
     os.close(ready_w)
-    assert os.read(ready_r, 1) == b"1"
+    assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1", "the proxy did not get ready"
     os.close(ready_r)
     lines = []
     try:
@@ -568,7 +568,7 @@ def test_a_compositor_whose_queue_is_full_stalls_nothing(program, tmp_path):
     os.close(close_r)
     os.close(ready_w)
     try:
-        assert os.read(ready_r, 1) == b"1"
+        assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1"
         c = Client(tmp_path / "proxy")
         assert c.sock.recv(4096) == b""  # refused at once, not left waiting
         os.close(close_w)
@@ -591,12 +591,12 @@ def test_a_proxy_that_cannot_watch_its_pipe_does_not_say_it_is_ready(program, tm
     listener.bind(str(tmp_path / "proxy"))
     listener.listen(8)
     ready_r, ready_w = os.pipe()
-    unused = 77  # no such descriptor in the proxy
+    unused = -1  # never a descriptor
     proc = subprocess.Popen([*program, json.dumps(wayland.policy()), str(listener.fileno()), str(tmp_path / "compositor"),
                              str(unused), str(ready_w)], pass_fds=(listener.fileno(), ready_w), stderr=subprocess.PIPE)
     os.close(ready_w)
     try:
-        assert os.read(ready_r, 1) == b""  # the end of the pipe, no ready byte
+        assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b""  # the end of the pipe, no ready byte
         assert proc.wait(timeout=5) != 0
     finally:
         proc.kill()

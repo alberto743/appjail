@@ -248,8 +248,8 @@ class PrivateAudio:
             if not (self.pipewire_socket.is_socket() and self.pulse_socket.is_socket()):
                 raise AudioUnavailable("the private audio daemons lost their sockets" + self._said())
             text = self._dump(config, passwd)
-            nodes = graph_nodes(text)[0] if text is not None else []
-            if wanted <= set(nodes):
+            nodes, wp = graph_nodes(text) if text is not None else ([], False)
+            if wanted <= set(nodes) and wp:  # WirePlumber too: without it the graph keeps nodes nobody manages
                 return nodes
         raise AudioUnavailable("the private audio graph could not be checked" + (f" ({self.last_error})" if self.last_error else "") + self._said())
 

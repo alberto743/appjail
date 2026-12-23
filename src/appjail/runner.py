@@ -379,7 +379,7 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
                  f"(see `appjail history {name}` and the config directory's git log)")
         granted = _granted_links(links, m.permissions.schemes)
         # the relay first: when another launch of the app took it since `open` found none, the links go to that launch
-        link_fifo = stack.enter_context(relay.serving(name)) if m.permissions.schemes else None
+        link_fifo = stack.enter_context(relay.serving(name, ready=False)) if m.permissions.schemes else None
         if link_fifo is None and granted and not extra_files and not extra_args and m.permissions.schemes \
                 and relay.send(name, granted):
             say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
@@ -418,6 +418,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             argv = landlock.wrap(argv)  # start its command under the no_new_privs that Landlock needs
         if limits.active(perms):
             argv = limits.wrap(argv, perms, name, env)
+        if link_fifo:  # every helper is up: links sent from now on are this launch's to deliver
+            relay.mark_ready(name)
         if runner:
             return runner(argv)
         terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)

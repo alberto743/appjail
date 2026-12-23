@@ -24,7 +24,7 @@ converted).
 | `~/.local/share/appjail/rescue/` | made only when an update fails and its rollback cannot put an app's previous image or tree back: it is moved here, named after the app and the time, and the error says so; appjail never deletes it ([how a swap is undone](../understand/updates/history.md)) |
 | `~/.local/share/appjail/gui.json` | `appjail-gui`'s window size and list width, and the desktop's last dark or light answer, written when the window closes; safe to delete ([why here](../decisions/project/gui-look.md)) |
 | `~/.local/share/appjail/locks/` | per app, `NAME.lock` (one change at a time) and `NAME.run` (held while the app runs); `.index.lock`, held while the index changes; empty, kept after `remove` ([why](../decisions/isolation/app-lock.md)) |
-| `~/.local/share/appjail/run/` | per running app with `schemes`, `NAME.link`: the FIFO that `open` writes links to, made by a launch and removed when it ends ([why](../decisions/desktop/url-handlers.md)) |
+| `~/.local/share/appjail/run/` | per running app with `schemes`, `NAME.link`: the FIFO that `open` writes links to, made by a launch and removed when it ends; `NAME.ready`, made once that launch has started its helpers ([why](../decisions/desktop/url-handlers.md)) |
 | `${XDG_DATA_HOME:-~/.local/share}/applications/appjail-NAME.desktop` | an app's menu entry |
 | `${XDG_DATA_HOME:-~/.local/share}/icons/hicolor/*/apps/appjail-NAME.png` | its icon |
 | `$XDG_RUNTIME_DIR/appjail-*`, `$XDG_RUNTIME_DIR/.flatpak/INSTANCE` | sockets and portal identity files of running apps, removed when they end |

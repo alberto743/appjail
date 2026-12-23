@@ -9,7 +9,7 @@ from appjail import appimage, cli, cmd_addimage, imagesrc, manifest, store
 from appjail.cli import Abort
 from appjail.services import Services
 
-from .helpers import FAKE_APPIMAGE, NOW, SHA, Script
+from .helpers import FAKE_APPIMAGE, NOW, SHA, Script, unblock_fifo_after
 
 
 @pytest.fixture
@@ -135,7 +135,7 @@ def test_a_fifo_swapped_in_after_the_check_is_refused_without_blocking(h, image,
         real.unlink()
         os.mkfifo(real)  # nobody writes to it: a blocking open would wait forever
     _swap_after_the_check(monkeypatch, to_fifo)
-    with pytest.raises(Abort, match="replaced after it was checked"):
+    with unblock_fifo_after(os.path.realpath(image)), pytest.raises(Abort, match="replaced after it was checked"):
         add_file(h, image, "--name", "x")
     h.assert_nothing_installed("x")
 
@@ -150,7 +150,7 @@ def test_a_file_that_grows_while_it_is_copied_is_refused_at_the_size_shown(h, im
 def test_another_file_put_in_its_place_is_refused(h, image, monkeypatch):
     def replace(real):
         data = real.read_bytes()
-        real.unlink()
+        real.rename(real.with_name(real.name + ".kept"))  # kept, so its inode cannot be reused by the new file
         real.write_bytes(data)  # the same bytes, but not the file that was checked
     _swap_after_the_check(monkeypatch, replace)
     with pytest.raises(Abort, match="replaced after it was checked"):

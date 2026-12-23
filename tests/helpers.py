@@ -385,6 +385,29 @@ def install(sandbox, name="app", content=b"image-bytes", sha=None, **perms):
     return digest
 
 
+@contextlib.contextmanager
+def unblock_fifo_after(fifo, timeout=10):
+    """For a test of code that must never wait on `fifo`: past `timeout` seconds, a writer opens and closes it, so a
+    blocking open or read returns (at end-of-file) instead of hanging the suite, and the test fails."""
+    import threading
+    done, fired = threading.Event(), []
+
+    def unblock():
+        if done.wait(timeout):
+            return
+        fired.append(True)
+        with contextlib.suppress(OSError):
+            os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+    t = threading.Thread(target=unblock, daemon=True)
+    t.start()
+    try:
+        yield
+    finally:
+        done.set()
+        t.join(5)
+    assert not fired, f"the code waited on {fifo}"
+
+
 def wait_for(condition, timeout, interval=0.1):
     """Poll `condition` until it is true or `timeout` seconds pass; return whether it became true."""
     deadline = time.monotonic() + timeout

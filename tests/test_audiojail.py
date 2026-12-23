@@ -248,6 +248,12 @@ def test_the_tools_are_looked_for_where_the_jail_finds_them(pulse_socket, module
     assert not ok and "wireplumber is not installed" in why and "/usr/bin or /bin" in why
 
 
+def test_wireplumber_gone_by_the_final_look_is_not_a_clean_graph(fake):
+    fake.answers.extend([GOOD, dump(["Dummy-Driver", "Freewheel-Driver", "app-speaker"], wireplumber=False)])
+    with pytest.raises(audiojail.AudioUnavailable, match="could not be checked"), fake:
+        pytest.fail("a graph whose session manager went must not be handed to an app")
+
+
 def test_a_stray_node_at_the_final_look_is_refused(fake):
     fake.answers.extend([GOOD, dump(["app-speaker", "v4l2_input.platform-x.0"])])
     with pytest.raises(audiojail.AudioUnavailable, match="v4l2_input"), fake:

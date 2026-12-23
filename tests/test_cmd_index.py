@@ -13,7 +13,7 @@ import pytest
 from appjail import catalog, cli, cmd_index, github, index, indexstore, jail
 from appjail.catalog import App, Catalog, IndexProblem
 
-from .helpers import Script
+from .helpers import Script, unblock_fifo_after
 
 DB = indexstore.BUILTIN
 
@@ -634,5 +634,5 @@ def test_a_catalog_file_swapped_for_a_fifo_after_the_check_is_refused_without_bl
         os.mkfifo(real)  # nobody writes to it: a blocking open would wait forever
         return real, st
     monkeypatch.setattr(cmd_index, "regular_file", check)
-    with pytest.raises(IndexProblem, match="replaced after it was checked"):
+    with unblock_fifo_after(path), pytest.raises(IndexProblem, match="replaced after it was checked"):
         cmd_index.read_catalog_file(path)

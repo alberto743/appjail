@@ -81,6 +81,75 @@ def test_a_full_queue_is_reported(data):
             relay.send("app", ["gemini://x/" + "a" * 3900])
 
 
+def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data):
+    """A launch reserves the FIFO before its helpers start: a link is handed over only once it is marked ready."""
+    got = []
+
+    def queued(path):
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            return os.read(fd, 100)
+        except BlockingIOError:  # empty, with the launch's own descriptor as a writer
+            return b""
+        finally:
+            os.close(fd)
+    with relay.serving("app", ready=False) as path:
+        sender = threading.Thread(target=lambda: got.append(relay.send("app", ["gemini://x/"], wait=10)))
+        sender.start()
+        time.sleep(0.5)
+        assert not got and queued(path) == b"", "handed over too early"
+        relay.mark_ready("app")
+        sender.join(10)
+        assert got == [True]
+        assert queued(path) == b"gemini://x/\n"
+    assert not relay.fifo_path("app").exists() and not relay.fifo_path("app").with_suffix(".ready").exists()
+
+
+def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data):
+    """If the reserving launch ends before it is ready, the sender gets False and starts the app with the link."""
+    got = []
+    with relay.serving("app", ready=False):
+        sender = threading.Thread(target=lambda: got.append(relay.send("app", ["gemini://x/"], wait=10)))
+        sender.start()
+        time.sleep(0.3)
+    sender.join(10)
+    assert got == [False]
+
+
+def test_a_launch_that_stays_unready_is_reported_after_the_wait(data):
+    with relay.serving("app", ready=False), pytest.raises(RunError, match="still starting"):
+        relay.send("app", ["gemini://x/"], wait=0.3)
+
+
+def test_a_mark_left_by_a_killed_launch_does_not_make_the_next_one_ready(data):
+    path = relay.fifo_path("app")
+    path.parent.mkdir(parents=True)
+    os.mkfifo(path)
+    path.with_suffix(".ready").write_text("")  # left behind with the FIFO nobody reads
+    with relay.serving("app", ready=False), pytest.raises(RunError, match="still starting"):
+        relay.send("app", ["gemini://x/"], wait=0.3)
+
+
+def test_a_stuck_directory_lock_fails_setup_and_cleanup_still_closes(data, monkeypatch):
+    import fcntl
+    monkeypatch.setattr(relay, "LOCK_WAIT", 0.2)
+    path = relay.fifo_path("app")
+    path.parent.mkdir(parents=True, mode=0o700)
+    holder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)  # a process stopped while it held the lock
+        with pytest.raises(RunError, match="does not finish"), relay.serving("app"):
+            pass
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        before = set(os.listdir("/proc/self/fd"))
+        with relay.serving("app") as fifo:
+            fcntl.flock(holder, fcntl.LOCK_EX)  # stuck again by the time the launch ends
+        assert set(os.listdir("/proc/self/fd")) <= before, "the launch's FIFO descriptor stayed open"
+        assert fifo.exists()  # left for the next launch, which replaces a FIFO nobody reads
+    finally:
+        os.close(holder)
+
+
 # -- the supervisor (run here with plain python; the jail test below runs it for real) --------------------------------
 
 

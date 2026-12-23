@@ -155,6 +155,32 @@ def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, run
     assert said[-1] == "Sent 1 link to the running app."
 
 
+def test_a_launch_is_ready_for_links_only_once_its_helpers_are_up(sandbox, runtime, monkeypatch):
+    """Its FIFO is reserved early (a second launch must find it taken) but marked ready just before the app starts; a
+    launch that fails before that never acknowledged a link."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    ready = relay.fifo_path("app").with_suffix(".ready")
+    seen = []
+
+    def run(argv):
+        seen.append(ready.exists())
+        return 0
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
+    assert seen == [True] and not ready.exists()
+
+    marks = []
+
+    def failing_helper(*a, **kw):
+        marks.append((relay.fifo_path("app").exists(), ready.exists()))
+        raise RunError("a helper could not start")
+    monkeypatch.setattr(runner, "_private_audio", failing_helper)
+    with pytest.raises(RunError, match="helper"):
+        runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
+    assert marks == [(True, False)]  # reserved, not ready
+    assert not relay.fifo_path("app").exists()
+
+
 def test_a_launch_holds_the_running_lock_until_the_app_ends(sandbox, runtime):
     install(sandbox)
     seen = []
@@ -837,7 +863,8 @@ def test_a_launcher_gone_before_the_watcher_reads_stops_the_jail(tmp_path):
         assert not _alive(marker), "the app outlived a launcher that was already gone"
     finally:
         proc.kill()
-        proc.wait()
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
+            proc.wait(timeout=10)
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
         life.close()
 
@@ -877,8 +904,34 @@ def test_the_run_lock_is_held_until_the_jail_itself_has_ended(tmp_path):
         assert wait_for(lambda: _lock_free(lock), 5), "the lock outlived the jail"
     finally:
         proc.kill()
-        proc.wait()
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
+            proc.wait(timeout=10)
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
+        life.close()
+
+
+@integration
+def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
+    """A pid 1 stuck before it started the app (here: `sleep` itself as pid 1, which no kill from inside reaches) must
+    not keep remove and reset out once the launcher is gone: nothing of the app runs."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(60000 + os.getpid() % 5000)
+    lock = tmp_path / "app.run"
+    lock.touch()
+    life = jail.Lifeline(str(tmp_path))
+    argv = jail.net_wrap(["sleep", marker], required=True, lifeline=life.path, run_lock=str(lock))
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert wait_for(lambda: not _lock_free(lock), 10), "the watcher must hold the run lock while the launcher lives"
+        os.close(life.fd)  # the launcher dies
+        life.fd = None
+        assert wait_for(lambda: _lock_free(lock), 5), "a namespace with nothing but its pid 1 kept the lock"
+    finally:
+        proc.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=10)
+        subprocess.run(["pkill", "-f", f"^sleep {marker}$"], capture_output=True)
         life.close()
 
 
@@ -888,8 +941,8 @@ def test_the_launch_hands_the_run_lock_to_the_watcher(sandbox, runtime, monkeypa
     seen = []
     runner.launch("app", [], host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
                   extract=Extractor(), say=lambda *a: None, runner=lambda argv: seen.append(argv) or 0, **COMPOSITOR)
-    script = next(a for a in seen[0] if "cat <" in a)
-    assert f"9<{store.run_lock_path('app')}" in script and "flock -s -w 5 9" in script
+    script = next(a for a in seen[0] if "cat <&5" in a)
+    assert f"6<{store.run_lock_path('app')}" in script and "flock -s -w 5 6" in script
 
 
 def test_display_none_has_no_wayland_socket_and_no_toolkit_hints(sandbox, runtime):

@@ -888,5 +888,75 @@
     "status": "fixed",
     "ref": "the commit 'Name the intranet exception in the add summary'",
     "note": "the summary names the intranet exception (no DNS lookup before consent)"
+  },
+  "PR57:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the namespace shell opens the lifeline reader itself before anything else, without waiting"
+  },
+  "PR57:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the best-effort lock exceptions are in the lifetime Limits, linked from the sentence"
+  },
+  "PR57:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the directory lock is waited for 5 s at most"
+  },
+  "PR57:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "cleanup closes the FIFO even when the lock or the directory is gone"
+  },
+  "PR57:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the FIFO is reserved early and marked ready after the helpers; a sender waits for the mark, 30 s at most"
+  },
+  "PR57:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "tests.helpers.unblock_fifo_after"
+  },
+  "PR57:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "as PR57:6"
+  },
+  "PR57:8": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "select before each readiness read, start_proxy included"
+  },
+  "PR57:9": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "-1"
+  },
+  "PR57:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the watcher releases the run lock once nothing but pid 1 is left; the stuck pid 1 itself is a documented limit"
+  },
+  "PR57:11": {
+    "status": "limit",
+    "ref": "docs/understand/desktop/menu-entries.md",
+    "note": "a running instance keeps its schemes; its relay refuses a newly granted one until a restart"
+  },
+  "PR57:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "bounded wait, cleanup runs either way"
+  },
+  "PR57:13": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the original is renamed and kept"
+  },
+  "PR57:14": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the final look also needs WirePlumber"
   }
 }
