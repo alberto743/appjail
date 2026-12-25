@@ -18,7 +18,7 @@ import pytest
 from appjail import jail, manifest, runtimejail, seccomp
 from appjail.manifest import Manifest, Permissions
 
-from .helpers import build, integration, pairs, png_info
+from .helpers import build, integration, pairs, png_info, wait_for
 
 
 def sample(**perms):
@@ -194,9 +194,13 @@ def test_a_jail_without_any_camera_still_starts(sandbox, monkeypatch):
 
 @integration
 def test_two_cameras_are_both_bound_and_isolated(sandbox, vivid):
-    modprobe("-r", "vivid")
-    modprobe("vivid", "n_devs=2")
+    def unloaded():  # refused while something has a node open, as the session's PipeWire does for a moment
+        modprobe("-r", "vivid")
+        return not Path("/sys/module/vivid").exists()
     try:
+        assert wait_for(unloaded, 20), "the guest cannot unload vivid: it is in use"
+        modprobe("vivid", "n_devs=2")
+        assert wait_for(lambda: len(runtimejail._capture_nodes()) == 2, 20), "the guest shows no two virtual cameras"
         listing = run(sandbox, ["/usr/bin/ls", "/dev"], camera=True).stdout.split()
         captures = sorted(n for n in listing if n.startswith("video"))
         assert len(captures) == 2, listing

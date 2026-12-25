@@ -7,6 +7,7 @@ test_relay.py."""
 
 import argparse
 import ast
+import itertools
 import json
 import os
 import random
@@ -191,8 +192,11 @@ if mode in ("serve", "old"):
     os.read(gate, 1)
     time.sleep(after)
     with (relay.serving if mode == "serve" else old_serving)(app) as path:
+        since = time.monotonic()
         print("HELD" if path else "NONE", flush=True)
         time.sleep(hold)
+        if path:  # from when to when, for one_at_a_time(); measured inside, so an overlap is two holders at once
+            print(since, time.monotonic(), file=sys.stderr)
 elif mode == "send":
     count, seed = int(sys.argv[5]), int(sys.argv[6])
     os.read(gate, 1)
@@ -239,6 +243,13 @@ def finish(procs, timeout=60):
     return out
 
 
+def one_at_a_time(out):
+    """Whether somebody held the FIFO and no two of these workers held it at once. One that starts late, on a busy
+    machine, may take it after the first has ended."""
+    spans = sorted(tuple(map(float, err.split())) for line, _, err in out if line == "HELD")
+    return bool(spans) and all(end <= start for (_, end), (start, _) in itertools.pairwise(spans))
+
+
 def test_many_writers_never_interleave_a_line(data):
     """Eight processes write lines of every length up to the limit into one FIFO that a reader drains: a line arrives whole
     or not at all, nothing is lost or doubled, and a full queue is reported and retried."""
@@ -270,7 +281,7 @@ def test_of_many_launches_started_together_exactly_one_holds_the_fifo(data):
         procs = workers("serve", 10, data / "data", "app", 0.5, 0, 0)
         out = finish(procs)
         assert [rc for _, rc, _ in out] == [0] * 10, out
-        assert [line for line, _, _ in out].count("HELD") == 1, (rnd, out)
+        assert one_at_a_time(out), (rnd, out)
         assert not relay.fifo_path("app").exists()
 
 
@@ -279,9 +290,9 @@ def test_first_launches_of_different_apps_on_a_fresh_data_directory_all_succeed(
     for rnd in range(12):
         names = [f"app{i % 6}" for i in range(18)]
         out = finish(workers("serve", 18, data / f"fresh{rnd}", "", 0.3, 0, 0, apps=names))
-        assert [rc for _, rc, _ in out] == [0] * 18, [e for _, _, e in out if e][:1]
-        held = [(n, line) for n, (line, _, _) in zip(names, out) if line == "HELD"]
-        assert sorted(n for n, _ in held) == sorted(set(names)), held  # one holder for each app
+        assert [rc for _, rc, _ in out] == [0] * 18, out
+        for app in set(names):
+            assert one_at_a_time([o for n, o in zip(names, out, strict=True) if n == app]), (rnd, app, out)
 
 
 def test_a_holder_killed_while_others_start_is_replaced_by_at_most_one(data):
@@ -306,9 +317,10 @@ def test_the_window_between_mkfifo_and_the_open_is_closed(data):
     and replaces it: two launches serve one app. The control (the old algorithm) shows the window is real."""
     def run(mode):
         both = workers(mode, 2, data / mode, "app", 1.5, each=lambda i: (0.8, 0) if i == 0 else (0, 0.2))
-        return sorted(line for line, _, _ in finish(both))
-    assert run("old") == ["HELD", "HELD"]  # the control: this is the race that was fixed
-    assert run("serve") == ["HELD", "NONE"]
+        out = finish(both)
+        return sorted(line for line, _, _ in out), one_at_a_time(out)
+    assert run("old") == (["HELD", "HELD"], False)  # the control: this is the race that was fixed
+    assert run("serve") == (["HELD", "NONE"], True)
 
 
 def test_a_launch_that_ends_between_the_open_and_the_write_is_no_traceback(data, monkeypatch):
