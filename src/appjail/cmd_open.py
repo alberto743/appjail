@@ -44,7 +44,7 @@ def classify(arg, schemes):
             parts = urlsplit(arg)
             if parts.netloc not in ("", "localhost") or not parts.path.startswith("/") or parts.query or parts.fragment:
                 raise Abort(f"not a local file: {clean(arg, 100)}")
-            return "file", os.fsdecode(unquote_to_bytes(parts.path))  # the file name's bytes, as the file system has them
+            return "file", os.fsdecode(unquote_to_bytes(os.fsencode(parts.path)))  # the name's bytes, as the file system has them
         if low in schemes:
             try:
                 return "link", grants.check_link(arg, schemes)

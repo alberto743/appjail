@@ -80,12 +80,13 @@ def test_urls_and_missing_files_are_refused_and_notified(h, launched, bad):
     assert calls == [] and len(notes) == 1
 
 
-def test_a_file_url_keeps_the_bytes_of_the_file_name(h, launched, tmp_path):
+@pytest.mark.parametrize("sent", ["a%FF.txt", os.fsdecode(b"a\xff.txt")])  # escaped, or the raw byte in the argument
+def test_a_file_url_keeps_the_bytes_of_the_file_name(h, launched, tmp_path, sent):
     h.add()
-    name = os.fsdecode(b"a\xff.txt")  # not UTF-8: the file manager sends it as %FF
+    name = os.fsdecode(b"a\xff.txt")  # not UTF-8
     (tmp_path / name).write_text("x")
     (tmp_path / "a\ufffd.txt").write_text("another file")  # what replacing the byte would have opened
-    assert open_(["open", "app", "--", f"file://{tmp_path}/a%FF.txt"]) == 0
+    assert open_(["open", "app", "--", f"file://{tmp_path}/{sent}"]) == 0
     assert launched[0][0][2]["extra_files"] == (f"{tmp_path / name}:ro",)
 
 
