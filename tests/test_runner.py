@@ -177,6 +177,48 @@ def test_a_launch_whose_link_went_back_takes_the_relay_itself(sandbox, runtime, 
     assert held and "gemini://x/a" in argv  # its own relay, and the link as an argument
 
 
+def test_the_relay_is_released_when_the_app_ends_before_the_helpers_stop(sandbox, runtime, monkeypatch):
+    """A helper's shutdown can take seconds; a link sent meanwhile must find no relay and start the app again."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    seen = []
+    helper = runner._private_audio
+
+    def private_audio(stack, *a, **kw):
+        stack.callback(lambda: seen.append(relay.fifo_path("app").exists()))  # the helper's teardown
+        return helper(stack, *a, **kw)
+    monkeypatch.setattr(runner, "_private_audio", private_audio)
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=lambda argv: 0, **COMPOSITOR)
+    assert seen == [False]
+
+
+def test_a_file_launch_takes_the_relay_a_failed_launch_let_go(sandbox, runtime, monkeypatch):
+    """A launch with files keeps its arguments when the relay is taken, but takes the relay once its holder failed."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()
+    helper = runner._private_audio
+
+    def private_audio(*a, **kw):
+        other.__exit__(None, None, None)  # the holder failed while this launch started its helpers
+        return helper(*a, **kw)
+    monkeypatch.setattr(runner, "_private_audio", private_audio)
+    held = []
+    runner.launch("app", ["--flag"], host_env=env, extract=Extractor(), say=lambda *_: None,
+                  runner=lambda argv: held.append(relay.fifo_path("app").exists()) or 0, **COMPOSITOR)
+    assert held == [True]
+
+
+def test_the_relay_is_marked_ready_only_once_the_jail_runs(tmp_path):
+    started = []
+    with pytest.raises(OSError):
+        runner._run_app([str(tmp_path / "missing")], on_started=lambda: started.append(1))
+    assert started == []  # a jail that cannot start never acknowledged a link
+    assert runner._run_app([sys.executable, "-c", "pass"], on_started=lambda: started.append(1)) == 0
+    assert started == [1]
+
+
 def test_a_launch_is_ready_for_links_only_once_its_helpers_are_up(sandbox, runtime, monkeypatch):
     """Its FIFO is reserved early (a second launch must find it taken) but marked ready just before the app starts; a
     launch that fails before that never acknowledged a link."""

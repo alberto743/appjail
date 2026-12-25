@@ -199,29 +199,37 @@ def _wait_group(proc):
             os.killpg(proc.pid, signal.SIGKILL)
 
 
-def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None):
+def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None, on_started=None):
     """Start the jail, publish its init pid for the portal, then let the app run; return its exit status.
 
     filter_fd: the seccomp memfd bwrap inherits; None behind pasta, which closes inherited descriptors (the filter
     then reaches bwrap through a file, see jail.net_wrap). grant_fds: the granted paths bwrap binds; empty behind pasta.
     terminal: a termfilter.Terminal that cleans the app's output when it goes to a terminal (None: the app keeps the streams).
+    on_started: called once the jail's process runs (with a portal, once the jail reported it), before the app is let go.
     """
     env = {"PATH": "/usr/bin:/bin"}
     keep = (*grant_fds, *(() if filter_fd is None else (filter_fd,)))
     io = terminal.popen_kwargs() if terminal else {}
     try:
-        return _start_and_wait(argv, env, keep, pipes, instance, io, terminal)
+        return _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started or (lambda: None))
     finally:
         if terminal:
             terminal.finish()
 
 
-def _start_and_wait(argv, env, keep, pipes, instance, io, terminal):
+def _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started):
     if instance is None:
         proc = subprocess.Popen(argv, env=env, pass_fds=keep, start_new_session=True, **io)
-        if terminal:
-            terminal.start(proc)
-        return _wait_group(proc)
+        try:
+            if terminal:
+                terminal.start(proc)
+            on_started()
+            return _wait_group(proc)
+        finally:
+            if proc.poll() is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
     proc = subprocess.Popen(argv, env=env, start_new_session=True, **io,
                             pass_fds=(*keep, *(pipes.fds[n] for n in ("status_w", "block_r") if n in pipes.fds)))
     if terminal:
@@ -239,6 +247,7 @@ def _start_and_wait(argv, env, keep, pipes, instance, io, terminal):
         except (ValueError, KeyError, TypeError):
             raise RunError("the jail did not report its process id") from None
         instance.child_started(pid)
+        on_started()
         pipes.close("block_w")  # the app starts now
         return _wait_group(proc)
     finally:
@@ -378,10 +387,12 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             warn(f"the manifest of {name} was changed outside appjail since its last recorded change "
                  f"(see `appjail history {name}` and the config directory's git log)")
         granted = _granted_links(links, m.permissions.schemes)
-        # the relay first: when another launch of the app took it since `open` found none, the links go to that launch
+        # the relay first: when another launch of the app took it since `open` found none, the links go to that launch.
+        # It is released as soon as the app ends, before the helpers stop: a link sent then starts the app again.
+        served = stack.enter_context(contextlib.ExitStack())
         link_fifo = None
         for _ in range(3 if m.permissions.schemes else 0):
-            link_fifo = stack.enter_context(relay.serving(name, ready=False))
+            link_fifo = served.enter_context(relay.serving(name, ready=False))
             if link_fifo is not None or not granted or extra_files or extra_args:
                 break
             if relay.send(name, granted):
@@ -405,6 +416,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         instance, docs, bus = _portal_and_bus(stack, name, perms, env, proxy)
         a11y_socket = _accessibility_bus(stack, perms, env, a11y_proxy)
         pipes = _status_pipes(stack, instance, env, in_pasta)
+        if link_fifo is None and m.permissions.schemes:  # the launch that held the relay may have failed meanwhile
+            link_fifo = served.enter_context(relay.serving(name, ready=False))
         args = runtimejail.runtime_args(
             root=root, home=home, etc_dir=etc, perms=perms, uid=os.getuid(), host_env=env,
             command=[f"{runtimejail.APP_DIR}/AppRun", *extra_args], dbus_socket=bus,
@@ -422,12 +435,17 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             argv = landlock.wrap(argv)  # start its command under the no_new_privs that Landlock needs
         if limits.active(perms):
             argv = limits.wrap(argv, perms, name, env)
-        if link_fifo:  # every helper is up: links sent from now on are this launch's to deliver
-            relay.mark_ready(name)
-        if runner:
-            return runner(argv)
-        terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)
-        status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal)
+        # once the jail runs, links sent from then on are this launch's to deliver
+        started = (lambda: relay.mark_ready(name)) if link_fifo else None
+        try:
+            if runner:
+                if started:
+                    started()
+                return runner(argv)
+            terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)
+            status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal, started)
+        finally:
+            served.close()
         if terminal and terminal.saw_escape:
             say(termfilter.HINT.replace("NAME", name))
         return status

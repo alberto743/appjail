@@ -988,5 +988,25 @@
     "status": "fixed",
     "ref": "the commit 'Fix the re-review of wave 5'",
     "note": "start_proxy kills and reaps the proxy when it never gets ready"
+  },
+  "PR57:21": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "the relay is released as soon as the app ends, before the helpers stop"
+  },
+  "PR57:22": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "the starting mark is removed once the jail runs (after Popen, or after the portal learned its pid)"
+  },
+  "PR57:23": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "a launch that found the relay taken tries once more after its helpers are up"
+  },
+  "PR57:24": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "needs a downgrade to an older appjail, which is unsupported before 1.0"
   }
 }

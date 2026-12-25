@@ -41,12 +41,13 @@ running jail does reach it, and a host process can talk to one through a unix so
   launch of the same app, while one holds the FIFO, runs without a relay. The check and the creation happen under an
   exclusive lock on the run directory, so two launches started together cannot each replace the other's new FIFO. A
   launch takes the FIFO before its helpers start, which keeps a second launch from starting a second instance, with a
-  mark that it is still starting (`run/NAME.starting`), removed once they are up: a client waits while the mark is
-  there (30 seconds at most), so a link is never handed to a launch that then fails to start; if the FIFO goes away
-  first, the client tries again to take it, and failing that starts the app with the link itself. The mark is of a
-  launch starting rather than of one ready, so an app started by an older appjail, which makes none, still gets links
-  after an upgrade. The lock on the run directory is held for a few system calls at a time, and waited for 5 seconds at
-  most.
+  mark that it is still starting (`run/NAME.starting`), removed once its jail runs: a client waits while the mark is
+  there (30 seconds at most), so a link is never handed to a launch that fails before its jail starts; if the FIFO
+  goes away first, the client tries again to take it, and failing that starts the app with the link itself. A launch
+  that finds the FIFO taken tries once more after its helpers are up, in case its holder failed meanwhile. The mark
+  is of a launch starting rather than of one ready, so an app started by an older appjail, which makes none, still
+  gets links after an upgrade. The lock on the run directory is held for a few system calls at a time, and waited for
+  5 seconds at most.
 - **The client** is `appjail open`. Given only links, it writes them to the FIFO when a launch holds it and says so;
   when none does, it starts the app with the links as its arguments after `--`. Given files, it starts the app as
   before: a file is bound into a jail when the jail starts, so a running app cannot be given one, and the gap for files
@@ -91,8 +92,9 @@ write succeeds while it lives. Checking from the client was considered (look for
 open) and rejected: while the app starts, the relay has not opened the FIFO yet and links are meant to wait in the pipe,
 so a client would start a second instance exactly then. It is also not needed: the relay is the jail's main process, so
 when it dies the jail ends, the launch closes and removes the FIFO and the next client sees no launch (a test kills the
-relay in a real jail, with and without `linger`). A link written in that teardown, a few milliseconds, is lost without a
-message, like a link to an app that crashes just after it took the link.
+relay in a real jail, with and without `linger`). The launch removes the FIFO as soon as the app ends, before its
+helpers stop. A link written in that teardown, a few milliseconds, is lost without a message, like a link to an app
+that crashes just after it took the link.
 
 **A flood of links.** The relay starts a helper for each good link, at most 50 at once from idle and then 20 a second
 (`HELPERS_BURST`, `HELPERS_PER_SECOND` in `relay.py`). While it waits for permission it reads nothing, so the pipe fills
