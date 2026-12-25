@@ -155,30 +155,52 @@ def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, run
     assert said[-1] == "Sent 1 link to the running app."
 
 
+def test_a_launch_whose_link_went_back_takes_the_relay_itself(sandbox, runtime, monkeypatch):
+    """The launch it handed the link to failed to start: this one starts the app with the link and serves later links."""
+    captured = []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()  # the launch that reserved the relay first
+
+    def send(name, links, wait=relay.STARTING_WAIT):
+        other.__exit__(None, None, None)  # it fails to start, and lets the relay go
+        return False
+    monkeypatch.setattr(relay, "send", send)
+
+    def run(argv):
+        captured.append((argv, relay.fifo_path("app").exists()))
+        return 0
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, links=("gemini://x/a",), runner=run,
+                  **COMPOSITOR)
+    (argv, held), = captured
+    assert held and "gemini://x/a" in argv  # its own relay, and the link as an argument
+
+
 def test_a_launch_is_ready_for_links_only_once_its_helpers_are_up(sandbox, runtime, monkeypatch):
     """Its FIFO is reserved early (a second launch must find it taken) but marked ready just before the app starts; a
     launch that fails before that never acknowledged a link."""
     env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
     install(sandbox, schemes=("gemini",))
-    ready = relay.fifo_path("app").with_suffix(".ready")
+    starting = relay.fifo_path("app").with_suffix(".starting")
     seen = []
 
     def run(argv):
-        seen.append(ready.exists())
+        seen.append(starting.exists())
         return 0
     runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
-    assert seen == [True] and not ready.exists()
+    assert seen == [False] and not starting.exists()  # ready by the time the app runs
 
     marks = []
 
     def failing_helper(*a, **kw):
-        marks.append((relay.fifo_path("app").exists(), ready.exists()))
+        marks.append((relay.fifo_path("app").exists(), starting.exists()))
         raise RunError("a helper could not start")
     monkeypatch.setattr(runner, "_private_audio", failing_helper)
     with pytest.raises(RunError, match="helper"):
         runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
-    assert marks == [(True, False)]  # reserved, not ready
-    assert not relay.fifo_path("app").exists()
+    assert marks == [(True, True)]  # reserved, still starting
+    assert not relay.fifo_path("app").exists() and not starting.exists()
 
 
 def test_a_launch_holds_the_running_lock_until_the_app_ends(sandbox, runtime):
@@ -926,7 +948,9 @@ def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
         assert wait_for(lambda: not _lock_free(lock), 10), "the watcher must hold the run lock while the launcher lives"
         os.close(life.fd)  # the launcher dies
         life.fd = None
-        assert wait_for(lambda: _lock_free(lock), 5), "a namespace with nothing but its pid 1 kept the lock"
+        time.sleep(1)  # the old release came on the first empty pass, within 0.2 s
+        assert not _lock_free(lock), "released at once: a bwrap still setting up is given 5 seconds"
+        assert wait_for(lambda: _lock_free(lock), 10), "a namespace with nothing but its pid 1 kept the lock"
     finally:
         proc.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
@@ -942,7 +966,7 @@ def test_the_launch_hands_the_run_lock_to_the_watcher(sandbox, runtime, monkeypa
     runner.launch("app", [], host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
                   extract=Extractor(), say=lambda *a: None, runner=lambda argv: seen.append(argv) or 0, **COMPOSITOR)
     script = next(a for a in seen[0] if "cat <&5" in a)
-    assert f"6<{store.run_lock_path('app')}" in script and "flock -s -w 5 6" in script
+    assert f"6<{store.run_lock_path('app')}" in script and "flock -s -w 5 6" in script and "[ $n -lt 25 ]" in script
 
 
 def test_display_none_has_no_wayland_socket_and_no_toolkit_hints(sandbox, runtime):

@@ -149,19 +149,20 @@ def _watchdog(fifo, run_lock=None):
     none, and the watcher reads end-of-file at once; there is no window in which the app runs and nobody reads.
 
     run_lock: the app's run lock (store.running), taken shared by this shell before the jail starts and handed to the
-    watcher: the launcher's own hold ends when the launcher dies, the watcher's once nothing but pid 1 is left in the
-    namespace. A pid 1 stuck before it started the app (a startup pipe whose other end died) then holds nothing, so it
-    cannot keep remove and reset out. pasta closes inherited descriptors, hence the path. Best effort and bounded:
-    without flock, or with a lock that cannot be opened or taken in 5 seconds, the jail still starts
-    (docs/understand/isolation/lifetime.md, Limits). Descriptors 4 to 6 are used here and closed before the jail."""
+    watcher: the launcher's own hold ends when the launcher dies, the watcher's once nothing but pid 1 has been left in
+    the namespace for 5 seconds (a bwrap still setting up has not started the app yet, and is given that long). A pid 1
+    stuck before it started the app (a startup pipe whose other end died) then holds nothing, so it cannot keep remove
+    and reset out. pasta closes inherited descriptors, hence the path. Best effort and bounded: without flock, or with
+    a lock that cannot be opened or taken in 5 seconds, the jail still starts (docs/understand/isolation/lifetime.md,
+    Limits). Descriptors 4 to 6 are used here and closed before the jail."""
     q = shlex.quote(fifo)
     script = f"exec 4<>{q} 5<{q} 4>&-; "
-    release = ""
+    kill = "kill -KILL -1 2>/dev/null"
     if run_lock:
         lq = shlex.quote(run_lock)
         script += f"if {{ :; }} 6<{lq} 2>/dev/null; then exec 6<{lq}; command -v flock >/dev/null && flock -s -w 5 6; fi; "
-        release = " || exec 6<&-"
-    script += (f'( cat <&5; if [ "$$" = 1 ]; then while :; do kill -KILL -1 2>/dev/null{release}; sleep 0.2; done; fi ) '
+        kill = f"if {kill}; then n=0; else n=$((n+1)); [ $n -lt 25 ] || exec 6<&-; fi"
+    script += (f'( cat <&5; n=0; if [ "$$" = 1 ]; then while :; do {kill}; sleep 0.2; done; fi ) '
                f'>/dev/null 2>&1 & exec 5<&- 6<&-; ')
     return script
 

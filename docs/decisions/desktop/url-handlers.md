@@ -40,10 +40,13 @@ running jail does reach it, and a host process can talk to one through a unix so
   FIFO nobody reads is replaced by the next launch); a link written while the app starts waits in the pipe. A second
   launch of the same app, while one holds the FIFO, runs without a relay. The check and the creation happen under an
   exclusive lock on the run directory, so two launches started together cannot each replace the other's new FIFO. A
-  launch takes the FIFO before its helpers start, which keeps a second launch from starting a second instance, and
-  marks it ready (`run/NAME.ready`) once they are up: a client waits for the mark (30 seconds at most), so a link is
-  never handed to a launch that then fails to start; if the FIFO goes away first, the client starts the app with the
-  link itself. The lock on the run directory is held for a few system calls at a time, and waited for 5 seconds at most.
+  launch takes the FIFO before its helpers start, which keeps a second launch from starting a second instance, with a
+  mark that it is still starting (`run/NAME.starting`), removed once they are up: a client waits while the mark is
+  there (30 seconds at most), so a link is never handed to a launch that then fails to start; if the FIFO goes away
+  first, the client tries again to take it, and failing that starts the app with the link itself. The mark is of a
+  launch starting rather than of one ready, so an app started by an older appjail, which makes none, still gets links
+  after an upgrade. The lock on the run directory is held for a few system calls at a time, and waited for 5 seconds at
+  most.
 - **The client** is `appjail open`. Given only links, it writes them to the FIFO when a launch holds it and says so;
   when none does, it starts the app with the links as its arguments after `--`. Given files, it starts the app as
   before: a file is bound into a jail when the jail starts, so a running app cannot be given one, and the gap for files

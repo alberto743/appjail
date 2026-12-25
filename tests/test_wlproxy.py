@@ -456,8 +456,16 @@ def start_proxy(tmp_path, command):
     listener.close()
     os.close(close_r)
     os.close(ready_w)
-    assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1", "the proxy did not get ready"
-    os.close(ready_r)
+    try:
+        ready = select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1"
+    finally:
+        os.close(ready_r)
+    if not ready:  # no proxy, pipe or compositor left behind by the failure
+        proc.kill()
+        proc.communicate(timeout=5)
+        os.close(close_w)
+        comp.srv.close()
+        pytest.fail("the proxy did not get ready")
     lines = []
     try:
         yield tmp_path / "proxy", comp, lines

@@ -156,10 +156,11 @@ def _dir_lock(path):
         os.close(lock)
 
 
-def _acquire(path):
+def _acquire(path, starting):
     """The open FIFO of a new launch (read-write: a launch is its own reader), or None when another launch holds one. Setup
     runs under a lock on the directory, so two launches starting together cannot replace each other's FIFO between the
-    `mkfifo` and the open."""
+    `mkfifo` and the open. starting: mark the launch as starting before the FIFO has a reader, so no sender sees it
+    otherwise."""
     store.make_private(path.parent)
     try:
         with _dir_lock(path):
@@ -177,21 +178,26 @@ def _acquire(path):
                     continue
             else:
                 return None
-            with contextlib.suppress(FileNotFoundError):  # the mark of the launch that held the name before
-                os.unlink(_ready_path(path))
+            if starting:
+                store.atomic_write(_starting_path(path), "", mode=0o600)
+            else:  # the mark of a launch that held the name before and was killed while it started
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(_starting_path(path))
             return os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
     except TimeoutError as e:
         raise RunError(str(e)) from None
 
 
-def _ready_path(path):
-    return path.with_suffix(".ready")
+def _starting_path(path):
+    return path.with_suffix(".starting")
 
 
 def mark_ready(name):
     """The launch holding the app's FIFO has passed its startup checks: from now on links are handed to it. Before, a
-    sender waits (see send), so a link is never acknowledged by a launch that then fails to start."""
-    store.atomic_write(_ready_path(fifo_path(name)), "", mode=0o600)
+    sender waits (see send), so a link is never acknowledged by a launch that then fails to start. The mark is of a
+    launch still starting (not of one that is ready), so a launch of an older appjail, which makes none, counts as ready."""
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(_starting_path(fifo_path(name)))
 
 
 @contextlib.contextmanager
@@ -200,13 +206,11 @@ def serving(name, ready=True):
     the app already holds one (that launch's relay serves the links). A FIFO nobody reads, left by a killed launcher, is
     replaced. ready=False: the FIFO only reserves the name (a second launch finds it taken) until mark_ready."""
     path = fifo_path(name)
-    fd = _acquire(path)
+    fd = _acquire(path, starting=not ready)
     if fd is None:
         yield None
         return
     try:
-        if ready:
-            mark_ready(name)
         yield path
     finally:
         mine = os.fstat(fd)
@@ -220,7 +224,7 @@ def serving(name, ready=True):
                     now = os.stat(path, follow_symlinks=False)
                     if (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino):
                         with contextlib.suppress(FileNotFoundError):
-                            os.unlink(_ready_path(path))
+                            os.unlink(_starting_path(path))
                         os.unlink(path)
         except (FileNotFoundError, TimeoutError):
             pass  # the directory is gone, or locked by a stopped process: a FIFO left behind is replaced by the next launch
@@ -248,7 +252,7 @@ def send(name, links, wait=STARTING_WAIT):
         if not stat.S_ISFIFO(info.st_mode) or info.st_uid != os.getuid():
             os.close(fd)
             raise RunError(f"{path} is not the link queue of {name}")
-        if os.path.lexists(_ready_path(path)):
+        if not os.path.lexists(_starting_path(path)):
             break
         os.close(fd)
         if time.monotonic() >= deadline:

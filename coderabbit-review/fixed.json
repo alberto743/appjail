@@ -958,5 +958,35 @@
     "status": "fixed",
     "ref": "the commit 'Fix the review of wave 5'",
     "note": "the final look also needs WirePlumber"
+  },
+  "PR57:15": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the lock is released only after 5 s with nothing but pid 1"
+  },
+  "PR57:16": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the reservation is retried (3 times) before launching with the link"
+  },
+  "PR57:17": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the writer open is retried until the reader connects"
+  },
+  "PR57:18": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the mark is of a launch starting (NAME.starting), so an older launcher counts as ready"
+  },
+  "PR57:19": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "as PR57:16"
+  },
+  "PR57:20": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "start_proxy kills and reaps the proxy when it never gets ready"
   }
 }

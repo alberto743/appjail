@@ -84,8 +84,8 @@ the outer supervisor and stays until `linger` ends. Decision:
   taken within 5 seconds, the jail still starts, and an appjail killed outright frees the app's files while its jail is
   being stopped, a fraction of a second.
 - Behind `pasta`, the namespace's first process can be left waiting on a startup pipe whose other end died with
-  appjail, before the app was started. Nothing of the app runs, and the run lock is released, but that process and
-  `pasta` stay until you log out or stop them.
+  appjail, before the app was started. Nothing of the app runs, and the run lock is released after 5 seconds, but that
+  process and `pasta` stay until you log out or stop them.
 - Extracting a large app can hold the exclusive lock for longer than a minute, so a command started meanwhile on the
   same app gives up and has to be repeated.
 

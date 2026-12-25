@@ -379,11 +379,15 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
                  f"(see `appjail history {name}` and the config directory's git log)")
         granted = _granted_links(links, m.permissions.schemes)
         # the relay first: when another launch of the app took it since `open` found none, the links go to that launch
-        link_fifo = stack.enter_context(relay.serving(name, ready=False)) if m.permissions.schemes else None
-        if link_fifo is None and granted and not extra_files and not extra_args and m.permissions.schemes \
-                and relay.send(name, granted):
-            say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
-            return 0
+        link_fifo = None
+        for _ in range(3 if m.permissions.schemes else 0):
+            link_fifo = stack.enter_context(relay.serving(name, ready=False))
+            if link_fifo is not None or not granted or extra_files or extra_args:
+                break
+            if relay.send(name, granted):
+                say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
+                return 0
+            # that launch went away before it was ready: take the relay again, so this one serves later links too
         extra_args = [*granted, *extra_args]
         perms, opened, extra_args = _open_grants(stack, m.permissions, extra_dirs, extra_files, extra_args, say)
         if raw:

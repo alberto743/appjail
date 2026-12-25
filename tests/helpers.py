@@ -396,8 +396,11 @@ def unblock_fifo_after(fifo, timeout=10):
         if done.wait(timeout):
             return
         fired.append(True)
-        with contextlib.suppress(OSError):
-            os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+        while not done.is_set():  # until a reader is there to release (a non-blocking writer open needs one)
+            try:
+                os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+            except OSError:
+                done.wait(0.05)
     t = threading.Thread(target=unblock, daemon=True)
     t.start()
     try:

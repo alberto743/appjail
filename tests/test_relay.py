@@ -102,7 +102,7 @@ def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data
         sender.join(10)
         assert got == [True]
         assert queued(path) == b"gemini://x/\n"
-    assert not relay.fifo_path("app").exists() and not relay.fifo_path("app").with_suffix(".ready").exists()
+    assert not relay.fifo_path("app").exists() and not relay.fifo_path("app").with_suffix(".starting").exists()
 
 
 def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data):
@@ -121,13 +121,26 @@ def test_a_launch_that_stays_unready_is_reported_after_the_wait(data):
         relay.send("app", ["gemini://x/"], wait=0.3)
 
 
-def test_a_mark_left_by_a_killed_launch_does_not_make_the_next_one_ready(data):
+def test_a_mark_left_by_a_launch_killed_while_starting_does_not_hold_up_the_next_one(data):
     path = relay.fifo_path("app")
     path.parent.mkdir(parents=True)
     os.mkfifo(path)
-    path.with_suffix(".ready").write_text("")  # left behind with the FIFO nobody reads
-    with relay.serving("app", ready=False), pytest.raises(RunError, match="still starting"):
-        relay.send("app", ["gemini://x/"], wait=0.3)
+    path.with_suffix(".starting").write_text("")  # left behind with the FIFO nobody reads
+    assert relay.send("app", ["gemini://x/"], wait=0.3) is False  # nobody reads: not running, not starting
+    with relay.serving("app"):
+        assert relay.send("app", ["gemini://x/"], wait=0.3) is True
+
+
+def test_a_launch_of_an_older_appjail_without_a_mark_counts_as_ready(data):
+    """An app started before an upgrade keeps its launcher, which makes no mark: links still reach it."""
+    path = relay.fifo_path("app")
+    path.parent.mkdir(parents=True, mode=0o700)
+    os.mkfifo(path, 0o600)
+    held = os.open(path, os.O_RDWR)  # the older launcher holds it, as launches always did
+    try:
+        assert relay.send("app", ["gemini://x/"], wait=0.3) is True
+    finally:
+        os.close(held)
 
 
 def test_a_stuck_directory_lock_fails_setup_and_cleanup_still_closes(data, monkeypatch):
