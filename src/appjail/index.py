@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from . import indexstore
 from .catalog import IndexProblem
 
+DEFAULT_LIMIT = 20  # results of a search that gives no limit
+
 
 @dataclass(frozen=True)
 class Hit:
@@ -36,7 +38,7 @@ def _rank(app, words):
     return tier, name
 
 
-def search(keywords, limit=20):
+def search(keywords, limit=DEFAULT_LIMIT):
     """Return (hits, total matches, catalogs searched) for the keywords, best first, over every source with a
     catalog. Raises when there is no index or no keyword."""
     searched = indexstore.loaded()

@@ -1,14 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import os
 import queue
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 
 from appjail.console import Abort
 from appjail.gui import apps, worker
 from appjail.gui.console import GuiConsole
+
+from .helpers import wait_for
 
 
 def answer_with(events, *values):
@@ -43,6 +49,51 @@ def test_confirm_default_no_and_review():
     assert c.confirm("Save?") is False
     t.join()
     assert seen[0].default is False and seen[0].review == ("before: a",)
+
+
+def test_a_confirmation_defaults_to_no_even_when_the_command_asks_with_yes():
+    events = queue.Queue()
+    t, seen = answer_with(events, True)
+    assert GuiConsole(events).confirm("Write the menu entry?", default=True) is True
+    t.join()
+    assert seen[0].default is False
+
+
+def test_the_review_holds_everything_the_command_said():
+    events = queue.Queue()
+    c = GuiConsole(events)
+    c.warn("the owner changed")
+    for n in range(100):
+        c.out(f"app {n}")
+    while not events.empty():
+        events.get_nowait()
+    t, seen = answer_with(events, False)
+    c.confirm("Install?")
+    t.join()
+    assert len(seen[0].review) == 101 and seen[0].review[0] == "! warning: the owner changed"
+
+
+CLOSED_WINDOW = """
+import os, queue, sys, time
+from appjail.gui import worker
+events = queue.Queue()
+worker.spawn_detached([], events)
+assert events.get(timeout=20) == ("out", "started")
+os._exit(0)
+"""
+
+
+def test_an_app_goes_on_printing_after_the_window_is_gone(tmp_path):
+    """The window's process ends with the app's output pipe open; a later write must not kill the app."""
+    fake = tmp_path / "appjail"  # stands in for `python -m appjail`
+    fake.write_text('#!/bin/sh\necho started\nwhile [ ! -e "$0.go" ]; do sleep 0.05; done\n'
+                    'i=0; while [ $i -lt 2000 ]; do echo "line $i"; i=$((i+1)); done\ntouch "$0.end"\n')
+    fake.chmod(0o755)
+    code = f"import sys; sys.executable = {str(fake)!r}\n" + CLOSED_WINDOW
+    src = str(Path(worker.cli.__file__).resolve().parent.parent)
+    subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": src}, check=True, timeout=60)
+    (tmp_path / "appjail.go").touch()
+    assert wait_for((tmp_path / "appjail.end").exists, 10)
 
 
 def test_every_prompt_carries_the_review():

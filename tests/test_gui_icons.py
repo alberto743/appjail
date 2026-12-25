@@ -224,7 +224,7 @@ def test_card_has_the_grants_as_chips_and_the_rest_as_lines(h):
     assert not any(line.startswith("file types:") for line in card["lines"])
 
 
-def test_search_hits_ask_for_the_limit_or_everything_and_clean_the_texts(monkeypatch):
+def test_search_hits_ask_for_the_limit_and_clean_the_texts(monkeypatch):
     from appjail import index
     asked = []
 
@@ -235,9 +235,9 @@ def test_search_hits_ask_for_the_limit_or_everything_and_clean_the_texts(monkeyp
     hits, total, searched = apps.search_hits("gemini  browser", 20, False)
     assert asked[-1] == (["gemini", "browser"], 20) and (total, searched) == (1, ["db"])
     assert hits[0].name == textsafe.clean("x\x1b[31m") and "\x07" not in hits[0].description
-    for limit, show_all in ((20, True), (None, False)):
+    for limit, show_all, wanted in ((20, True, 10 ** 9), (None, False, index.DEFAULT_LIMIT)):  # none given: the default of the command
         apps.search_hits("x", limit, show_all)
-        assert asked[-1][1] == 10 ** 9  # "All", or no limit given: every match
+        assert asked[-1][1] == wanted
 
 
 def test_a_long_catalog_url_reaches_the_add_form_whole(monkeypatch):

@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -18,6 +19,8 @@ tk = pytest.importorskip("tkinter")
 from appjail import grants
 from appjail.gui import app, dialogs, geometry
 from appjail.gui.console import Request
+
+from .xvfb import start_xvfb
 
 
 @pytest.fixture
@@ -456,9 +459,7 @@ def servers():
     def start(size):
         if size not in running:
             num = f":{600 + os.getpid() % 300 + len(running) * 300}"
-            running[size] = (num, subprocess.Popen(["Xvfb", num, "-screen", "0", f"{size}x24"], stdout=subprocess.DEVNULL,
-                                                   stderr=subprocess.DEVNULL))
-            time.sleep(1)
+            running[size] = (num, start_xvfb(num[1:], size))
         return running[size][0]
     yield start
     for _num, proc in running.values():
@@ -837,26 +838,209 @@ def test_the_filter_narrows_the_list_and_says_when_nothing_matches(display, h):
         root.destroy()
 
 
-def test_an_older_search_never_replaces_a_newer_one(window, monkeypatch):
-    import threading
+def test_one_search_works_at_a_time_and_only_the_newest_is_shown(window, monkeypatch):
     release = threading.Event()
     hit = app.apps.index.Hit
+    worked, shown = [], []
 
     def slow(words, limit, show_all):
+        worked.append(words)
         if words == "first":
-            release.wait(5)
+            release.wait(10)
         return [hit(words, "", "github:o/" + words, "", "db")], 1, ["db"]
+    show = window._show_hits
     monkeypatch.setattr(app.apps, "search_hits", slow)
-    window.keywords.set("first")
-    window._search()
-    window.keywords.set("second")
-    window._search()
-    pump(window, lambda: window.hit_tree.get_children() == ("0",))
+    monkeypatch.setattr(window, "_show_hits", lambda words, *a: (shown.append(words), show(words, *a)))
+    for words in ("first", "second", "third"):
+        window.keywords.set(words)
+        window._search()
+    pump(window, lambda: worked)
+    window.root.update()
+    assert worked == ["first"] and shown == []  # the others wait for it
     release.set()
-    for _ in range(20):
-        window.root.update()
-        time.sleep(0.02)
-    assert [h.name for h in window.hits] == ["second"]
+    pump(window, lambda: shown and not window.searching)
+    assert worked == ["first", "third"] and shown == ["third"]
+    assert [h.name for h in window.hits] == ["third"]
+
+
+def test_a_long_source_reaches_the_add_form_whole(window, monkeypatch):
+    """Through the preparation of the hits, which cleans every text."""
+    url = "https://x.example/" + "a" * 1500 + ".AppImage"
+    seen = []
+
+    def search(words, limit):
+        seen.append(limit)
+        return [app.apps.index.Hit("good", "d", "url:" + url, "", "db")], 1, ["db"]
+    monkeypatch.setattr(app.apps.index, "search", search)
+    window.keywords.set("good")
+    window.limit.set("")
+    window._search()
+    pump(window, lambda: window.hits)
+    window.hit_tree.selection_set("0")
+    window._use_hit()
+    assert (window.kind.get(), window.source.get()) == ("url", url)
+    assert seen == [app.apps.index.DEFAULT_LIMIT]  # an empty limit is the command's default, not every match
+
+
+def test_closing_waits_for_the_running_command_and_cancels_its_questions(display, h, monkeypatch):
+    root = tk.Tk()
+    window = app.App(root)
+    release, answers = threading.Event(), []
+
+    def main(argv, console):
+        release.wait(10)
+        try:
+            console.confirm("Install?")
+        except app.worker.cli.Abort:
+            answers.append("canceled")
+        return 1
+    monkeypatch.setattr(app.worker.cli, "main", main)
+    monkeypatch.setattr(app.dialogs, "answer", lambda *_a: pytest.fail("a closing window asked"))
+    window.names_before_add = ([], False)
+    window.run(["update"])
+    window.close()
+    root.update()
+    assert root.winfo_exists() and "closing" in window.status.get()
+    release.set()
+    end = time.monotonic() + 10
+    while not window.gone.is_set() and time.monotonic() < end:
+        root.update()
+        time.sleep(0.01)
+    assert window.gone.is_set() and answers == ["canceled"] and not window.busy
+
+
+def test_a_prompt_of_a_window_that_is_gone_is_canceled(display, h, monkeypatch):
+    root = tk.Tk()
+    window = app.App(root)
+    ended = threading.Event()
+
+    def main(argv, console):
+        try:
+            console.confirm("Install?")
+        except app.worker.cli.Abort:
+            ended.set()
+        return 1
+    monkeypatch.setattr(app.worker.cli, "main", main)
+    window.run(["update"])
+    root.destroy()  # without close(): nothing will answer
+    assert ended.wait(10)
+
+
+def test_an_endless_output_leaves_the_window_working(window):
+    """Each round takes a part of what waits, and schedules the next one."""
+    for _ in range(app.DRAIN_MAX * 2 + 1):
+        window.events.put(("out", "x"))
+    window._drain(window.events, foreground=True)
+    assert window.events.qsize() == app.DRAIN_MAX + 1
+    pump(window, window.events.empty)
+
+
+def test_the_window_keeps_polling_while_a_question_waits(window, monkeypatch):
+    def answer(_parent, request):
+        window.background.append(events)
+        events.put(("out", "from an app"))
+        pump(window, lambda: "from an app" in window.log.get("1.0", "end"))
+        request.reply(False)
+    events = app.queue.Queue()
+    monkeypatch.setattr(app.dialogs, "answer", answer)
+    request = Request("confirm", "Save?")
+    window.events.put(("ask", request))
+    pump(window, lambda: not request._answer.empty())
+
+
+def test_a_refused_add_leaves_the_running_ones_follow_up(window, monkeypatch):
+    monkeypatch.setattr(app.worker, "run_command", lambda *_a: None)
+    window.source.set("o/App")
+    window.desktop.set(True)
+    window._add()
+    kept = window.names_before_add
+    assert window.busy and kept is not None and kept[1] is False
+    window.rw.set(True)
+    window._add()
+    assert window.names_before_add is kept
+
+
+def test_a_form_stays_open_while_a_command_runs(window, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(app.dialogs, "options_dialog", lambda *a, **k: seen.update(k))
+    window._portals_dialog("app", ["header"], [])
+    assert seen["validate"]({}) is None
+    window.busy = True
+    assert "running" in seen["validate"]({})
+    window.busy = False
+
+
+def test_the_menu_entry_form_shows_the_writable_state_of_the_entry(window, monkeypatch):
+    seen = []
+    monkeypatch.setattr(window, "run", lambda command, label=None: seen.append(command))
+    for rw in (True, False):
+        monkeypatch.setattr(app.apps, "file_types", lambda _a, rw=rw: (["image/png"], [], ["image/png"], rw, True))
+        window.root.after(50, lambda: _press(window, "Continue"))
+        window._menu_entry("app")
+    assert seen == [["desktop", "app", "--mime", "image/png", "--rw"], ["desktop", "app", "--mime", "image/png"]]
+
+
+def _press(window, text):
+    """Invoke the button of the open dialogs with this text."""
+    tops = [w for w in _walk(window.root) if isinstance(w, tk.Toplevel)]
+    next(w for top in reversed(tops) for w in _walk(top) if isinstance(w, app.ttk.Button) and w["text"] == text).invoke()
+
+
+def test_a_nested_dialog_gives_the_grab_back(window):
+    grabs = []
+
+    def inner():
+        top = next(w for w in window.root.winfo_children() if isinstance(w, tk.Toplevel))
+        window.root.after(50, lambda: next(w for w in top.winfo_children() if isinstance(w, tk.Toplevel)).destroy())
+        dialogs.notice(top, "a problem", error=True)
+        grabs.append(top.grab_current() is top)
+        top.destroy()
+    window.root.after(50, inner)
+    dialogs.options_dialog(window.root, "outer", (("check", "a", "A"),))
+    assert grabs == [True] and window.root.grab_current() is None
+
+
+def test_an_environment_value_keeps_its_spaces(window):
+    window.env_editor.var.set("  OUT_DIR =/home/app/data ")
+    assert window.env_editor.values() == ("OUT_DIR=/home/app/data ",)
+    window.env_editor.var.set("   ")
+    assert len(window.env_editor.values()) == 1
+    window.editors["dirs"].var.set(" ~/x ")
+    assert window.editors["dirs"].values() == ("~/x",)
+
+
+def test_the_arrow_keys_work_in_the_list_after_filtering(display, h):
+    h.add(extra=["--name", "lagrange"], source="skyjake/lagrange")
+    h.add(extra=["--name", "htop"], source="pkgforge-dev/htop-AppImage")
+    root = tk.Tk()
+    try:
+        w = app.App(root)
+        root.update()
+        w.filter.set("lag")
+        w.filter.set("")
+        w.filter_entry.focus_force()
+        w.filter_entry.event_generate("<Down>")
+        assert w.tree.focus() and w.tree.focus() == w.tree.selection()[0]
+    finally:
+        root.destroy()
+
+
+def test_the_scroll_bar_thumb_can_be_dragged(window):
+    """Tk starts a drag only on an element whose name ends in "thumb"."""
+    window.clear_log()
+    for n in range(200):
+        window.say(f"line {n}")
+    window.toggle_log(True)
+    window.root.update()
+    bar = next(w for w in _walk(window.log.master) if isinstance(w, app.ttk.Scrollbar))
+    x, last = bar.winfo_width() // 2, window.log.yview()[0]
+    y = int(bar.winfo_height() * sum(window.log.yview()) / 2)
+    assert bar.identify(x, y).endswith("thumb")
+    bar.event_generate("<ButtonPress-1>", x=x, y=y)
+    bar.event_generate("<B1-Motion>", x=x, y=y // 2)
+    bar.event_generate("<ButtonRelease-1>", x=x, y=y // 2)
+    window.root.update()
+    assert window.log.yview()[0] < last
 
 
 def test_a_search_problem_is_reported_not_raised(window, monkeypatch):
@@ -870,7 +1054,6 @@ def test_a_search_problem_is_reported_not_raised(window, monkeypatch):
 
 
 def test_the_portals_dialog_waits_for_the_bus_without_freezing_the_window(window, monkeypatch):
-    import threading
     release = threading.Event()
     monkeypatch.setattr(app.apps, "portal_grants", lambda name: (release.wait(5), (["Portal interfaces: none"], []))[1])
     shown, seen = [], []
@@ -886,7 +1069,6 @@ def test_the_portals_dialog_waits_for_the_bus_without_freezing_the_window(window
 
 
 def test_a_late_dark_answer_is_followed_once_the_window_is_up(display, h, monkeypatch):
-    import threading
     release = threading.Event()
     monkeypatch.setattr(app, "DARK_WAIT", 0.01)
     monkeypatch.setattr(app.theme, "prefers_dark", lambda: release.wait(5))
@@ -902,7 +1084,6 @@ def test_a_late_dark_answer_is_followed_once_the_window_is_up(display, h, monkey
 
 
 def test_the_window_starts_as_the_desktop_was_last_time_and_follows_a_change(display, h, monkeypatch, tmp_path):
-    import threading
     release, answer = threading.Event(), {"dark": True}
     monkeypatch.setattr(app.theme, "prefers_dark", lambda: release.wait(5) and answer["dark"])
     state = tmp_path / "gui.json"
@@ -933,7 +1114,6 @@ def test_with_no_answer_kept_the_first_start_waits_a_moment_for_the_desktop(disp
 
 
 def test_after_the_switch_a_late_answer_is_ignored_and_the_desktops_is_kept(display, h, monkeypatch, tmp_path):
-    import threading
     release = threading.Event()
     monkeypatch.setattr(app.theme, "prefers_dark", lambda: release.wait(5) and True)
     state = tmp_path / "gui.json"

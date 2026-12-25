@@ -142,8 +142,8 @@ def portal_grants(name, host_env=None):
 
 
 def search_hits(words, limit, show_all):
-    """(hits, total, catalogs searched) like `appjail search`; texts cleaned. Raises catalog.IndexProblem."""
-    hits, total, searched = index.search(words.split(), limit=10 ** 9 if show_all or not limit else limit)
+    """(hits, total, catalogs searched) like `appjail search` (no limit: its default); texts cleaned. Raises catalog.IndexProblem."""
+    hits, total, searched = index.search(words.split(), limit=10 ** 9 if show_all else limit or index.DEFAULT_LIMIT)
     # the source goes into the Add form: cut at the catalog's own bound, which it never exceeds, not at a display width
     clean = [index.Hit(*(textsafe.clean(v, catalog.SOURCE_MAX if i == 2 else 300)
                          for i, v in enumerate((h.name, h.description, h.source, h.note, h.catalog)))) for h in hits]

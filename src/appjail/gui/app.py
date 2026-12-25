@@ -18,6 +18,8 @@ from . import apps, argv, dialogs, drawn, files, geometry, icons, theme, worker
 from .dialogs import autohide_pack as autohide
 
 POLL_MS = 60
+DRAIN_MAX = 200  # events of one queue handled in a round: an app that prints without end must not hold the window
+OUTPUT_AHEAD = 5000  # lines of an app kept for the window; then the app waits, as on a slow terminal
 DARK_WAIT = 0.25  # seconds a first start waits for the desktop's dark-mode setting before starting light
 KEEP = "(unchanged)"
 PAGES = (("apps", "Apps"), ("add", "Add"), ("search", "Search"), ("tools", "Tools"))
@@ -122,10 +124,13 @@ class App:
                               padding=(self.px(6), self.px(2)))
         self.events = queue.Queue()
         self.icon_events = queue.Queue()
+        self.gone = threading.Event()  # set once the window no longer exists: a prompt still waiting is canceled
+        self.closing = False  # the user closed the window while a command runs: it goes when the command ends
         self.background = []  # event queues of detached children (run, open)
         self.busy = False
         self.names_before_add = None  # (names, rw) while an add waits for its file-types follow-up
-        self.search_seq = 0  # the newest search; the results of an older one are dropped
+        self.searching = False  # one search works at a time
+        self.search_next = None  # (words, limit, show_all) of the newest search asked for meanwhile
         self.portals_pending = False
         self.narrow = False  # the action groups lose their names
         self.add_wide = width >= self.px(ADD_COLUMNS)  # the Add form in two columns, chosen before the window is shown
@@ -309,11 +314,20 @@ class App:
         self.log.configure(state="disabled")
         self.log.see("end")
 
-    def run(self, command, label=None):
-        """Run a CLI command in-process (it may prompt). One at a time."""
+    def _refuse_busy(self):
+        """Whether a command is running, said in the status bar: nothing of a refused request may be kept."""
         if self.busy:
             self.status.set("busy: wait for the running command to finish")
             self.root.bell()
+        return self.busy
+
+    def _busy_problem(self, _values):
+        """A form's validate: keeps it open, with the choices made in it, while a command runs."""
+        return "Another command is running: wait for it to finish." if self.busy else None
+
+    def run(self, command, label=None):
+        """Run a CLI command in-process (it may prompt). One at a time."""
+        if self._refuse_busy():
             return
         self.busy = True
         self.toggle_log(True)
@@ -321,11 +335,11 @@ class App:
         self.status.set(label or f"running: {command[0]}")
         self.progress.pack(side="right", padx=self.px(12))
         self.progress.start(12)
-        worker.run_command(command, self.events)
+        worker.run_command(command, self.events, self.gone)
 
     def launch(self, command):
         """Start an app (run, open) as a detached process; it may run alongside other commands."""
-        events = queue.Queue()
+        events = queue.Queue(maxsize=OUTPUT_AHEAD)
         self.background.append(events)
         self.toggle_log(True)
         self.say(f"$ appjail {' '.join(command)}")
@@ -352,7 +366,12 @@ class App:
                 self.polling = self.root.after(POLL_MS, self._poll)
 
     def close(self):
-        """The user closes the window: keep its size and the list's width for the next start, then go."""
+        """The user closes the window: keep its size and the list's width for the next start, then go. While a command
+        runs the window stays until it ends, so the user sees how; a question it asks meanwhile is canceled."""
+        if self.busy:
+            self.closing = True
+            self.status.set("closing once the running command has finished")
+            return
         if self.state_path:
             state = {"list_width": round(self.split.sashpos(0) / self.scale)}
             if self.desktop_dark is not None:  # the desktop's setting, not the switch's
@@ -379,6 +398,7 @@ class App:
         for pending in self.idle_calls:
             self.root.after_cancel(pending)
         self.idle_calls.clear()
+        self.gone.set()
 
     def _when_idle(self, call):
         """call() once the window is idle, unless it closes first; a call already waiting is not queued twice."""
@@ -395,17 +415,24 @@ class App:
         self.say(textsafe.clean(f"error: {what}: {error}"))
         self.status.set(f"{what} failed")
 
+    def _answer(self, request):
+        if self.closing:
+            request.reply(None)
+        else:
+            dialogs.answer(self.root, request)
+
     def _drain(self, q, foreground):
+        """Handle what is waiting in q, DRAIN_MAX events at most (the next round takes the rest). Whether it is done."""
         finished = False
-        while True:
+        for _ in range(DRAIN_MAX):
             try:
                 kind, payload = q.get_nowait()
             except queue.Empty:
-                return finished
+                break
             if kind == "out":
                 self.say(payload)
-            elif kind == "ask":
-                dialogs.answer(self.root, payload)
+            elif kind == "ask":  # not inside _poll: the apps' output goes on while the dialog waits
+                self._when_idle(lambda request=payload: self._answer(request))
             elif kind == "done":
                 finished = True
                 self.say(f"-- exit status {payload} --")
@@ -416,10 +443,13 @@ class App:
                     self.status.set("ready" if payload == 0 else f"last command ended with status {payload}")
                     self.refresh()
                     pending, self.names_before_add = self.names_before_add, None
-                    if pending is not None and payload == 0:
+                    if self.closing:
+                        self._when_idle(self.close)
+                    elif pending is not None and payload == 0:
                         followup = argv.add_followup(pending[0], [r[0] for r in apps.rows()], pending[1])
                         if followup:
                             self.run(followup)
+        return finished
 
     # --- icons ------------------------------------------------------------------------------------------------------
 
@@ -625,8 +655,8 @@ class App:
         self.filter_entry = dialogs.HintEntry(left, "Filter apps  (Ctrl+F)", textvariable=self.filter, width=12)
         self.filter_entry.pack(fill="x", pady=(0, self.px(8)))
         self.filter.trace_add("write", lambda *_: self._fill_list())
-        self.filter_entry.bind("<Escape>", lambda _e: (self.filter.set(""), self.tree.focus_set()))
-        self.filter_entry.bind("<Down>", lambda _e: self.tree.focus_set())
+        self.filter_entry.bind("<Escape>", lambda _e: (self.filter.set(""), self._focus_list()))
+        self.filter_entry.bind("<Down>", lambda _e: self._focus_list())
         self.root.bind("<Control-f>", lambda _e: (self.show("apps"), self.filter_entry.focus_set()))
         holder = ttk.Frame(left, style="Card.TFrame", padding=self.px(4))
         holder.pack(fill="both", expand=True)
@@ -739,6 +769,13 @@ class App:
         if got:
             self.launch(argv.run_argv(app, got["dirs"], got["files"]))
 
+    def _focus_list(self):
+        """Move the keyboard to the list. Its rows are made anew by each filter, and the arrow keys need a focused row."""
+        selected = self.tree.selection()
+        if selected:
+            self.tree.focus(selected[0])
+        self.tree.focus_set()
+
     def _update_options(self, app):
         got = dialogs.options_dialog(
             self.root, f"Update {app}", (
@@ -750,7 +787,7 @@ class App:
                 ("check", "verify", "URL apps: verify after the quarantine"),
                 ("text", "pattern", "Asset pattern, from now on (GitHub apps)"),
                 ("check", "private", "URL apps: follow redirects to private addresses (the LAN, loopback); only for a server of your own")),
-            "The update shows its review and asks before installing.")
+            "The update shows its review and asks before installing.", validate=self._busy_problem)
         if got:
             self.run(argv.update_argv(app, got["prerelease"], None if got["channel"] == KEEP else got["channel"], got["quarantine"], got["file"], got["sha256"], got["verify"],
                                           got["pattern"], got["private"]))
@@ -768,7 +805,7 @@ class App:
                 self.report("reading the portal grants", error)
                 return
             self.status.set("ready")
-            self._portals_dialog(app, *result)
+            self._when_idle(lambda: self._portals_dialog(app, *result))  # not inside _poll: the dialog waits for its answer
         self.off_thread(lambda: apps.portal_grants(app), done)
 
     def _portals_dialog(self, app, header, grants):
@@ -777,17 +814,18 @@ class App:
                    {"items": list(ids), "width": 80, "hint": "select none to only list the grants"})] if grants else []
         got = dialogs.options_dialog(
             self.root, f"Portal grants of {app}", (*fields, ("check", "all", "Revoke every grant")),
-            "\n".join(header) + "\n\nThe command lists the grants and asks before revoking.", ok="Go")
+            "\n".join(header) + "\n\nThe command lists the grants and asks before revoking.", ok="Go",
+            validate=self._busy_problem)
         if got:
             self.run(argv.portals_argv(app, [ids[line] for line in got.get("revoke", ())], got["all"]))
 
     def _menu_entry(self, app):
-        offered, ignored, registered, _rw, _has_entry = apps.file_types(app)
+        offered, ignored, registered, rw, _has_entry = apps.file_types(app)
         hint = "highlighted: registered now; click to select or deselect" if registered else "select the types to register; none selected: the command asks"
         if ignored:
             hint += "\nNot offered (refused by appjail): " + ", ".join(ignored)
         fields = [("check", "mime_all", "Offer every file type the app declares"),
-                  ("check", "rw", "Opened files are writable (default: read-only)")]
+                  ("check", "rw", "Opened files are writable (default: read-only)", rw)]  # as the entry is now
         if offered:
             fields.insert(0, ("choice", "mime", "File types the app offers", {"items": offered, "selected": registered, "hint": hint}))
         else:
@@ -796,7 +834,7 @@ class App:
         def check(values):  # no --mime means "keep the current types" for an entry that has some
             if registered and not values["mime"] and not values["mime_all"]:
                 return "Select at least one type, or use Remove menu entry and create the entry again without types."
-            return None
+            return self._busy_problem(values)
 
         got = dialogs.options_dialog(self.root, f"Menu entry of {app}", tuple(fields),
                                      "Creates or refreshes the entry; the command shows what it will register and asks.", validate=check)
@@ -907,7 +945,7 @@ class App:
                           style="Small.TLabel").pack(fill="x", pady=(self.px(4), 0))
         env = ttk.LabelFrame(right, text="Environment")
         env.pack(fill="both", expand=True, pady=(gap, 0))
-        self.env_editor = dialogs.ListEditor(env, "Environment", (), "NAME=VALUE (no secrets)", bare=True)
+        self.env_editor = dialogs.ListEditor(env, "Environment", (), "NAME=VALUE (no secrets)", bare=True, tidy=dialogs.env_entry)
         self.env_editor.pack(fill="both", expand=True)
         # the lists, one at a time beside a column of segments; each segment counts its entries, so none is forgotten
         access = self.add_access = ttk.LabelFrame(body, text="Access")
@@ -975,6 +1013,8 @@ class App:
             self.source.set(path)
 
     def _add(self):
+        if self._refuse_busy():  # before anything is kept for the follow-up: that belongs to the running add
+            return
         form = {k: v.get() for k, v in self.text.items()}
         form.update(kind=self.kind.get(), source=self.source.get(), prerelease=self.prerelease.get(),
                     allow=[f for f, v in self.flag.items() if v.get()], audio_mode=self.audio_mode.get(), display=self.display.get(), display_size=self.display_size.get().strip(),
@@ -1058,27 +1098,36 @@ class App:
             buttons.add(ttk.Button(buttons, text=text, command=action, **({"style": style} if style else {})))
 
     def _search(self):
-        """Search the catalogs on a thread (reading a catalog takes a moment); a newer search replaces an older one."""
+        """Search the catalogs on a thread (reading a catalog takes a moment). One at a time: a search asked for meanwhile
+        runs next, and only the newest one asked for is kept."""
         words = self.keywords.get().strip()
         if not words:
             return
         limit = self.limit.get().strip()
-        if limit and not (limit.isdigit() and int(limit) > 0):
-            dialogs.notice(self.root, "The limit must be a positive number (or empty for every match).", error=True)
+        if limit and not (limit.isdecimal() and int(limit) > 0):
+            dialogs.notice(self.root, f"The limit must be a positive number (or empty for {apps.index.DEFAULT_LIMIT}).", error=True)
             return
         self.hit_tree.delete(*self.hit_tree.get_children())
         self.hits = []
         self._hit_selected()
-        self.search_seq += 1
-        seq = self.search_seq
         self.status.set("searching the catalogs…")
-        show_all = self.show_all.get()
-        self.off_thread(lambda: apps.search_hits(words, int(limit) if limit.isdigit() else None, show_all),
-                        lambda result, error: self._show_hits(seq, words, result, error))
+        self.search_next = (words, int(limit) if limit else None, self.show_all.get())
+        if not self.searching:
+            self._start_search()
 
-    def _show_hits(self, seq, words, result, error):
-        if seq != self.search_seq:
-            return  # a newer search is running
+    def _start_search(self):
+        (words, limit, show_all), self.search_next = self.search_next, None
+        self.searching = True
+
+        def done(result, error):
+            self.searching = False
+            if self.search_next is not None:  # a newer search waits: this one's results are dropped
+                self._start_search()
+            else:
+                self._show_hits(words, result, error)
+        self.off_thread(lambda: apps.search_hits(words, limit, show_all), done)
+
+    def _show_hits(self, words, result, error):
         self.say(f"$ appjail search {words}")
         if isinstance(error, IndexProblem):  # no index yet, no keyword: said as the command says it
             self.say(f"error: {error}")
@@ -1167,6 +1216,9 @@ class App:
 
 def main():
     root = tk.Tk()
-    App(root, state_path=store.data_dir() / "gui.json")  # kept out of the config directory, whose history is the apps'
-    root.mainloop()
+    window = App(root, state_path=store.data_dir() / "gui.json")  # kept out of the config directory, whose history is the apps'
+    try:
+        root.mainloop()
+    finally:
+        window.gone.set()  # however it ended: Python waits for a running command, which must not wait for an answer
     return 0

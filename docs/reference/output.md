@@ -15,6 +15,7 @@ How appjail prints, for scripts and for reading.
   a pipe or a log each message stays on one line.
 - **The app's own output.** On a terminal it is cleaned of control sequences too, unless the app has `raw_terminal`
   or runs with `run --raw` ([untrusted text](../understand/acquisition/untrusted-text.md)).
-- **Confirmations.** Prompts default to No. `remove`, `reset`, `perms`, `portals` and `desktop` accept `--yes`;
+- **Confirmations.** Prompts default to No, except writing a menu entry in the terminal (`desktop NAME`), which defaults
+  to Yes; in the window every prompt defaults to No. `remove`, `reset`, `perms`, `portals` and `desktop` accept `--yes`;
   `desktop --remove` and `--prune`, which only delete appjail's own entries, and `index rollback`, which can be undone,
   do not ask.

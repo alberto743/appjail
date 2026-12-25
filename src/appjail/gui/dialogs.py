@@ -4,6 +4,7 @@
 """Modal dialogs (the answers to a command's prompts, notices, a one-line prompt, an options form, the permissions
 editor) and the widgets the window shares with them: list editors, segments, rows that wrap, a section that opens."""
 
+import contextlib
 import tkinter as tk
 from tkinter import ttk
 
@@ -116,10 +117,20 @@ def _wait(top, focus=None):
     x = min(x, max(top.winfo_screenwidth() - w, 0))
     y = min(y, max(top.winfo_screenheight() - h, 0))
     top.geometry(f"+{x}+{y}")
+    before = top.tk.call("grab", "current", top)  # the dialog this one was opened over, if any
     top.grab_set()
     if focus is not None:  # a modal dialog takes the keyboard, so Return/Escape act on it at once
         focus.focus_force()
     top.wait_window()
+    if before:
+        with contextlib.suppress(tk.TclError):  # closed meanwhile, or with the window
+            parent.tk.call("grab", "set", before)
+
+
+def env_entry(text):
+    """NAME=VALUE as typed, "" for none. Only the space around the name goes: the value keeps its own."""
+    name, equals, value = text.partition("=")
+    return name.strip() + equals + value
 
 
 def _review_box(frame, lines):
@@ -215,11 +226,11 @@ class ListEditor(ttk.LabelFrame):
     """A list of strings with add and remove. browse="dir" or "file" adds a chooser; for directories a box makes the entry writable.
     bare=True draws no frame or title and lays the controls around the list (the Access cards of the Add page and the
     permissions editor, beside their segments); on_change() is
-    called when the list changes."""
+    called when the list changes; tidy(text) is the entry made of what was typed ("" for none)."""
 
-    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None, width=16):
+    def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None, width=16, tidy=str.strip):
         super().__init__(parent, text="" if bare else title, padding=0 if bare else 6, **({"style": "Bare.TLabelframe"} if bare else {}))
-        self.title, self.browse, self.on_change = title, browse, on_change
+        self.title, self.browse, self.on_change, self.tidy = title, browse, on_change, tidy
         holder = ttk.Frame(self)  # long names and paths scroll sideways, a long list scrolls down
         self.box = tk.Listbox(holder, height=height, width=width, exportselection=False, selectmode="extended")
         down = ttk.Scrollbar(holder, command=self.box.yview)
@@ -285,7 +296,7 @@ class ListEditor(ttk.LabelFrame):
             self.add()
 
     def add(self):
-        v = self.var.get().strip()
+        v = self.tidy(self.var.get())
         if v and v not in self.values(flush=False):
             self.box.insert("end", v)
             self._changed()
@@ -366,7 +377,7 @@ class ChoiceList(ttk.LabelFrame):
 
 
 def options_dialog(parent, title, fields, intro="", ok="Continue", validate=None):
-    """A small form. fields: (kind, key, label[, extra]) with kind "check", "text", "combo" (extra: values), "list"
+    """A small form. fields: (kind, key, label[, extra]) with kind "check" (extra: its starting value), "text", "combo" (extra: values), "list"
     (extra: {"hint":..., "browse":...}) or "choice" (extra: {"items":..., "selected":..., "hint":...}). validate(values)
     returns an error text to keep the form open. Returns {key: value} or None when canceled."""
     top = _modal(parent, title)
@@ -378,7 +389,7 @@ def options_dialog(parent, title, fields, intro="", ok="Continue", validate=None
     for kind, key, label, *extra in fields:
         extra = extra[0] if extra else None
         if kind == "check":
-            widgets[key] = tk.BooleanVar()
+            widgets[key] = tk.BooleanVar(value=bool(extra))
             ttk.Checkbutton(frame, text=label, variable=widgets[key]).pack(anchor="w", pady=2)
         elif kind == "list":
             widgets[key] = ListEditor(frame, label, (), **(extra or {}))
@@ -550,10 +561,10 @@ def permissions_editor(parent, name, state):
     access = ttk.LabelFrame(frame, text="Access")
     access.pack(fill="both", expand=True, pady=(10, 0))
 
-    def lister(title, key, hint="", browse=None):
+    def lister(title, key, hint="", browse=None, tidy=str.strip):
         # a wide list: the dialog keeps the width at which the Permissions card above lays out in few rows
         return lambda parent, changed: ListEditor(parent, title, state.get(key, ()), hint, browse=browse, height=4, bare=True,
-                                                  on_change=changed, width=36)
+                                                  on_change=changed, width=36, tidy=tidy)
     lists = Segmented(access, (
         ("dirs", "Directories", lister("Directories", "dirs", "PATH or PATH:rw", browse="dir")),
         ("dbus_filter", "D-Bus names (talk)", lister("D-Bus names (talk)", "dbus_filter")),
@@ -562,7 +573,7 @@ def permissions_editor(parent, name, state):
          lambda parent, changed: PortalChecks(parent, "Privileged portals", state.get("portal_interfaces", ()), "needs the portals permission",
                                               wrap=240, height=110, bare=True, on_change=changed)),
         ("schemes", "URL schemes", lister("URL schemes", "schemes", "gemini, for gemini:// links")),
-        ("env", "Environment", lister("Environment", "env", "NAME=VALUE (no secrets)"))))
+        ("env", "Environment", lister("Environment", "env", "NAME=VALUE (no secrets)", tidy=env_entry))))
     lists.pack(fill="both", expand=True)
     editors = lists.editors
     result = {"value": None}
