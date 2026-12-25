@@ -14,7 +14,6 @@ With the `accessibility` permission the app also gets the accessibility bus (AT-
 
 import os
 import re
-import select
 import shutil
 import subprocess
 import tempfile
@@ -280,31 +279,32 @@ class _Proxy:
         if not runtime_dir:
             raise RunError("the D-Bus proxy needs XDG_RUNTIME_DIR")
         self.dir = Path(tempfile.mkdtemp(prefix="appjail-", dir=runtime_dir))
-        read_fd, write_fd = os.pipe()
-        filter_fd = seccomp.open_fd(False)
-        try:
+        read_fd = write_fd = filter_fd = None
+        try:  # every allocation inside: a pipe or a filter that cannot be made leaves nothing behind (no descriptor left)
+            read_fd, write_fd = os.pipe()
+            filter_fd = seccomp.open_fd(False)
             argv = [jail.find_bwrap(), *_argv(bus, self.dir, self._rules(), write_fd, self.identity, filter_fd)]
             self.proc = self._popen(argv, pass_fds=(write_fd, filter_fd), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={"PATH": "/usr/bin:/bin"},
                                     start_new_session=True)
             os.close(write_fd)
             write_fd = None
-            ready, _, _ = select.select([read_fd], [], [], READY_TIMEOUT)
-            if not ready or not os.read(read_fd, 1):
+            if not jail.readable(read_fd, READY_TIMEOUT) or not os.read(read_fd, 1):
                 detail = ""
                 if self.proc.poll() is not None:
                     detail = ": " + self.proc.stderr.read().decode("utf-8", "replace").strip()[:300]
                 raise RunError("the D-Bus proxy did not start" + detail)
         except BaseException:
-            os.close(read_fd)
+            if read_fd is not None:
+                os.close(read_fd)
             self._stop()
             raise
         else:
             self._read_fd = read_fd
         finally:
-            if write_fd is not None:
-                os.close(write_fd)
-            os.close(filter_fd)
+            for fd in (write_fd, filter_fd):
+                if fd is not None:
+                    os.close(fd)
         return str(self.dir / "bus")
 
     def _stop(self):

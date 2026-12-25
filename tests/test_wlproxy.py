@@ -6,9 +6,11 @@ streams, hostile ones included, the proxy process against a fake compositor, and
 
 import array
 import contextlib
+import io
 import json
 import os
 import random
+import select
 import shutil
 import socket
 import struct
@@ -181,6 +183,18 @@ def test_an_id_freed_by_delete_id_is_forgotten():
     f.events(delete_id(surface))
     reused = message(surface, wlproxy.GTK_SURFACE_PRESENT, b"\0" * 4)  # another object now: its opcode 3 is not present
     assert f.requests(reused) == reused
+
+
+def test_a_live_object_id_given_again_closes_the_connection():
+    """A gtk_shell1 bound with the registry's own id would make the filter take the registry for a shell, and pass the
+    registry's events unfiltered: the hidden globals."""
+    f, _ = registered()
+    with pytest.raises(Closed, match="reused the live object id 2"):
+        f.requests(bind(6, "gtk_shell1", 3, REG))
+    f, _ = registered()
+    f.requests(bind(6, "gtk_shell1", 3, 11))
+    with pytest.raises(Closed, match="reused the live object id 11"):
+        f.requests(message(11, wlproxy.GTK_SHELL_GET_GTK_SURFACE, struct.pack("=II", 11, 20)))
 
 
 # -- framing -------------------------------------------------------------------------------------------------------------
@@ -442,8 +456,16 @@ def start_proxy(tmp_path, command):
     listener.close()
     os.close(close_r)
     os.close(ready_w)
-    assert os.read(ready_r, 1) == b"1"
-    os.close(ready_r)
+    try:
+        ready = select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1"
+    finally:
+        os.close(ready_r)
+    if not ready:  # no proxy, pipe or compositor left behind by the failure
+        proc.kill()
+        proc.communicate(timeout=5)
+        os.close(close_w)
+        comp.srv.close()
+        pytest.fail("the proxy did not get ready")
     lines = []
     try:
         yield tmp_path / "proxy", comp, lines
@@ -505,6 +527,142 @@ def test_a_client_sending_garbage_is_dropped_and_the_proxy_keeps_serving(proxied
     assert good.roundtrip() is not None
 
 
+@pytest.fixture(params=["python", "native"])
+def program(request):
+    """The proxy program: wlproxy.py, or the C++ prototype (the same fixes in both)."""
+    if request.param == "python":
+        return [sys.executable, "-I", "-S", str(wayland.PROXY_SCRIPT)]
+    return [str(request.getfixturevalue("native_filter"))]
+
+
+def test_descriptors_sent_with_a_message_that_ends_the_connection_are_closed(program, tmp_path):
+    """Received, then refused with the bytes before a side took them: kept open, each refusal would leak them."""
+    with start_proxy(tmp_path, program) as (path, _comp, _lines):
+        c = Client(path)
+        r, w = os.pipe()
+        try:
+            c.send(struct.pack("=II", 0, 8 << 16), fds=(w,))  # object 0: the filter ends the connection
+            os.close(w)
+            w = None
+            assert c.sock.recv(4096) == b""
+            ready, _, _ = select.select([r], [], [], 5)
+            assert ready and os.read(r, 1) == b"", "the proxy still holds the descriptor"
+        finally:
+            os.close(r)
+            if w is not None:
+                os.close(w)
+
+
+def test_a_compositor_whose_queue_is_full_stalls_nothing(program, tmp_path):
+    """A connection the compositor cannot take now is refused; the proxy still stops when asked."""
+    upstream = tmp_path / "compositor"
+    full = socket.socket(socket.AF_UNIX)
+    full.bind(str(upstream))
+    full.listen(0)  # never accepts: its queue fills
+    queued = []
+    with contextlib.suppress(BlockingIOError):
+        while True:
+            s = socket.socket(socket.AF_UNIX)
+            s.setblocking(False)
+            queued.append(s)
+            s.connect(str(upstream))
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(tmp_path / "proxy"))
+    listener.listen(8)
+    close_r, close_w = os.pipe()
+    ready_r, ready_w = os.pipe()
+    proc = subprocess.Popen([*program, json.dumps(wayland.policy()), str(listener.fileno()), str(upstream), str(close_r),
+                             str(ready_w)], pass_fds=(listener.fileno(), close_r, ready_w), stderr=subprocess.PIPE, text=True)
+    os.close(close_r)
+    os.close(ready_w)
+    try:
+        assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b"1"
+        c = Client(tmp_path / "proxy")
+        assert c.sock.recv(4096) == b""  # refused at once, not left waiting
+        os.close(close_w)
+        close_w = None
+        _, err = proc.communicate(timeout=5)
+        assert proc.returncode == 0 and "refused a connection" in err
+    finally:
+        proc.kill()
+        proc.wait()
+        if close_w is not None:
+            os.close(close_w)
+        os.close(ready_r)
+        listener.close()
+        for s in (*queued, full):
+            s.close()
+
+
+def test_a_proxy_that_cannot_watch_its_pipe_does_not_say_it_is_ready(program, tmp_path):
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(tmp_path / "proxy"))
+    listener.listen(8)
+    ready_r, ready_w = os.pipe()
+    unused = -1  # never a descriptor
+    proc = subprocess.Popen([*program, json.dumps(wayland.policy()), str(listener.fileno()), str(tmp_path / "compositor"),
+                             str(unused), str(ready_w)], pass_fds=(listener.fileno(), ready_w), stderr=subprocess.PIPE)
+    os.close(ready_w)
+    try:
+        assert select.select([ready_r], [], [], 10)[0] and os.read(ready_r, 1) == b""  # the end of the pipe, no ready byte
+        assert proc.wait(timeout=5) != 0
+    finally:
+        proc.kill()
+        proc.wait()
+        os.close(ready_r)
+        listener.close()
+
+
+# -- the parts of the proxy that end a pair -----------------------------------------------------------------------------
+
+
+def pair_of_sockets():
+    a, b = socket.socketpair()
+    c, d = socket.socketpair()
+    return wlproxy.Pair(a, c, POLICY, lambda *_: None), (b, d)
+
+
+def test_a_protocol_error_carries_no_descriptor_of_an_incomplete_event(tmp_path):
+    proxy = wlproxy.Proxy(socket.socket(socket.AF_UNIX), str(tmp_path / "x"), POLICY, err=io.StringIO())
+    pair, (app, compositor) = pair_of_sockets()
+    r, w = os.pipe()
+    pair.client.held = [w]  # came with an event of the compositor whose bytes are not all there yet
+    proxy.pairs.add(pair)
+    error = message(1, wlproxy.DISPLAY_ERROR, b"\0" * 8)
+    proxy.drop(pair, "refused", error)
+    for _ in range(50):  # what the drain still owes the app, if anything
+        if not pair.client.queue:
+            break
+        proxy.ready(pair, pair.client, wlproxy.selectors.EVENT_WRITE)
+    app.settimeout(5)
+    data, anc, _, _ = app.recvmsg(4096, socket.CMSG_SPACE(4 * 4))
+    try:
+        assert data == error
+        assert anc == [], "the error carried a descriptor the app was never sent a message for"
+    finally:
+        for _lvl, _kind, raw in anc:
+            for fd in array.array("i", raw[: len(raw) - len(raw) % 4]):
+                os.close(fd)
+        os.close(r)
+        with contextlib.suppress(OSError):
+            os.close(w)
+        app.close()
+        compositor.close()
+
+
+def test_the_open_side_of_an_ended_pair_gets_nothing_after_its_grace(tmp_path):
+    proxy = wlproxy.Proxy(socket.socket(socket.AF_UNIX), str(tmp_path / "x"), POLICY, err=io.StringIO())
+    pair, (app, _compositor) = pair_of_sockets()
+    pair.client.put(b"late", [])
+    pair.draining, pair.deadline = pair.client, time.monotonic() - 1  # the grace ran out before this event is handled
+    proxy.pairs.add(pair)
+    proxy.draining.add(pair)
+    proxy.ready(pair, pair.client, wlproxy.selectors.EVENT_WRITE)
+    app.settimeout(5)
+    assert app.recv(16) == b""  # closed, and nothing was written before
+    assert pair not in proxy.pairs
+
+
 # -- the C++ prototype (native/wlfilter/) makes the same decisions ----------------------------------------------------
 
 NATIVE = Path(__file__).resolve().parents[1] / "native" / "wlfilter"
@@ -531,6 +689,9 @@ def sessions():
                     ("C", b"".join(get_registry(10000 + i) for i in range(wlproxy.MAX_OBJECTS // 2 + 4)))],
         # an interface name that is long and not printable: its reason is cut and clean in both
         registry + [("C", bind(1, "x\x1b[2J" + "y" * 300, 1, 10))],
+        # a live id given again: the registry's, then a shell's
+        registry + [("C", bind(6, "gtk_shell1", 3, REG))],
+        registry + [("C", shell + message(11, 0, struct.pack("=II", 11, 20)))],
     ]
     rng = random.Random(7)
     fuzzed = []

@@ -728,5 +728,375 @@
     "status": "fixed",
     "ref": "the commit 'Fix the review of wave 4'",
     "note": "as PR56:4"
+  },
+  "PR1:10": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "the watchdog runs before the launcher signals, and a pid-1 shell kills the namespace"
+  },
+  "PR16:7": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "supervise watches the deadline and the limits until the captures end"
+  },
+  "PR1:12": {
+    "status": "fixed",
+    "ref": "the commit 'Stop a jail whose launcher died early, and supervise until output ends'",
+    "note": "a final check of the watched tree when the child exits"
+  },
+  "PR12:2": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "a zombie leader still counts as live"
+  },
+  "PR26:5": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "a launch that must extract again refuses while the app runs"
+  },
+  "PR30:29": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "links go to the running instance when no relay serves yet"
+  },
+  "PR30:31": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "the FIFO is unlinked under the lock and only if it is still ours"
+  },
+  "PR26:4": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the bytes of names and links that are not UTF-8'",
+    "note": "the notify path catches OSError, which StoreBusy is; a test now covers it"
+  },
+  "PR17:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "daemons that cannot start raise AudioUnavailable, so the fallback applies"
+  },
+  "PR17:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "the compositor connect has a timeout and a full queue is reported"
+  },
+  "PR34:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "ready_r is closed on the error path"
+  },
+  "PR4:6": {
+    "status": "fixed",
+    "ref": "the commit 'Copy and read the very file that was checked'",
+    "note": "the copy is bounded by the size shown"
+  },
+  "PR4:24": {
+    "status": "fixed",
+    "ref": "the commit 'Copy and read the very file that was checked'",
+    "note": "opened with O_NOFOLLOW|O_NONBLOCK and checked by fstat against the shown file; the catalog file too"
+  },
+  "PR36:33": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a live id given again closes the connection, in both implementations"
+  },
+  "PR34:9": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "descriptors received with refused bytes are closed, salvage included"
+  },
+  "PR36:6": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "as PR34:9, in the C++ prototype (an owner that closes on unwind)"
+  },
+  "PR34:8": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "the upstream connect does not wait; both implementations"
+  },
+  "PR34:2": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "as PR34:8"
+  },
+  "PR34:3": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "held descriptors are closed before the protocol error; both implementations"
+  },
+  "PR36:0": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a fixed target and a quoted output path; the termfilter Makefile too"
+  },
+  "PR36:1": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "SIGPIPE is ignored"
+  },
+  "PR36:3": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "a failed epoll change ends that pair"
+  },
+  "PR36:4": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "salvage stops at the queued-descriptor budget; both implementations"
+  },
+  "PR36:5": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "no write after the grace; both implementations"
+  },
+  "PR36:7": {
+    "status": "fixed",
+    "ref": "the commit 'Close or refuse in the Wayland proxy what it cannot own'",
+    "note": "ready only after the listener and the pipe are watched; both implementations"
+  },
+  "PR24:14": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "the pasta watchdog takes the run lock shared before the app starts and holds it until the namespace ends"
+  },
+  "PR17:0": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "the final look also needs the daemons running and both sockets"
+  },
+  "PR17:66": {
+    "status": "fixed",
+    "ref": "the commit 'Fall back or fail promptly when a helper cannot start'",
+    "note": "tools are looked for on the jail PATH; pw-dump uses the same lookup"
+  },
+  "PR8:3": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "the pipe and the filter are made inside the guarded block"
+  },
+  "PR30:32": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "a symlink that cannot be unlinked is left unless strict"
+  },
+  "PR17:11": {
+    "status": "fixed",
+    "ref": "the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'",
+    "note": "a node gone before planning is left out; the binds are -try binds"
+  },
+  "PR17:4": {
+    "status": "fixed",
+    "ref": "the commit 'Name the intranet exception in the add summary'",
+    "note": "the summary names the intranet exception (no DNS lookup before consent)"
+  },
+  "PR57:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the namespace shell opens the lifeline reader itself before anything else, without waiting"
+  },
+  "PR57:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the best-effort lock exceptions are in the lifetime Limits, linked from the sentence"
+  },
+  "PR57:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the directory lock is waited for 5 s at most"
+  },
+  "PR57:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "cleanup closes the FIFO even when the lock or the directory is gone"
+  },
+  "PR57:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the FIFO is reserved early and marked ready after the helpers; a sender waits for the mark, 30 s at most"
+  },
+  "PR57:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "tests.helpers.unblock_fifo_after"
+  },
+  "PR57:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "as PR57:6"
+  },
+  "PR57:8": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "select before each readiness read, start_proxy included"
+  },
+  "PR57:9": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "-1"
+  },
+  "PR57:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the watcher releases the run lock once nothing but pid 1 is left; the stuck pid 1 itself is a documented limit"
+  },
+  "PR57:11": {
+    "status": "limit",
+    "ref": "docs/understand/desktop/menu-entries.md",
+    "note": "a running instance keeps its schemes; its relay refuses a newly granted one until a restart"
+  },
+  "PR57:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "bounded wait, cleanup runs either way"
+  },
+  "PR57:13": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the original is renamed and kept"
+  },
+  "PR57:14": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 5'",
+    "note": "the final look also needs WirePlumber"
+  },
+  "PR57:15": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the lock is released only after 5 s with nothing but pid 1"
+  },
+  "PR57:16": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the reservation is retried (3 times) before launching with the link"
+  },
+  "PR57:17": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the writer open is retried until the reader connects"
+  },
+  "PR57:18": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "the mark is of a launch starting (NAME.starting), so an older launcher counts as ready"
+  },
+  "PR57:19": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "as PR57:16"
+  },
+  "PR57:20": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the re-review of wave 5'",
+    "note": "start_proxy kills and reaps the proxy when it never gets ready"
+  },
+  "PR57:21": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "the relay is released as soon as the app ends, before the helpers stop"
+  },
+  "PR57:22": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "the starting mark is removed once the jail runs (after Popen, or after the portal learned its pid)"
+  },
+  "PR57:23": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the third review of wave 5'",
+    "note": "a launch that found the relay taken tries once more after its helpers are up"
+  },
+  "PR57:24": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "needs a downgrade to an older appjail, which is unsupported before 1.0"
+  },
+  "PR56:8": {
+    "status": "fixed",
+    "ref": "the commit 'Open a file URL that carries raw bytes'",
+    "note": "the URL path is taken as the file system bytes before it is unquoted"
+  },
+  "PR57:25": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "released when the app ends, before the last output"
+  },
+  "PR57:26": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "the test checks the argument too"
+  },
+  "PR57:27": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "one path for both cases, with the terminal started inside the cleanup"
+  },
+  "PR57:28": {
+    "status": "limit",
+    "ref": "docs/decisions/desktop/url-handlers.md",
+    "note": "a jail that fails in its first moments loses the link, as a crash just after taking it does"
+  },
+  "PR57:29": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "send reads the schemes again after a wait"
+  },
+  "PR57:30": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "needs an older appjail beside a newer one, unsupported before 1.0"
+  },
+  "PR57:31": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the page names both moments in which a link is lost"
+  },
+  "PR57:32": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "refused when the manifest changed during the wait, whatever the outcome"
+  },
+  "PR57:33": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the change is made from inside the wait of the sender"
+  },
+  "PR57:34": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the jail of the test has a descendant, which must end"
+  },
+  "PR57:35": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "as PR57:32"
+  },
+  "PR57:36": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "as PR57:32: the whole manifest is compared"
+  },
+  "PR57:37": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the leader is reaped after the signal; the same in _wait_group"
+  },
+  "PR57:38": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "poll, in jail.readable; also in the runner and the start of the D-Bus and Wayland proxies"
+  },
+  "PR57:39": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "quoted"
+  },
+  "PR57:40": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "signaled unless the leader was reaped"
+  },
+  "PR57:41": {
+    "status": "limit",
+    "ref": "docs/understand/desktop/menu-entries.md",
+    "note": "permissions take effect at the next start; accepted by the user"
   }
 }

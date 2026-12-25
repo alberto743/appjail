@@ -11,6 +11,7 @@ import functools
 import json
 import os
 import re
+import select
 import shlex
 import shutil
 import signal
@@ -66,7 +67,7 @@ def find_pasta():
     return shutil.which("pasta")
 
 
-def net_wrap(argv, required=False, fd_files=None, lifeline=None):
+def net_wrap(argv, required=False, fd_files=None, lifeline=None, run_lock=None):
     """Run a network jail's bwrap inside a private network namespace made by pasta.
 
     pasta gives the namespace outbound access through ordinary host sockets, but no path to the host's loopback
@@ -78,7 +79,8 @@ def net_wrap(argv, required=False, fd_files=None, lifeline=None):
     descriptor, so fd_files ({fd number: host path, or (shell redirect operator, host path)}) are opened inside
     the namespace for bwrap (--seccomp N, and the portal's --json-status-fd / --block-fd through FIFOs): the
     caller keeps those files private and removes them after the run. Descriptor numbers must be one digit (dash).
-    lifeline: path of a Lifeline FIFO; when the launcher dies the jail is killed (see Lifeline).
+    lifeline: path of a Lifeline FIFO; when the launcher dies the jail is killed (see Lifeline). run_lock: the app's run
+    lock, held by the watcher until the namespace ends (see _watchdog).
     """
     global _warned_no_pasta
     pasta = find_pasta()
@@ -102,7 +104,7 @@ def net_wrap(argv, required=False, fd_files=None, lifeline=None):
     items = [(fd, *(spec if isinstance(spec, tuple) else ("<", spec))) for fd, spec in (fd_files or {}).items()]
     if any(not 0 <= fd <= 9 for fd, _, _ in items):
         raise RunError("net_wrap: descriptor numbers must be a single digit")
-    script = (_watchdog(lifeline) if lifeline else "") + "".join(f"p{i}=$1; shift; " for i in range(len(items)))
+    script = (_watchdog(lifeline, run_lock) if lifeline else "") + "".join(f"p{i}=$1; shift; " for i in range(len(items)))
     script += 'exec "$@" ' + " ".join(f'{fd}{op}"$p{i}"' for i, (fd, op, _) in enumerate(items))
     return [pasta, *PASTA_ARGS, "--", "/bin/sh", "-c", script, "sh", *(path for _, _, path in items), *argv]
 
@@ -137,12 +139,33 @@ class Lifeline:
         self.close()
 
 
-def _watchdog(fifo):
+def _watchdog(fifo, run_lock=None):
     """Shell prefix: when the lifeline FIFO reaches end-of-file, kill every process of the namespace but pid 1 (which
-    exec'd bwrap and exits with its child). Only if this shell is pid 1 of a private pid namespace: `kill -1` outside
-    one would hit all of the user's processes."""
-    return (f'( cat < {shlex.quote(fifo)}; if [ "$$" = 1 ]; then for i in 1 2 3 4 5; do kill -KILL -1; sleep 0.2; done; fi ) '
-            '>/dev/null 2>&1 & ')
+    exec'd bwrap and exits with its child), again and again until the namespace ends with it, so an app started after
+    the end-of-file is killed too. Only if this shell is pid 1 of a private pid namespace: `kill -1` outside one would
+    hit all of the user's processes.
+
+    The reader is opened by this shell before anything else, and never waits: a read-write descriptor held for the
+    open is a writer, and closing it right after leaves the launcher's as the only one. A launcher already gone leaves
+    none, and the watcher reads end-of-file at once; there is no window in which the app runs and nobody reads.
+
+    run_lock: the app's run lock (store.running), taken shared by this shell before the jail starts and handed to the
+    watcher: the launcher's own hold ends when the launcher dies, the watcher's once nothing but pid 1 has been left in
+    the namespace for 5 seconds (a bwrap still setting up has not started the app yet, and is given that long). A pid 1
+    stuck before it started the app (a startup pipe whose other end died) then holds nothing, so it cannot keep remove
+    and reset out. pasta closes inherited descriptors, hence the path. Best effort and bounded: without flock, or with
+    a lock that cannot be opened or taken in 5 seconds, the jail still starts (docs/understand/isolation/lifetime.md,
+    Limits). Descriptors 4 to 6 are used here and closed before the jail."""
+    q = shlex.quote(fifo)
+    script = f"exec 4<>{q} 5<{q} 4>&-; "
+    kill = "kill -KILL -1 2>/dev/null"
+    if run_lock:
+        lq = shlex.quote(run_lock)
+        script += f"if {{ :; }} 6<{lq} 2>/dev/null; then exec 6<{lq}; command -v flock >/dev/null && flock -s -w 5 6; fi; "
+        kill = f"if {kill}; then n=0; else n=$((n+1)); [ $n -lt 25 ] || exec 6<&-; fi"
+    script += (f'( cat <&5; n=0; if [ "$$" = 1 ]; then while :; do {kill}; sleep 0.2; done; fi ) '
+               f'>/dev/null 2>&1 & exec 5<&- 6<&-; ')
+    return script
 
 
 # The oldest bubblewrap appjail relies on: --bind-fd and --ro-bind-fd (grants are bound by descriptor, so a path swapped
@@ -276,6 +299,13 @@ class _Capture(threading.Thread):
         return (self.head + mid + self.tail).decode("utf-8", errors="replace")
 
 
+def readable(fd, timeout):
+    """Whether fd has something to read (or ended) within timeout seconds. poll, since select refuses fds from 1024 on."""
+    poller = select.poll()
+    poller.register(fd, select.POLLIN)
+    return bool(poller.poll(timeout * 1000))
+
+
 def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=OUTPUT_CAP, keep=OUTPUT_KEEP):
     """Run argv; kill it when the timeout passes, the watched tree outgrows its limits or an output stream passes max_output.
 
@@ -288,34 +318,46 @@ def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=
     for c in captures:
         c.start()
     deadline = time.monotonic() + timeout
-    reason = None
+
+    def over_limits():
+        if any(c.total > max_output for c in captures):
+            return "output too large"
+        if watch:
+            used, entries = tree_usage(watch[0])
+            if used > watch[1] or entries > watch[2]:
+                return "output too large"
+        return None
+
+    reason = leader = None
     try:
-        while reason is None:
-            try:
-                proc.wait(timeout=0.25)
+        # watched through a pidfd and reaped only at the end: until then no other process can get the number of its group
+        leader = os.pidfd_open(proc.pid)
+        # until the command and both captures are done: a descendant can keep the pipes open after the leader exits
+        while True:
+            exited = readable(leader, 0)
+            reading = [c for c in captures if c.is_alive()]
+            if exited and not reading:
+                reason = over_limits()  # a last look: the tree can pass its limit after the last poll
                 break
-            except subprocess.TimeoutExpired:
-                pass
-            if time.monotonic() > deadline:
-                reason = "timed out"
-            elif any(c.total > max_output for c in captures):
-                reason = "output too large"
-            elif watch:
-                used, entries = tree_usage(watch[0])
-                if used > watch[1] or entries > watch[2]:
-                    reason = "output too large"
+            if not exited:
+                readable(leader, 0.25)
+            else:
+                reading[0].join(timeout=0.25)
+            reason = "timed out" if time.monotonic() > deadline else over_limits()
+            if reason:
+                break
     except BaseException:
         reason = "interrupted"
         raise
     finally:
         if reason:
             with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
+                os.killpg(proc.pid, signal.SIGKILL)  # the group, also once its leader has exited
+        proc.wait()
+        if leader is not None:
+            os.close(leader)
         for c in captures:
             c.join(timeout=5)
-    if reason is None and any(c.total > max_output for c in captures):
-        reason = "output too large"
     if reason:
         raise (OutputTooLarge if reason == "output too large" else JailError)(f"jailed command aborted: {reason}")
     return subprocess.CompletedProcess(argv, proc.returncode, captures[0].text(), captures[1].text())

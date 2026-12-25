@@ -6,7 +6,6 @@
 import contextlib
 import json
 import os
-import select
 import shutil
 import signal
 import subprocess
@@ -81,6 +80,17 @@ def load_installed(name):
     return m
 
 
+def refuse_if_changed(name, m):
+    """For a request that waited with the manifest it was checked against: a grant revoked meanwhile, or another app
+    installed under the name, must not get what was meant for the app as it was."""
+    try:
+        now = manifest.load(store.manifest_path(name))
+    except (OSError, manifest.ManifestError):
+        now = None
+    if now != m:
+        raise RunError(f"{name} was changed while the link waited for it to start; open the link again")
+
+
 def full_check(name, m, extract, say, warn=None, before_extract=None):
     """Hash the stored AppImage against its pin and the tree against its recorded digest; extract the tree again from
     the verified image when it is missing or modified, then record the state for the check by metadata. Call it under
@@ -122,10 +132,19 @@ def full_check(name, m, extract, say, warn=None, before_extract=None):
     return not valid
 
 
+def _refuse_repair_while_running(name):
+    """A tree extracted again is first removed: never under a launch of the app that still runs from it."""
+    try:
+        store.refuse_if_running(name)
+    except store.StoreBusy:
+        raise RunError(f"{name}: its extracted tree must be extracted again, but {name} is running from it; close it, "
+                       "then start it again") from None
+
+
 def _prepare(name, extract, say, warn):
     m = load_installed(name)
     if not treecheck.unchanged(name, m.sha256):
-        full_check(name, m, extract, say, warn)
+        full_check(name, m, extract, say, warn, before_extract=lambda: _refuse_repair_while_running(name))
     home, etc = store.home_path(name), store.etc_path(name)
     for d in (home, etc):
         store.make_private(d)
@@ -182,47 +201,52 @@ def _wait_group(proc):
     except ValueError:  # not the main thread: no handlers, the group is still cleaned up below
         old = {}
     try:
-        return proc.wait()
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)  # reaped below: until then its number is not used again
     finally:
         for sig, handler in old.items():
             signal.signal(sig, handler)
         with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
+    return proc.wait()
 
 
-def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None):
+def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None, on_started=None,
+             on_ended=None):
     """Start the jail, publish its init pid for the portal, then let the app run; return its exit status.
 
     filter_fd: the seccomp memfd bwrap inherits; None behind pasta, which closes inherited descriptors (the filter
     then reaches bwrap through a file, see jail.net_wrap). grant_fds: the granted paths bwrap binds; empty behind pasta.
     terminal: a termfilter.Terminal that cleans the app's output when it goes to a terminal (None: the app keeps the streams).
+    on_started: called once the jail's process runs (with a portal, once the jail reported it), before the app is let go.
+    on_ended: called once the app ended, before what is left of its output is written.
     """
     env = {"PATH": "/usr/bin:/bin"}
     keep = (*grant_fds, *(() if filter_fd is None else (filter_fd,)))
     io = terminal.popen_kwargs() if terminal else {}
     try:
-        return _start_and_wait(argv, env, keep, pipes, instance, io, terminal)
+        return _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started or (lambda: None))
     finally:
-        if terminal:
-            terminal.finish()
+        try:
+            if on_ended:
+                on_ended()
+        finally:
+            if terminal:
+                terminal.finish()
 
 
-def _start_and_wait(argv, env, keep, pipes, instance, io, terminal):
-    if instance is None:
-        proc = subprocess.Popen(argv, env=env, pass_fds=keep, start_new_session=True, **io)
+def _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started):
+    gate = () if instance is None else tuple(pipes.fds[n] for n in ("status_w", "block_r") if n in pipes.fds)
+    proc = subprocess.Popen(argv, env=env, pass_fds=(*keep, *gate), start_new_session=True, **io)
+    try:
         if terminal:
             terminal.start(proc)
-        return _wait_group(proc)
-    proc = subprocess.Popen(argv, env=env, start_new_session=True, **io,
-                            pass_fds=(*keep, *(pipes.fds[n] for n in ("status_w", "block_r") if n in pipes.fds)))
-    if terminal:
-        terminal.start(proc)
-    try:
+        if instance is None:
+            on_started()
+            return _wait_group(proc)
         pipes.close("status_w")
         pipes.close("block_r")
-        ready, _, _ = select.select([pipes["status_r"]], [], [], STATUS_TIMEOUT)
         line = b""
-        if ready:
+        if jail.readable(pipes["status_r"], STATUS_TIMEOUT):
             with os.fdopen(os.dup(pipes["status_r"]), "rb") as status:
                 line = status.readline()
         try:
@@ -230,10 +254,11 @@ def _start_and_wait(argv, env, keep, pipes, instance, io, terminal):
         except (ValueError, KeyError, TypeError):
             raise RunError("the jail did not report its process id") from None
         instance.child_started(pid)
+        on_started()
         pipes.close("block_w")  # the app starts now
         return _wait_group(proc)
     finally:
-        if proc.poll() is None:
+        if proc.returncode is None:  # not reaped yet, so the number of its group is still its own
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()
@@ -368,7 +393,20 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         if history.modified(name):
             warn(f"the manifest of {name} was changed outside appjail since its last recorded change "
                  f"(see `appjail history {name}` and the config directory's git log)")
-        extra_args = [*_granted_links(links, m.permissions.schemes), *extra_args]
+        granted = _granted_links(links, m.permissions.schemes)
+        # the relay first: when another launch of the app took it since `open` found none, the links go to that launch.
+        # It is released as soon as the app ends, before the helpers stop: a link sent then starts the app again.
+        served = stack.enter_context(contextlib.ExitStack())
+        link_fifo = None
+        for _ in range(3 if m.permissions.schemes else 0):
+            link_fifo = served.enter_context(relay.serving(name, ready=False))
+            if link_fifo is not None or not granted or extra_files or extra_args:
+                break
+            if relay.send(name, granted, recheck=lambda: refuse_if_changed(name, m)):
+                say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
+                return 0
+            # that launch went away before it was ready: take the relay again, so this one serves later links too
+        extra_args = [*granted, *extra_args]
         perms, opened, extra_args = _open_grants(stack, m.permissions, extra_dirs, extra_files, extra_args, say)
         if raw:
             perms = replace(perms, raw_terminal=True)  # for this run: the app also gets TERM, as with the permission
@@ -384,8 +422,9 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
         life, filter_fd, filter_file = _seccomp_filter(stack, perms, env, in_pasta)
         instance, docs, bus = _portal_and_bus(stack, name, perms, env, proxy)
         a11y_socket = _accessibility_bus(stack, perms, env, a11y_proxy)
-        link_fifo = stack.enter_context(relay.serving(name)) if perms.schemes else None
         pipes = _status_pipes(stack, instance, env, in_pasta)
+        if link_fifo is None and m.permissions.schemes:  # the launch that held the relay may have failed meanwhile
+            link_fifo = served.enter_context(relay.serving(name, ready=False))
         args = runtimejail.runtime_args(
             root=root, home=home, etc_dir=etc, perms=perms, uid=os.getuid(), host_env=env,
             command=[f"{runtimejail.APP_DIR}/AppRun", *extra_args], dbus_socket=bus,
@@ -395,17 +434,26 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             link_fifo=link_fifo, a11y_socket=a11y_socket)
         argv = [jail.find_bwrap(), *args]
         if in_pasta:
-            argv = jail.net_wrap(opened.reopened(argv), required=True, lifeline=life.path, fd_files={
+            argv = jail.net_wrap(opened.reopened(argv), required=True, lifeline=life.path,
+                                 run_lock=str(store.run_lock_path(name)), fd_files={
                 PASTA_SECCOMP_FD: filter_file,
                 **({PASTA_STATUS_FD: (">", pipes.paths["status"]), PASTA_BLOCK_FD: ("<", pipes.paths["block"])} if pipes else {})})
         if scoped and not in_pasta:  # pasta's private namespace already isolates abstract sockets, and pasta does not
             argv = landlock.wrap(argv)  # start its command under the no_new_privs that Landlock needs
         if limits.active(perms):
             argv = limits.wrap(argv, perms, name, env)
-        if runner:
-            return runner(argv)
-        terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)
-        status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal)
+        # once the jail runs, links sent from then on are this launch's to deliver
+        started = (lambda: relay.mark_ready(name)) if link_fifo else None
+        try:
+            if runner:
+                if started:
+                    started()
+                return runner(argv)
+            terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)
+            status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal, started,
+                              served.close)
+        finally:
+            served.close()
         if terminal and terminal.saw_escape:
             say(termfilter.HINT.replace("NAME", name))
         return status

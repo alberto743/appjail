@@ -2,14 +2,18 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import contextlib
+import fcntl
 import os
+import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -19,6 +23,7 @@ from appjail import (
     jail,
     linger,
     manifest,
+    relay,
     runner,
     runtimejail,
     seccomp,
@@ -137,6 +142,199 @@ def test_links_are_checked_against_the_manifest_the_launch_uses(sandbox, runtime
     with pytest.raises(RunError, match="refused link: the link is not of a scheme this app handles"):
         go("gemini://x/a")
     assert len(captured) == 1
+
+
+def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, runtime, monkeypatch):
+    """Two link-only opens start together: both find no relay, one launch takes it, the other sends its link there
+    instead of starting a second instance."""
+    captured, sent, said = [], [], []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    with relay.serving("app"):  # the launch that won
+        monkeypatch.setattr(relay, "send", lambda name, links, recheck=None: sent.append((name, links)) or True)
+        code = runner.launch("app", host_env=env, extract=Extractor(), say=said.append, links=("gemini://x/a",),
+                             runner=lambda argv: captured.append(argv) or 0, **COMPOSITOR)
+    assert code == 0 and captured == [] and sent == [("app", ["gemini://x/a"])]
+    assert said[-1] == "Sent 1 link to the running app."
+
+
+def test_a_launch_whose_link_went_back_takes_the_relay_itself(sandbox, runtime, monkeypatch):
+    """The launch it handed the link to failed to start: this one starts the app with the link and serves later links."""
+    captured = []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()  # the launch that reserved the relay first
+
+    def send(name, links, wait=relay.STARTING_WAIT, recheck=None):
+        other.__exit__(None, None, None)  # it fails to start, and lets the relay go
+        return False
+    monkeypatch.setattr(relay, "send", send)
+
+    def run(argv):
+        captured.append((argv, relay.fifo_path("app").exists()))
+        return 0
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, links=("gemini://x/a",), runner=run,
+                  **COMPOSITOR)
+    (argv, held), = captured
+    assert held and "gemini://x/a" in argv  # its own relay, and the link as an argument
+
+
+def test_the_relay_is_released_when_the_app_ends_before_the_helpers_stop(sandbox, runtime, monkeypatch):
+    """A helper's shutdown can take seconds; a link sent meanwhile must find no relay and start the app again."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    seen = []
+    helper = runner._private_audio
+
+    def private_audio(stack, *a, **kw):
+        stack.callback(lambda: seen.append(relay.fifo_path("app").exists()))  # the helper's teardown
+        return helper(stack, *a, **kw)
+    monkeypatch.setattr(runner, "_private_audio", private_audio)
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=lambda argv: 0, **COMPOSITOR)
+    assert seen == [False]
+
+
+def test_a_file_launch_takes_the_relay_a_failed_launch_let_go(sandbox, runtime, monkeypatch):
+    """A launch with files keeps its arguments when the relay is taken, but takes the relay once its holder failed."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()
+    helper = runner._private_audio
+
+    def private_audio(*a, **kw):
+        other.__exit__(None, None, None)  # the holder failed while this launch started its helpers
+        return helper(*a, **kw)
+    monkeypatch.setattr(runner, "_private_audio", private_audio)
+    ran = []
+    runner.launch("app", ["--flag"], host_env=env, extract=Extractor(), say=lambda *_: None,
+                  runner=lambda argv: ran.append((relay.fifo_path("app").exists(), argv[-1])) or 0, **COMPOSITOR)
+    assert ran == [(True, "--flag")]
+
+
+class FakeTerminal:
+    """Stands in for termfilter.Terminal: records its calls."""
+
+    def __init__(self, calls, broken=False):
+        self.calls, self.broken, self.proc = calls, broken, None
+
+    def popen_kwargs(self):
+        return {}
+
+    def start(self, proc):
+        self.proc = proc
+        if self.broken:
+            assert self.broken()
+            raise RuntimeError("can't start new thread")
+
+    def finish(self):
+        self.calls.append("last output")
+
+
+def test_the_relay_is_released_before_the_last_output_is_written():
+    calls = []
+    runner._run_app([sys.executable, "-c", "pass"], terminal=FakeTerminal(calls), on_ended=lambda: calls.append("released"))
+    assert calls == ["released", "last output"]
+
+
+@pytest.mark.parametrize("instance", [None, object()])
+def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance, tmp_path):
+    record = tmp_path / "child"
+
+    def child():
+        return record.exists() and record.read_text().strip()
+    terminal = FakeTerminal([], broken=lambda: wait_for(child, 10))  # breaks once the jail has a descendant
+    pipes = type("Pipes", (), {"fds": {}})()
+    with pytest.raises(RuntimeError):
+        runner._run_app(["/bin/sh", "-c", f"sleep 60 & echo $! >{shlex.quote(str(record))}; wait"], pipes=pipes,
+                        instance=instance, terminal=terminal)
+    pid = int(child())
+
+    def gone():
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z"
+        except (FileNotFoundError, ProcessLookupError):
+            return True
+    try:
+        assert terminal.proc.returncode is not None  # killed and reaped
+        assert wait_for(gone, 10), "a descendant of the jail outlived it"
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_the_apps_group_is_signaled_before_its_leader_is_reaped(monkeypatch):
+    """Once it is reaped its number can be another process's, and the signal would go to that one's group."""
+    seen, killpg = [], os.killpg
+
+    def spy(pgid, signum):
+        seen.append(os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None)  # raises once reaped
+        killpg(pgid, signum)
+    monkeypatch.setattr(os, "killpg", spy)
+    assert runner._run_app([sys.executable, "-c", "raise SystemExit(3)"]) == 3
+    assert seen == [True]
+
+
+@pytest.mark.parametrize("revoked", [True, False])
+def test_a_launch_that_waited_for_another_does_not_use_a_revoked_grant(sandbox, runtime, monkeypatch, revoked):
+    """The other launch fails, and this one would start the app itself, with the manifest it read before the wait."""
+    ran = []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()
+
+    def meanwhile(_seconds):
+        if revoked:
+            install(sandbox)
+        other.__exit__(None, None, None)
+    monkeypatch.setattr(relay, "time", types.SimpleNamespace(monotonic=time.monotonic, sleep=meanwhile))
+
+    def go():
+        return runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, links=("gemini://x/a",),
+                             runner=lambda argv: ran.append(argv[-1]) or 0, **COMPOSITOR)
+    if revoked:
+        with pytest.raises(RunError, match="was changed while the link waited"):
+            go()
+        assert ran == []
+    else:
+        assert go() == 0 and ran == ["gemini://x/a"]
+
+
+def test_the_relay_is_marked_ready_only_once_the_jail_runs(tmp_path):
+    started = []
+    with pytest.raises(OSError):
+        runner._run_app([str(tmp_path / "missing")], on_started=lambda: started.append(1))
+    assert started == []  # a jail that cannot start never acknowledged a link
+    assert runner._run_app([sys.executable, "-c", "pass"], on_started=lambda: started.append(1)) == 0
+    assert started == [1]
+
+
+def test_a_launch_is_ready_for_links_only_once_its_helpers_are_up(sandbox, runtime, monkeypatch):
+    """Its FIFO is reserved early (a second launch must find it taken) but marked ready just before the app starts; a
+    launch that fails before that never acknowledged a link."""
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    starting = relay.fifo_path("app").with_suffix(".starting")
+    seen = []
+
+    def run(argv):
+        seen.append(starting.exists())
+        return 0
+    runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
+    assert seen == [False] and not starting.exists()  # ready by the time the app runs
+
+    marks = []
+
+    def failing_helper(*a, **kw):
+        marks.append((relay.fifo_path("app").exists(), starting.exists()))
+        raise RunError("a helper could not start")
+    monkeypatch.setattr(runner, "_private_audio", failing_helper)
+    with pytest.raises(RunError, match="helper"):
+        runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, runner=run, **COMPOSITOR)
+    assert marks == [(True, True)]  # reserved, still starting
+    assert not relay.fifo_path("app").exists() and not starting.exists()
 
 
 def test_a_launch_holds_the_running_lock_until_the_app_ends(sandbox, runtime):
@@ -349,6 +547,31 @@ def test_linger_keeps_the_jail_for_a_detached_child(sandbox, runtime, keep):
     assert proc.returncode == 3, proc.stderr
     assert (kw["home"] / "out.txt").exists() is keep
     assert (took >= 1.0) is keep
+
+
+LEADER_GONE_APP = """
+import ctypes, os, threading, time
+if os.fork() == 0:  # detached: the launcher exits at once
+    def work():
+        time.sleep(1)
+        with open("/tmp/out/done", "w") as f:
+            f.write("x")
+    threading.Thread(target=work).start()
+    ctypes.CDLL(None).pthread_exit(None)  # the main thread ends: the leader is a zombie while the worker runs
+os._exit(0)
+"""
+
+
+@integration
+def test_linger_waits_for_the_threads_of_a_leader_that_exited(sandbox):
+    out = sandbox / "out"
+    out.mkdir()
+    argv = [jail.find_bwrap(), "--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc",
+            "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(out), "/tmp/out", "--",
+            *linger.wrap([linger.PYTHON, "-I", "-c", LEADER_GONE_APP])]
+    proc = jail.supervise(argv, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert (out / "done").exists(), "the jail ended while the app's thread was still running"
 
 
 @integration
@@ -778,6 +1001,108 @@ def test_terminating_the_launcher_stops_the_whole_jail(tmp_path, mode, sig):
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
 
 
+@integration
+def test_a_launcher_gone_before_the_watcher_reads_stops_the_jail(tmp_path):
+    """The launcher can die between starting pasta and the watcher opening the FIFO: no writer is left, so a plain
+    read-only open would wait forever while the app runs."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(40000 + os.getpid() % 10000)
+    life = jail.Lifeline(str(tmp_path))
+    os.close(life.fd)  # the launcher's descriptor, gone before anything inside the namespace opened the FIFO
+    life.fd = None
+    argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
+                         required=True, lifeline=life.path)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        proc.wait(timeout=15)  # the jail ends on its own: nobody is left to stop it
+        assert not _alive(marker), "the app outlived a launcher that was already gone"
+    finally:
+        proc.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
+            proc.wait(timeout=10)
+        subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
+        life.close()
+
+
+def _lock_free(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+    finally:
+        os.close(fd)
+
+
+@integration
+def test_the_run_lock_is_held_until_the_jail_itself_has_ended(tmp_path):
+    """The launcher's hold on the run lock ends when it dies; the jail behind pasta ends only when the watcher has
+    killed it. Until then, remove and reset must still see the app as running."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(50000 + os.getpid() % 10000)
+    lock = tmp_path / "app.run"
+    lock.touch()
+    life = jail.Lifeline(str(tmp_path))
+    argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
+                         required=True, lifeline=life.path, run_lock=str(lock))
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        # the launcher in this test holds no lock: only the watcher can (pasta's own command line names the marker too)
+        assert wait_for(lambda: not _lock_free(lock), 10), "a running jail must hold the run lock"
+        assert wait_for(lambda: _alive(marker), 10)
+        os.close(life.fd)  # the launcher dies
+        life.fd = None
+        proc.wait(timeout=15)
+        assert not _alive(marker)
+        assert wait_for(lambda: _lock_free(lock), 5), "the lock outlived the jail"
+    finally:
+        proc.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
+            proc.wait(timeout=10)
+        subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
+        life.close()
+
+
+@integration
+def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
+    """A pid 1 stuck before it started the app (here: `sleep` itself as pid 1, which no kill from inside reaches) must
+    not keep remove and reset out once the launcher is gone: nothing of the app runs."""
+    if not jail.find_pasta():
+        pytest.skip("pasta not installed (package passt)")
+    marker = str(60000 + os.getpid() % 5000)
+    lock = tmp_path / "app.run"
+    lock.touch()
+    life = jail.Lifeline(str(tmp_path))
+    argv = jail.net_wrap(["sleep", marker], required=True, lifeline=life.path, run_lock=str(lock))
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert wait_for(lambda: not _lock_free(lock), 10), "the watcher must hold the run lock while the launcher lives"
+        os.close(life.fd)  # the launcher dies
+        life.fd = None
+        time.sleep(1)  # the old release came on the first empty pass, within 0.2 s
+        assert not _lock_free(lock), "released at once: a bwrap still setting up is given 5 seconds"
+        assert wait_for(lambda: _lock_free(lock), 10), "a namespace with nothing but its pid 1 kept the lock"
+    finally:
+        proc.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=10)
+        subprocess.run(["pkill", "-KILL", "-f", f"^sleep {marker}$"], capture_output=True)  # a pid 1 ignores TERM
+        life.close()
+
+
+def test_the_launch_hands_the_run_lock_to_the_watcher(sandbox, runtime, monkeypatch):
+    install(sandbox, network=True)
+    monkeypatch.setattr(jail, "find_pasta", lambda: "/usr/bin/pasta")
+    seen = []
+    runner.launch("app", [], host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
+                  extract=Extractor(), say=lambda *a: None, runner=lambda argv: seen.append(argv) or 0, **COMPOSITOR)
+    script = next(a for a in seen[0] if "cat <&5" in a)
+    assert f"6<{store.run_lock_path('app')}" in script and "flock -s -w 5 6" in script and "[ $n -lt 25 ]" in script
+
+
 def test_display_none_has_no_wayland_socket_and_no_toolkit_hints(sandbox, runtime):
     args = runtimejail.runtime_args(**build(sandbox, runtime, display="none"), wayland_socket=None)
     env = {k: v for k, v in pairs(args, "--setenv")}
@@ -935,3 +1260,21 @@ def test_the_raw_terminal_permission_and_the_raw_option_give_the_app_term(sandbo
     assert _launch_for_terminal(sandbox, runtime)["TERM"] == "xterm-256color"
     install(sandbox)
     assert _launch_for_terminal(sandbox, runtime, raw=True)["TERM"] == "xterm-256color"
+
+
+def test_a_launch_that_fails_after_its_leader_ended_still_signals_the_group(monkeypatch):
+    seen, killpg = [], os.killpg
+
+    def spy(pgid, signum):
+        os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT | os.WNOHANG)  # raises ChildProcessError once reaped
+        seen.append(signum)
+        killpg(pgid, signum)
+    monkeypatch.setattr(os, "killpg", spy)
+
+    def ended():
+        os.waitid(os.P_PID, terminal.proc.pid, os.WEXITED | os.WNOWAIT)
+        return True
+    terminal = FakeTerminal([], broken=ended)
+    with pytest.raises(RuntimeError):
+        runner._run_app(["/bin/true"], pipes=type("Pipes", (), {"fds": {}})(), terminal=terminal)
+    assert seen == [signal.SIGKILL] and terminal.proc.returncode == 0

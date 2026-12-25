@@ -19,6 +19,7 @@ import errno
 import fcntl
 import os
 import stat
+import time
 
 from . import grants, store
 from .errors import RunError
@@ -29,6 +30,8 @@ JAIL_APPRUN = "/app/AppRun"
 LINE_MAX = grants.MAX_LINK_BYTES + 1  # the link and its newline; PIPE_BUF is 4096 on Linux
 HELPERS_BURST = 50  # helpers the relay starts at once, from idle
 HELPERS_PER_SECOND = 20  # and, once those are used, how many more a second
+LOCK_WAIT = 5.0  # seconds to wait for the lock on the link queues' directory, held for a few system calls at a time
+STARTING_WAIT = 30.0  # seconds a link waits for a launch that holds the FIFO but has not finished starting
 
 RELAY = ('''\
 import os, signal, subprocess, sys, threading, time
@@ -133,66 +136,134 @@ def _reader_alive(path):
     return True
 
 
-def _acquire(path):
-    """The open FIFO of a new launch (read-write: a launch is its own reader), or None when another launch holds one. Setup
-    runs under a lock on the directory, so two launches starting together cannot replace each other's FIFO between the
-    `mkfifo` and the open."""
-    store.make_private(path.parent)
+@contextlib.contextmanager
+def _dir_lock(path):
+    """The lock on the FIFO's directory that setup and removal take, so neither runs in the middle of the other. Each
+    holds it for a few system calls: one that waits LOCK_WAIT for it meets a stopped process, and gets TimeoutError."""
     lock = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        for _ in range(2):
-            alive = _reader_alive(path)
-            if alive:
-                return None
-            if alive is False:
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(path)
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
             try:
-                os.mkfifo(path, 0o600)
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
-            except FileExistsError:
-                continue
-        else:
-            return None
-        return os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"the link queues in {path.parent} are locked by a process that does not finish") from None
+                time.sleep(0.02)
+        yield
     finally:
         os.close(lock)
 
 
+def _acquire(path, starting):
+    """The open FIFO of a new launch (read-write: a launch is its own reader), or None when another launch holds one. Setup
+    runs under a lock on the directory, so two launches starting together cannot replace each other's FIFO between the
+    `mkfifo` and the open. starting: mark the launch as starting before the FIFO has a reader, so no sender sees it
+    otherwise."""
+    store.make_private(path.parent)
+    try:
+        with _dir_lock(path):
+            for _ in range(2):
+                alive = _reader_alive(path)
+                if alive:
+                    return None
+                if alive is False:
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(path)
+                try:
+                    os.mkfifo(path, 0o600)
+                    break
+                except FileExistsError:
+                    continue
+            else:
+                return None
+            if starting:
+                store.atomic_write(_starting_path(path), "", mode=0o600)
+            else:  # the mark of a launch that held the name before and was killed while it started
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(_starting_path(path))
+            return os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except TimeoutError as e:
+        raise RunError(str(e)) from None
+
+
+def _starting_path(path):
+    return path.with_suffix(".starting")
+
+
+def mark_ready(name):
+    """The launch holding the app's FIFO has passed its startup checks: from now on links are handed to it. Before, a
+    sender waits (see send), so a link is never acknowledged by a launch that then fails to start. The mark is of a
+    launch still starting (not of one that is ready), so a launch of an older appjail, which makes none, counts as ready."""
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(_starting_path(fifo_path(name)))
+
+
 @contextlib.contextmanager
-def serving(name):
+def serving(name, ready=True):
     """Create the app's link FIFO and hold it open until the launch ends; yields its path, or None when another launch of
-    the app already holds one (that launch's relay serves the links). A FIFO nobody reads, left by a killed launcher, is replaced."""
+    the app already holds one (that launch's relay serves the links). A FIFO nobody reads, left by a killed launcher, is
+    replaced. ready=False: the FIFO only reserves the name (a second launch finds it taken) until mark_ready."""
     path = fifo_path(name)
-    fd = _acquire(path)
+    fd = _acquire(path, starting=not ready)
     if fd is None:
         yield None
         return
     try:
         yield path
     finally:
-        os.close(fd)
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(path)
+        mine = os.fstat(fd)
+        try:
+            # under the setup lock, and only while the name is still this launch's FIFO: once it is closed, another
+            # launch may replace it, and that one's FIFO must not be removed by name
+            with _dir_lock(path):
+                os.close(fd)
+                fd = None
+                with contextlib.suppress(FileNotFoundError):
+                    now = os.stat(path, follow_symlinks=False)
+                    if (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino):
+                        with contextlib.suppress(FileNotFoundError):
+                            os.unlink(_starting_path(path))
+                        os.unlink(path)
+        except (FileNotFoundError, TimeoutError):
+            pass  # the directory is gone, or locked by a stopped process: a FIFO left behind is replaced by the next launch
+        finally:
+            if fd is not None:
+                os.close(fd)
 
 
-def send(name, links):
+def send(name, links, wait=STARTING_WAIT, recheck=None):
     """Write each link to the running app's FIFO. False when no launch of the app is running (or it ended before the first
-    link); RunError when it is but cannot take the link."""
+    link); RunError when it is but cannot take the link. A launch still starting (its FIFO not yet marked ready) is waited
+    for, `wait` seconds at most: if it fails to start, the result is False and the caller starts the app with the links.
+    recheck(): called after such a wait, before either outcome; it raises when what the caller checked no longer holds."""
     path = fifo_path(name)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
-    except FileNotFoundError:
-        return False
-    except OSError as e:
-        if e.errno == errno.ENXIO:
-            return False
-        raise RunError(f"cannot reach the running {name}: {e.strerror}") from e
-    try:
+    deadline = time.monotonic() + wait
+    waited = False
+    while True:
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENXIO):
+                if waited and recheck:
+                    recheck()
+                return False
+            raise RunError(f"cannot reach the running {name}: {e.strerror}") from e
         info = os.fstat(fd)
         if not stat.S_ISFIFO(info.st_mode) or info.st_uid != os.getuid():
+            os.close(fd)
             raise RunError(f"{path} is not the link queue of {name}")
+        if not os.path.lexists(_starting_path(path)):
+            break
+        os.close(fd)
+        if time.monotonic() >= deadline:
+            raise RunError(f"{name} is still starting; open the link again once it is up")
+        waited = True
+        time.sleep(0.1)
+    try:
+        if waited and recheck:
+            recheck()
         for sent, link in enumerate(links):
             try:
                 data = link.encode("utf-8", "surrogateescape") + b"\n"

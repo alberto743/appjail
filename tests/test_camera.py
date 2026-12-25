@@ -18,7 +18,7 @@ import pytest
 from appjail import jail, manifest, runtimejail, seccomp
 from appjail.manifest import Manifest, Permissions
 
-from .helpers import build, integration, pairs, png_info
+from .helpers import build, integration, pairs, png_info, wait_for
 
 
 def sample(**perms):
@@ -43,7 +43,7 @@ def test_camera_must_be_a_boolean():
 def test_nothing_is_bound_without_the_grant(sandbox, runtime, monkeypatch):
     monkeypatch.setattr(runtimejail, "_capture_nodes", lambda: pytest.fail("the nodes must not even be probed"))
     args = runtimejail.runtime_args(**build(sandbox, runtime, camera=False))
-    assert not [p for p in pairs(args, "--dev-bind") if "video" in p[0]]
+    assert not [p for p in pairs(args, "--dev-bind") + pairs(args, "--dev-bind-try") if "video" in p[0]]
 
 
 def test_a_capture_node_and_its_own_sysfs_directory_are_bound(sandbox, runtime, monkeypatch):
@@ -51,8 +51,8 @@ def test_a_capture_node_and_its_own_sysfs_directory_are_bound(sandbox, runtime, 
     monkeypatch.setattr(runtimejail, "_capture_nodes", lambda: [Path(node)])
     args = runtimejail.runtime_args(**build(sandbox, runtime, camera=True))
     real = os.path.realpath("/sys/dev/char/1:3")
-    assert (node, node) in pairs(args, "--dev-bind")
-    assert (real, real) in pairs(args, "--ro-bind")
+    assert (node, node) in pairs(args, "--dev-bind-try")
+    assert (real, real) in pairs(args, "--ro-bind-try")
     assert (real, "/sys/dev/char/1:3") in pairs(args, "--symlink")
     assert ("/sys/devices", "/sys/devices") not in pairs(args, "--ro-bind")  # not the whole device tree
 
@@ -60,9 +60,18 @@ def test_a_capture_node_and_its_own_sysfs_directory_are_bound(sandbox, runtime, 
 def test_with_gpu_the_sysfs_of_the_camera_is_already_there(sandbox, runtime, monkeypatch):
     monkeypatch.setattr(runtimejail, "_capture_nodes", lambda: [Path("/dev/null")])
     args = runtimejail.runtime_args(**build(sandbox, runtime, camera=True, gpu=True))
-    assert ("/dev/null", "/dev/null") in pairs(args, "--dev-bind")
+    assert ("/dev/null", "/dev/null") in pairs(args, "--dev-bind-try")
     assert ("/sys/dev/char", "/sys/dev/char") in pairs(args, "--ro-bind")
     assert not pairs(args, "--symlink") or all(not p[1].startswith("/sys/") for p in pairs(args, "--symlink"))
+
+
+@pytest.mark.parametrize("gpu", [False, True], ids=["own_sysfs", "gpu"])
+def test_a_camera_unplugged_after_it_was_found_is_left_out(sandbox, runtime, monkeypatch, gpu):
+    gone = "/dev/video-unplugged"  # found by the query, gone by the time the binds are planned
+    monkeypatch.setattr(runtimejail, "_capture_nodes", lambda: [Path(gone), Path("/dev/null")])
+    args = runtimejail.runtime_args(**build(sandbox, runtime, camera=True, gpu=gpu))
+    bound = [p[0] for flag in ("--dev-bind", "--dev-bind-try") for p in pairs(args, flag)]
+    assert gone not in bound and "/dev/null" in bound
 
 
 def test_no_camera_present_binds_nothing(sandbox, runtime, monkeypatch):
@@ -185,9 +194,13 @@ def test_a_jail_without_any_camera_still_starts(sandbox, monkeypatch):
 
 @integration
 def test_two_cameras_are_both_bound_and_isolated(sandbox, vivid):
-    modprobe("-r", "vivid")
-    modprobe("vivid", "n_devs=2")
+    def unloaded():  # refused while something has a node open, as the session's PipeWire does for a moment
+        modprobe("-r", "vivid")
+        return not Path("/sys/module/vivid").exists()
     try:
+        assert wait_for(unloaded, 20), "the guest cannot unload vivid: it is in use"
+        modprobe("vivid", "n_devs=2")
+        assert wait_for(lambda: len(runtimejail._capture_nodes()) == 2, 20), "the guest shows no two virtual cameras"
         listing = run(sandbox, ["/usr/bin/ls", "/dev"], camera=True).stdout.split()
         captures = sorted(n for n in listing if n.startswith("video"))
         assert len(captures) == 2, listing

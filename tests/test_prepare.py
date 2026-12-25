@@ -74,6 +74,19 @@ def test_modified_tree_is_extracted_again(sandbox):
     assert len(warned) == 1 and warned[0].startswith("the extracted tree")
 
 
+def test_a_tree_is_not_extracted_again_under_a_running_launch(sandbox):
+    """A second launch finds the tree modified while the first still runs from it: it refuses instead of deleting it."""
+    install(sandbox)
+    ex = Extractor()
+    runner.prepare("app", extract=ex, say=lambda *_: None)
+    (store.root_path("app") / "usr" / "evil").write_text("x")
+    with store.running("app"), pytest.raises(RunError, match="is running from it"):
+        runner.prepare("app", extract=ex, say=lambda *_: None, warn=lambda *_: None)
+    assert ex.calls == 1 and (store.root_path("app") / "usr" / "evil").exists()  # the running app's files are untouched
+    runner.prepare("app", extract=ex, say=lambda *_: None, warn=lambda *_: None)  # once it has ended
+    assert ex.calls == 2
+
+
 def test_tree_digest_sees_content_mode_and_links(tmp_path):
     (tmp_path / "f").write_text("a")
     (tmp_path / "l").symlink_to("f")

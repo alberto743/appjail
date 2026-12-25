@@ -142,7 +142,7 @@ def test_an_unrecordable_download_installs_nothing(h):
 def test_private_redirects_are_allowed_only_on_request(h):
     dl = Downloader()
     console = add_url(h, download=dl)
-    assert dl.private is False and "but not to a private network address" in console.text
+    assert dl.private is False and "but not to a private network address unless the URL is on one" in console.text
     dl = Downloader()
     console = add_url(h, "--name", "other", "--allow-private-redirects", download=dl)
     assert dl.private is True and "private network addresses included" in console.text

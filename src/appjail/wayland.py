@@ -20,7 +20,6 @@ the privileged operations on D-Bus). docs/compositor-assessment has the measurem
 import array
 import json
 import os
-import select
 import shutil
 import socket
 import struct
@@ -301,8 +300,12 @@ def _connect(host_env, path=None):
     """Connection with the registry listed: (socket, events, {interface: (name, version)}). The compositor's own socket,
     or the one at `path`."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(TIMEOUT)  # before connect: blocking, it would wait for room in a full queue, with no bound
     try:
-        sock.connect(str(path or host_socket_path(host_env)))
+        try:
+            sock.connect(str(path or host_socket_path(host_env)))
+        except (TimeoutError, BlockingIOError):  # with a timeout, a full queue fails at once
+            raise RunError("the compositor is not accepting connections (its queue is full)") from None
         events, found = _list(sock)
     except BaseException:
         sock.close()
@@ -461,7 +464,7 @@ class FilteringProxy:
         if not self.program and not os.access(PYTHON, os.X_OK):
             raise RunError(f"the Wayland proxy needs {PYTHON}")
         self.dir = Path(tempfile.mkdtemp(prefix="appjail-wlp-", dir=self.runtime_dir))
-        fds = []
+        fds, ready_r = [], None  # ready_r stays open past the start, until the proxy says it is ready
         try:
             path = self.dir / "wayland-0"
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -489,10 +492,10 @@ class FilteringProxy:
                     _close(fd)
                 fds = []
             try:
-                ready, _, _ = select.select([ready_r], [], [], PROXY_READY_TIMEOUT)
-                started = bool(ready) and os.read(ready_r, 1) == b"1"
+                started = jail.readable(ready_r, PROXY_READY_TIMEOUT) and os.read(ready_r, 1) == b"1"
             finally:
                 os.close(ready_r)
+                ready_r = None
             if not started:
                 detail = ""
                 if self.proc.poll() is not None and self.proc.stderr:
@@ -503,6 +506,8 @@ class FilteringProxy:
         except BaseException:
             for fd in fds:
                 _close(fd)
+            if ready_r is not None:
+                os.close(ready_r)
             self.__exit__()
             raise
         return str(path)

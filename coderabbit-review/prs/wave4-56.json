@@ -7,7 +7,7 @@
   "part": null,
   "pull_request": 56,
   "review_completed": "2026-12-21T00:46:16Z",
-  "review_status": "reviewed (2 inline, 2 architecture, 2 outside the diff, 1 pre-merge check)",
+  "review_status": "reviewed (2 inline, 2 architecture, 2 outside the diff, 1 pre-merge check); re-review of the fixes (2026-12-25): 1 architecture",
   "tag": "wave4-56",
   "url": "https://github.com/alberto743/appjail-test/pull/56",
   "findings": [
@@ -136,6 +136,24 @@
       "ai_prompt": null,
       "url": "https://github.com/alberto743/appjail-test/pull/56",
       "kind": "review_body"
+    },
+    {
+      "comment_id": null,
+      "file": "src/appjail/cmd_open.py",
+      "start_line": null,
+      "line": 47,
+      "commit": "wave4-text",
+      "severity": "Minor",
+      "category": "Architecture",
+      "title": "A local file URL with raw non-UTF-8 bytes in its argument is refused.",
+      "security_class": null,
+      "cwe": null,
+      "exploitability": null,
+      "justification": "The desktop-to-Open contract now rejects a local file URL that already carries literal non-UTF-8 filename bytes in its argument. On a Unix host where Python represents those bytes with filesystem surrogate escapes, the merge-base text decoder left a URL path with no percent escapes unchanged, allowing the regular-file and grant checks to proceed. Head passes the path string to unquote_to_bytes, which UTF-8-encodes the string before the filesystem decoder can restore its bytes. The resulting UnicodeEncodeError stops the operation before a grant is created. Head fixes the percent-encoded form and attempts to notify on the literal form&apos;s failure, but does not fall back to opening it. An initiator can recover by sending the absolute path or percent-encoding the filename bytes.",
+      "suggestion_diff": null,
+      "ai_prompt": null,
+      "url": "https://github.com/alberto743/appjail-test/pull/56",
+      "kind": "architecture"
     }
   ]
 }

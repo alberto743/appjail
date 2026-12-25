@@ -9,10 +9,11 @@ CXXFLAGS ?= -O2 -g -std=c++20 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-
 LDFLAGS ?= -pie -Wl,-z,relro,-z,now
 OUT ?= termfilter
 
-$(OUT): termfilter.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $< $(LDFLAGS)
+# A fixed target, and OUT quoted in the recipes: a path with a space stays one path (make would split a target).
+build: termfilter.cpp
+	$(CXX) $(CXXFLAGS) -o "$(OUT)" termfilter.cpp $(LDFLAGS)
 
 clean:
-	rm -f $(OUT)
+	rm -f "$(OUT)"
 
-.PHONY: clean
+.PHONY: build clean

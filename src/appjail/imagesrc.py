@@ -4,6 +4,7 @@
 """What `add --file/--url` and `update` of those apps have in common: the evidence rules, the hash option, the
 local-file checks and the fingerprint of a downloaded file."""
 
+import os
 import stat
 from datetime import UTC, datetime
 from pathlib import Path
@@ -60,6 +61,37 @@ def regular_file(path):
     if not stat.S_ISREG(st.st_mode):
         raise Abort(f"--file {path}: not a regular file")
     return real, st
+
+
+def open_checked(real, st):
+    """The file regular_file found, opened for reading; anything else under its name by then is refused: a FIFO or a
+    device swapped in (opened without blocking, so it cannot stall), or another file."""
+    try:
+        fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError as e:
+        raise Abort(f"--file {real}: {e.strerror or e}") from e
+    src = os.fdopen(fd, "rb")
+    now = os.fstat(fd)
+    if not stat.S_ISREG(now.st_mode) or (now.st_dev, now.st_ino) != (st.st_dev, st.st_ino):
+        src.close()
+        raise Abort(f"--file {real}: the file was replaced after it was checked")
+    os.set_blocking(fd, True)
+    return src
+
+
+def copy_checked(real, st, dest, chunk=1 << 20):
+    """Copy the file regular_file found to dest (see open_checked), bounded by the size that was shown: a file that
+    grew or shrank meanwhile is refused."""
+    with open_checked(real, st) as src:
+        copied = 0
+        with open(dest, "wb") as out:
+            while data := src.read(min(chunk, st.st_size + 1 - copied)):
+                copied += len(data)
+                if copied > st.st_size:
+                    raise Abort("the file changed while it was copied")
+                out.write(data)
+    if copied != st.st_size:
+        raise Abort("the file changed while it was copied")
 
 
 def check_download_info(console, url, info, tier):

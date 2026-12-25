@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <csignal>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -69,6 +70,18 @@ constexpr uint16_t GTK_SURFACE_PRESENT = 3, GTK_SURFACE_REQUEST_FOCUS = 4;
 struct Closed {
     std::string reason;
     std::string error;  // the wl_display.error event to send the client first, if any
+};
+
+// Descriptors received and not yet taken by a Side (Side::put empties the list): closed on every way out before that,
+// a filter that ends the connection included.
+struct Received {
+    std::vector<int> fds;
+    Received() = default;
+    Received(const Received&) = delete;
+    Received& operator=(const Received&) = delete;
+    ~Received() {
+        for (int f : fds) close(f);
+    }
 };
 
 // -- a JSON reader for the policy only: objects, arrays, strings, integers, booleans ------------------------------------
@@ -339,6 +352,8 @@ class Filter {
     }
 
     void track(uint32_t id, Kind kind) {
+        // a live id given again would change what the filter takes it for (a registry unfiltered)
+        if (kinds_.count(id)) throw Closed{"the app reused the live object id " + std::to_string(id), ""};
         kinds_[id] = kind;
         if (kinds_.size() > MAX_OBJECTS)  // the table must not grow with what an app sends
             throw Closed{"more than " + std::to_string(MAX_OBJECTS) + " objects of one connection", ""};
@@ -521,10 +536,16 @@ class Proxy {
           epoll_(epoll_create1(EPOLL_CLOEXEC)),
           spare_(socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)) {}
 
-    int serve(int close_fd) {
+    // Watch the listener and the close pipe; false when that fails. Before the proxy says it is ready, so a failure here
+    // is a failed start and not a proxy that exits once the caller relies on it.
+    bool start(int close_fd) {
+        close_fd_ = close_fd;
+        if (epoll_ < 0) return false;
         fcntl(listener_, F_SETFL, fcntl(listener_, F_GETFL) | O_NONBLOCK);
-        add(listener_, &listener_);
-        add(close_fd, &close_fd);
+        return add(listener_, &listener_) && add(close_fd_, &close_fd_);
+    }
+
+    int serve() {
         epoll_event events[64];
         for (;;) {
             int timeout = -1;
@@ -544,7 +565,7 @@ class Proxy {
             }
             for (int i = 0; i < n; ++i) {
                 void* tag = events[i].data.ptr;
-                if (tag == &close_fd) return 0;
+                if (tag == &close_fd_) return 0;
                 if (tag == &listener_) {
                     accept_one();
                     continue;
@@ -576,17 +597,18 @@ class Proxy {
     std::string upstream_;
     const Policy& policy_;
     int epoll_;
+    int close_fd_ = -1;
     int spare_;                // one descriptor kept free to refuse connections with when the process runs out
     bool starved_ = false;
     size_t ending_ = 0;        // pairs that ended and are still taking what waits for them
     bool reap_ = false;        // a pair ended since the last sweep of pairs_
     std::vector<std::unique_ptr<Pair>> pairs_;
 
-    void add(int fd, void* tag) {
+    bool add(int fd, void* tag) {
         epoll_event ev{};
         ev.events = EPOLLIN;
         ev.data.ptr = tag;
-        epoll_ctl(epoll_, EPOLL_CTL_ADD, fd, &ev);
+        return epoll_ctl(epoll_, EPOLL_CTL_ADD, fd, &ev) == 0;
     }
 
     // No descriptor to give. One connection is accepted and closed (`accepted`, or the next one in the queue, taking the
@@ -637,13 +659,14 @@ class Proxy {
             return;
         }
         std::memcpy(addr.sun_path, upstream_.c_str(), upstream_.size() + 1);
+        // before connect: a full compositor queue refuses this one (EAGAIN), and never stalls every other connection
+        fcntl(up, F_SETFL, fcntl(up, F_GETFL) | O_NONBLOCK);
         if (connect(up, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             log_line("warning", std::string("the compositor refused a connection: ") + std::strerror(errno));
             close(up);
             close(client);
             return;
         }
-        fcntl(up, F_SETFL, fcntl(up, F_GETFL) | O_NONBLOCK);
         pairs_.push_back(std::make_unique<Pair>(client, up, policy_));
         watch(*pairs_.back());
     }
@@ -671,7 +694,9 @@ class Proxy {
             ev.events = want;
             ev.data.ptr = is_client ? &p.client_end : &p.upstream_end;
             int op = !s.events ? EPOLL_CTL_ADD : (want ? EPOLL_CTL_MOD : EPOLL_CTL_DEL);
-            epoll_ctl(epoll_, op, s.fd, &ev);
+            if (epoll_ctl(epoll_, op, s.fd, &ev) != 0) {  // not watched as asked: it would stay open, never served
+                return drop(p, std::string("the proxy could not watch it: ") + std::strerror(errno), "");
+            }
             s.events = want;
         }
     }
@@ -682,6 +707,8 @@ class Proxy {
         if (p.dead) return;
         if (!reason.empty()) log_line("warning", "closed a Wayland connection of the app: " + reason);
         if (!error.empty() && !p.draining) {
+            for (int f : p.client.held) close(f);  // descriptors of an event still incomplete: the error must not carry them
+            p.client.held.clear();
             std::vector<int> none;
             p.client.put(error, none);
             return finish(p, true, false);  // the error is the last thing the client gets
@@ -754,16 +781,14 @@ class Proxy {
         try {
             while (total <= MAX_QUEUED) {
                 char data[READ_SIZE];
-                std::vector<int> fds;
-                ssize_t n = read_side(gone.fd, data, fds);
-                if (n <= 0) {
-                    for (int f : fds) close(f);
-                    return;
-                }
+                Received received;
+                ssize_t n = read_side(gone.fd, data, received.fds);
+                if (n <= 0) return;
                 total += static_cast<size_t>(n);
                 std::string_view got(data, static_cast<size_t>(n));
-                keep.put(gone_is_client ? p.filter.requests(got) : p.filter.events(got), fds);
-                if (keep.held.size() > MAX_HELD_FDS) return;
+                keep.put(gone_is_client ? p.filter.requests(got) : p.filter.events(got), received.fds);
+                // put moves held descriptors to the queue: both counts bound what salvage keeps open
+                if (keep.held.size() > MAX_HELD_FDS || keep.queued_fds > MAX_QUEUED_FDS) return;
             }
         } catch (const Closed&) {
         }
@@ -774,6 +799,8 @@ class Proxy {
         Side& peer = p.side(!is_client);
         if (p.draining) {
             if (&s != p.draining) return;  // an event of the side already closed, from the same batch
+            // the grace bounds when the proxy writes, not only when it closes
+            if (std::chrono::steady_clock::now() >= p.deadline) return drop(p, "", "");
             if (!s.flush() || s.queue.empty()) return drop(p, "", "");
             return watch(p);
         }
@@ -782,14 +809,14 @@ class Proxy {
             if ((mask & EPOLLOUT) && !s.flush()) return finish(p, !is_client);
             if (mask & (EPOLLIN | EPOLLHUP | EPOLLERR)) {
                 char data[READ_SIZE];
-                std::vector<int> fds;
-                ssize_t n = read_side(s.fd, data, fds);
+                Received received;
+                ssize_t n = read_side(s.fd, data, received.fds);
                 if (n == AGAIN) return;
-                if (n <= 0 && fds.empty())  // closed: what the other side was sent still reaches it, then it closes too
+                if (n <= 0 && received.fds.empty())  // closed: what the other side was sent still reaches it, then it closes too
                     return finish(p, !is_client);
                 std::string_view got(data, static_cast<size_t>(n > 0 ? n : 0));
                 std::string filtered = is_client ? p.filter.requests(got) : p.filter.events(got);
-                peer.put(std::move(filtered), fds);
+                peer.put(std::move(filtered), received.fds);
                 if (peer.held.size() > MAX_HELD_FDS) throw Closed{"file descriptors without a message to carry them", ""};
                 // the other side is gone (a compositor that posted an error and closed): this one still gets what
                 // waits for it, the error first of all
@@ -848,10 +875,16 @@ int main(int argc, char** argv) {
         Json data = JsonReader(argv[1]).document();
         Policy policy(data);
         int listener = std::atoi(argv[2]), close_fd = std::atoi(argv[4]), ready_fd = std::atoi(argv[5]);
+        // a log line written after appjail stopped reading stderr fails with EPIPE instead of ending every connection
+        std::signal(SIGPIPE, SIG_IGN);
         Proxy proxy(listener, argv[3], policy);
+        if (!proxy.start(close_fd)) {  // no ready byte: the caller reports a failed start
+            std::cerr << "wlfilter: cannot watch the listener: " << std::strerror(errno) << "\n";
+            return 1;
+        }
         if (write(ready_fd, "1", 1) != 1) return 1;
         close(ready_fd);
-        return proxy.serve(close_fd);
+        return proxy.serve();
     } catch (const std::exception& e) {
         std::cerr << "wlfilter: " << e.what() << "\n";
         return 1;

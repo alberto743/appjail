@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (314 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (282 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,48 +25,28 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 20 findings
+## P1: 9 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
-### commands and desktop integration (4)
+### commands and desktop integration (2)
 
 - **Major** `src/appjail/history.py:55` `PR1:33`: Keep unrelated manifest edits out of AppJail's history commits.
   - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
-- **Major** `src/appjail/linger.py:31` `PR12:2`: Keep unreaped processes in the lifetime check.
-  - linger's live() skips zombie entries and reads /proc once per round, so a child forked between the listing and the stat is not seen.
-- **Major** `src/appjail/cmd_open.py:85` `PR30:29`: Make the relay decision atomic with launch ownership.
-  - cmd_open sends links only if relay.send finds a FIFO; runner.launch then starts the app even when relay.serving yields None because another launch won the FIFO, so two simultaneous link opens can start two instances.
 - **Minor** `src/appjail/desktop.py:384` `PR8:4`: Protect an existing icon before replacing or deleting it.
   - install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours.
 
-### install, update and integrity (3)
+### install, update and integrity (1)
 
-- **Major** `src/appjail/cmd_addimage.py:68` `PR4:6`: Enforce the local file limit while copying.
-  - add --file and update --file copy with shutil.copyfile and compare sizes afterwards; the staging filesystem is filled before the check. Also: src/appjail/cmd_addimage.py and cmd_updateimage.py (both copy the user's file)
-- **Major** `src/appjail/runner.py:249` `PR17:10`: Use the audio fallback when the private daemon cannot start.
-  - PrivateAudio starts the daemons with subprocess.Popen and only AudioUnavailable is caught by runner; an OSError from Popen is not translated.
 - **Minor** `src/appjail/cmd_updateimage.py:107` `PR4:15`: A plain file update can replace a tier 4 app after a concurrent promotion.
   - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy.
 
-### jail, grants and proxies (7)
+### jail, grants and proxies (1)
 
-- **Major** `src/appjail/wlproxy.py:509` `PR34:9`: Close received descriptors when filtering fails.
-  - wlproxy reads fds with the data, then pair.filter.requests/events may raise Closed before peer.put takes them; the except Closed path only drops the pair, so those descriptors leak.
 - **Major** `src/appjail/fetcher.py:157` `PR4:22`: Scope `304` responses to the resource that supplied the validator.
   - check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag.
-- **Major** `src/appjail/wlproxy.py:416` `PR34:8`: A full compositor backlog can stall the whole proxy loop.
-  - wlproxy creates the upstream socket in blocking mode and connect()s before setblocking(False), so a full compositor backlog blocks the proxy loop.
-- **Minor** `src/appjail/wlproxy.py:198` `PR36:33`: Reject a reused object ID before `_track` changes the recorded type.
-  - _bind calls self._track(new, "gtk_shell1") with no check that new is unused, unlike the other tracked kinds.
-- **Major** `src/appjail/jail.py:122` `PR1:10`: Handle launcher death before the watchdog opens the FIFO.
-  - The Lifeline watchdog is `cat < fifo`; the open blocks until a writer exists, so a launcher that dies after spawning pasta but before the watcher opens the FIFO leaves the jail running. The launcher opens the FIFO read-write at cr…
-- **Major** `src/appjail/jail.py:274` `PR16:7`: Keep timeout monitoring active until output capture finishes.
-  - supervise leaves the monitor loop when the leader exits and joins the readers for 5 s only; a descendant holding the pipes open is neither killed nor limited afterwards.
-- **Major** `src/appjail/wayland.py:204` `PR17:12`: Restore the timeout before connecting.
-  - wayland._connect calls sock.connect before _list sets the timeout, so a full compositor backlog blocks the connect.
 
-### state, races and rollback (review-summary notes) (6)
+### state, races and rollback (review-summary notes) (5)
 
 - **Minor** (review-summary note) `PR35:16`: runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive
   - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
@@ -78,10 +58,8 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
   - The same revoke step in cmd_apps can fail and remove still deletes the manifest.
 - **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
   - indexstore replaces current.json and state.json in two writes with no lock.
-- **Minor** (review-summary note) `PR24:14`: store.refuse_if_running measures the launcher lock, as the finding describes.
-  - store.refuse_if_running measures the launcher lock, as the finding describes.
 
-## P2: 71 findings
+## P2: 59 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -129,7 +107,7 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/gui/dialogs.py:375` `PR31:3`: Restore the parent dialog's grab after a nested dialog closes.
   - dialogs has a single grab_set and no restoration of a parent's grab after a nested dialog closes.
 
-### commands and desktop integration (10)
+### commands and desktop integration (9)
 
 - **Minor** `src/appjail/cmd_verify.py:29` `PR35:7`: Extraction timeouts stop bulk verification.
   - cmd_verify catches RunError, ManifestError and OSError; JailError from an extraction timeout is not caught and ends the loop.
@@ -139,8 +117,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - permargs.env_from_args validates each key and value but not the final table size, so check_env_table fails later at check_record, after a download.
 - **Minor** `src/appjail/desktop.py:210` `PR4:19`: Read the actual `--rw` option, not a substring of `Exec`.
   - installed_state decides rw with `" --rw " in line` on the Exec value, which also matches a launcher path containing it.
-- **Minor** `src/appjail/imagesrc.py:52` `PR4:24`: A swapped-in FIFO can break `add --file` during the copy.
-  - regular_file checks once; add --file and update --file reopen the path in shutil.copyfile after the prompts, so a replaced file is copied. Also: Same in cmd_updateimage.update_file
 - **Minor** `src/appjail/desktop.py:286` `PR6:12`: Protect icons when the matching entry is not owned.
   - desktop.remove always calls remove_icons even when the entry is not ours, and install_icon runs before write_entry refuses an unowned entry.
 - **Minor** `src/appjail/history.py:57` `PR24:11`: Handle an ignore file that cannot be decoded.
@@ -163,39 +139,17 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `.github/scripts/commit_hygiene.py:38` `PR17:20`: Commit bodies containing U+0001 bypass the hygiene check.
   - commit_hygiene.main splits git log output on the \x01 byte, which a commit body may contain.
 
-### install, update and integrity (6)
+### install, update and integrity (2)
 
-- **Minor** `src/appjail/store.py:181` `PR30:32`: Preserve best-effort cleanup for symlinks.
-  - store.remove_tree unlinks a symlink argument without catching OSError, whatever strict is.
-- **Minor** `src/appjail/cmd_addimage.py:114` `PR17:4`: Describe the private-start exception in the download summary.
-  - cmd_addimage still prints "but not to a private network address" while any_guard permits redirects when the start URL is itself private.
-- **Minor** `src/appjail/runner.py:59` `PR26:4`: Notify desktop callers when the app-lock wait expires.
-  - StoreBusy is an OSError and cmd_open's handler lists only Abort, JailError, RunError and ManifestError, so no notification is shown when the app lock times out.
-- **Minor** `src/appjail/runner.py:60` `PR26:5`: A launch can delete the tree of a running app.
-  - _prepare calls full_check without before_extract, so a second launch whose tree check fails removes and re-extracts the tree under app_lock while a running launch (which holds only the run lock) uses it; only cmd_verify refuses wh…
 - **Minor** `src/appjail/cmd_update.py:107` `PR4:12`: Keep desktop refresh errors separate from the update result.
   - refresh_after_update catches only desktop.DesktopError; an OSError raised while writing the entry reaches the batch handler after the new version is committed.
 - **Minor** `src/appjail/cmd_add.py:191` `PR4:3`: An unwritable applications directory makes `add --desktop` report a failed add after the app is installed.
   - install_entry converts only DesktopError, so an OSError while writing the menu entry makes add --desktop report failure after the app is installed (same as PR33:0).
 
-### jail, grants and proxies (8)
+### jail, grants and proxies (1)
 
-- **Minor** `src/appjail/wayland.py:473` `PR34:7`: Close `ready_r` when startup fails.
-  - wayland.Proxy start allocates ready_r after the listener and pipe, and only the select block closes it; an exception from seccomp.open_fd or argument building before that leaks it.
 - **Minor** `src/appjail/github.py:180` `PR1:9`: Accept slash-containing release tags.
   - TAG_RE allows no slash, so --tag release/1.0 is rejected; the URL is built with urllib.parse.quote(tag), whose default keeps the slash.
-- **Minor** `src/appjail/dbusproxy.py:73` `PR8:3`: Include filter allocation in startup cleanup.
-  - ProxyBase.__enter__ calls seccomp.open_fd before the try block, so a failure there leaks the temporary directory and both pipe descriptors.
-- **Minor** `src/appjail/relay.py:177` `PR30:31`: Unlink the link FIFO while the acquisition lock is held.
-  - relay.serving closes its FIFO descriptor and unlinks the path without the acquisition lock.
-- **Minor** `src/appjail/audiojail.py:231` `PR17:0`: The final audio check can accept a graph after the Pulse socket is gone.
-  - _look_again accepts a graph when the wanted nodes are present and does not look at the sockets again, which _wait_until_up required.
-- **Minor** `src/appjail/runtimejail.py:300` `PR17:11`: Keep the app launch working when a camera is unplugged.
-  - runtimejail camera binding calls os.stat(node) on nodes found by _capture_nodes with no handling of a node that vanished in between.
-- **Minor** `src/appjail/audiojail.py:65` `PR17:66`: Use the same executable paths for detection and startup.
-  - availability accepts any tool found under /usr (including /usr/local/bin) while DAEMONS runs bare names under PATH=/usr/bin:/bin.
-- **Minor** `src/appjail/jail.py:215` `PR1:12`: Check the watched directory when the child exits.
-  - supervise checks the watched tree only inside the polling loop; after proc.wait() succeeds no final tree_usage check runs.
 
 ### state, races and rollback (review-summary notes) (24)
 
@@ -440,7 +394,7 @@ Documents that promise more than the code, and tests that can pass vacuously.
 - **Major** `tests/test_relay_stress.py:556` `PR30:49`: Signal only the relay owned by this test.
   - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
 
-## P4: 132 findings
+## P4: 123 findings
 
 Test, tooling and development-documentation hygiene.
 
@@ -502,10 +456,8 @@ Test, tooling and development-documentation hygiene.
 - **Minor** (review-summary note) `PR35:19`: tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the 
   - tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the guest and PID again; duplicate guest names are not rejected either (PR35:14).
 
-### tests and test tooling (106)
+### tests and test tooling (97)
 
-- **Major** `native/wlfilter/wlfilter.cpp:791` `PR36:6`: Close received descriptors if filtering fails.
-  - wlfilter.cpp ready() and salvage() hold the received descriptors in a local std::vector<int>; when filter.requests or events throws Closed, the vector is destroyed without closing them. Also: src/appjail/wlproxy.py has the same leak (PR34:9)
 - **Major** `tests/bench/bench.py:472` `PR34:31`: Stop the latency benchmark when the peer disconnects.
   - bench.sync_roundtrips loops on s.recv(4096) and appends without checking for b"", so a proxy that exits makes it spin forever.
 - **Major** `tests/compositors/proxy.py:282` `PR36:39`: Keep the unfiltered control from invalidating the proxy trial.
@@ -520,8 +472,6 @@ Test, tooling and development-documentation hygiene.
   - sigformat.py takes the first release with a small signature asset, not the release signatures.survey chose.
 - **Minor** `tests/survey/signatures.py:120` `PR34:42`: Check the attestation list before recording presence.
   - survey/signatures.py sets attested True for any 200 answer without reading the attestations list.
-- **Minor** `native/wlfilter/wlfilter.cpp:687` `PR34:3`: Bind refusals can send descriptors from an incomplete upstream event.
-  - Side::put moves held descriptors into the chunk of any non-empty data, including the error message queued by drop, so the app receives descriptors that the error does not define.
 - **Minor** `tests/vm/provision.sh:55` `PR34:48`: Record the inputs consumed by provisioning.
   - provision.sh writes provision_stamp at the end, so a pin changed during provisioning is recorded as installed.
 - **Minor** `tests/test_relay_stress.py:121` `PR30:42`: Check the original bytes at helper delivery, not just at the FIFO.
@@ -530,8 +480,6 @@ Test, tooling and development-documentation hygiene.
   - tests/vm/fetch.sh reads head -c $MAX (not MAX+1), so an oversized file is truncated and still passes the magic check.
 - **Minor** `tests/vm/fetch.sh:36` `PR33:6`: A `GUESTDIR` that starts with `-` makes the remote `find` run actions.
   - The GUESTDIR check allows a leading dash and the value goes unquoted into the remote find.
-- **Minor** `native/wlfilter/wlfilter.cpp:640` `PR34:2`: Set the upstream socket to nonblocking before `connect`, or a full compositor queue stalls the relay.
-  - accept_one connects the upstream socket in blocking mode (line 640) and sets O_NONBLOCK afterwards (line 646). Also: src/appjail/wlproxy.py (PR34:8) and src/appjail/wayland.py (PR17:12) connect the same way
 - **Minor** `tests/test_wlproxy_synth.py:52` `PR34:11`: A failed native build blocks the Python synthetic tests.
   - The impl fixture requests the session-scoped native fixture for both params, so a failed build errors the Python cases too.
 - **Minor** `tests/test_wlproxy_synth.py:103` `PR34:12`: Give each descriptor a distinct identity in the order tests.
@@ -578,18 +526,6 @@ Test, tooling and development-documentation hygiene.
   - FirstFrame never removes destroyed surface ids, so a reused id is still treated as a surface.
 - **Minor** `tests/vm/test-guests.sh:28` `PR35:14`: Reject duplicate guest names before preparing guests.
   - test-guests.sh collects guest names without rejecting duplicates.
-- **Minor** `native/wlfilter/Makefile:12` `PR36:0`: Keep the native build output path intact.
-  - native/wlfilter/Makefile uses $(OUT) as a target, so an OUT path containing a space is split.
-- **Minor** `native/wlfilter/wlfilter.cpp:406` `PR36:1`: Keep a closed stderr pipe from terminating the proxy.
-  - log_line writes to fd 2 with write() and the proxy does not ignore SIGPIPE, so a closed stderr pipe terminates it.
-- **Minor** `native/wlfilter/wlfilter.cpp:675` `PR36:3`: Do not record an event mask that epoll rejected.
-  - Proxy::watch ignores the result of epoll_ctl and stores the wanted mask in s.events regardless.
-- **Minor** `native/wlfilter/wlfilter.cpp:766` `PR36:4`: Shutdown salvage does not enforce the queued descriptor budget.
-  - salvage limits keep.held but not queued_fds, and Side::put moves held descriptors into the queue.
-- **Minor** `native/wlfilter/wlfilter.cpp:777` `PR36:5`: Check the drain deadline before writing.
-  - ready() flushes a draining side before any deadline check; the sweep runs separately in serve().
-- **Minor** `native/wlfilter/wlfilter.cpp:852` `PR36:7`: Report readiness only after epoll setup succeeds.
-  - The Proxy constructor does not check epoll_create1 or the spare socket, and main writes the ready byte after construction only.
 - **Minor** `tests/test_wlproxy_synth.py:147` `PR36:14`: Close test-owned descriptors when an assertion fails.
   - The descriptor test closes its pipes after the assertions, not in a finally block. Also: The event and maximum-size tests in tests/test_wlproxy_synth.py
 - **Minor** `tests/wlsynth.py:316` `PR36:23`: Stop dispatching requests as soon as `PAUSE` takes effect.
@@ -722,15 +658,16 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 104 findings
+## Closed: 136 findings
 
 | Status | Count |
 |---|---|
-| fixed | 95 |
+| fixed | 127 |
 | limit | 4 |
 | wontfix | 5 |
 
 - `PR34:6` `src/appjail/runner.py:115`: fixed, a193df9
+- `PR34:9` `src/appjail/wlproxy.py:509`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR34:20` `.claude/hooks/host_exec_guard.py:430`: fixed, c6f5f92
 - `PR34:22` `.claude/hooks/host_exec_guard.py:872`: fixed, c6f5f92
 - `PR37:3` `.claude/hooks/host_exec_guard.py:678`: fixed, c6f5f92
@@ -763,20 +700,31 @@ Test, tooling and development-documentation hygiene.
 - `PR6:17` `src/appjail/manifest.py:163`: wontfix, docs/decisions/project/compatibility.md
 - `PR1:4` `src/appjail/cmd_update.py:107`: fixed, 6a6f552
 - `PR1:6` `src/appjail/cmd_update.py:123`: fixed, a193df9
+- `PR36:6` `native/wlfilter/wlfilter.cpp:791`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR34:8` `src/appjail/wlproxy.py:416`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR35:11` `src/appjail/treecheck.py:44`: fixed, a193df9
+- `PR36:33` `src/appjail/wlproxy.py:198`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR1:10` `src/appjail/jail.py:122`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR1:29` `src/appjail/cmd_update.py:64`: fixed, 6a6f552
 - `PR8:1` `src/appjail/cmd_apps.py:101`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR8:7` `src/appjail/gui/apps.py:37`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR12:2` `src/appjail/linger.py:31`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
+- `PR16:7` `src/appjail/jail.py:274`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR18:4` `src/appjail/jail.py:31`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR30:29` `src/appjail/cmd_open.py:85`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR30:51` `tests/test_relay.py:93`: fixed, the commit 'Fix the review of wave 4'
 - `PR33:1` `src/appjail/gui/drawn.py:44`: fixed, the commit 'Bound the members read from the drawn-image archive'
 - `PR4:16` `src/appjail/cmd_updateimage.py:252`: fixed, 6a6f552
 - `PR4:33` `src/appjail/indexstore.py:58`: fixed, 1037795
+- `PR4:6` `src/appjail/cmd_addimage.py:68`: fixed, the commit 'Copy and read the very file that was checked'
 - `PR17:8` `src/appjail/grants.py:161`: fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR17:10` `src/appjail/runner.py:249`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
+- `PR17:12` `src/appjail/wayland.py:204`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:91` `docs/reference/commands.md:45`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:106` `docs/decisions/desktop/portal-identity.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR3:2` `src/appjail/cmd_portals.py:26`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR12:1` `src/appjail/grants.py:91`: fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR34:3` `native/wlfilter/wlfilter.cpp:687`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR34:25` `docs/decisions/isolation/tree-check.md:35`: fixed, a193df9
 - `PR34:27` `src/appjail/treecheck.py:73`: limit, docs/decisions/isolation/tree-check.md
 - `PR5:1` `src/appjail/catalog.py:129`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
@@ -789,26 +737,45 @@ Test, tooling and development-documentation hygiene.
 - `PR1:27` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR32:14` (review-summary note): limit, docs/develop/testing.md
 - `PR32:15` (review-summary note): limit, docs/develop/testing.md
+- `PR34:2` `native/wlfilter/wlfilter.cpp:640`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR34:7` `src/appjail/wayland.py:473`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR34:23` `.claude/hooks/host_exec_guard.py:900`: fixed, c6f5f92
+- `PR36:0` `native/wlfilter/Makefile:12`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:1` `native/wlfilter/wlfilter.cpp:406`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:3` `native/wlfilter/wlfilter.cpp:675`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:4` `native/wlfilter/wlfilter.cpp:766`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:5` `native/wlfilter/wlfilter.cpp:777`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:7` `native/wlfilter/wlfilter.cpp:852`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR37:0` `.claude/hooks/host_exec_guard.py:303`: fixed, c6f5f92
 - `PR37:1` `.claude/hooks/host_exec_guard.py:372`: fixed, c6f5f92
 - `PR37:4` `.claude/hooks/host_exec_guard.py:699`: fixed, c6f5f92
 - `PR37:7` `.claude/hooks/host_exec_guard.py:882`: fixed, c6f5f92
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
+- `PR8:3` `src/appjail/dbusproxy.py:73`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
 - `PR11:2` `src/appjail/gui/apps.py:43`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR14:2` `src/appjail/gui/apps.py:94`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR30:31` `src/appjail/relay.py:177`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
+- `PR30:32` `src/appjail/store.py:181`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
 - `PR4:32` `src/appjail/index.py:49`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR4:2` `src/appjail/catalog.py:119`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR4:24` `src/appjail/imagesrc.py:52`: fixed, the commit 'Copy and read the very file that was checked'
 - `PR6:2` `src/appjail/catalog.py:51`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR17:0` `src/appjail/audiojail.py:231`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:3` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
+- `PR17:4` `src/appjail/cmd_addimage.py:114`: fixed, the commit 'Name the intranet exception in the add summary'
+- `PR17:11` `src/appjail/runtimejail.py:300`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
 - `PR17:35` `docs/understand/desktop/portals.md:46`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:59` `docs/understand/desktop/portals.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:66` `src/appjail/audiojail.py:65`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:67` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
+- `PR26:4` `src/appjail/runner.py:59`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR26:5` `src/appjail/runner.py:60`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
+- `PR1:12` `src/appjail/jail.py:215`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR1:34` `src/appjail/index.py:147`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR5:3` `src/appjail/cmd_index.py:33`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
@@ -826,6 +793,7 @@ Test, tooling and development-documentation hygiene.
 - `PR30:53` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
 - `PR4:29` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
 - `PR17:123` (review-summary note): wontfix, docs/decisions/project/compatibility.md
+- `PR24:14` (review-summary note): fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR18:16` `docs/decisions/isolation/refused-paths.md:14`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
 - `PR11:5` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'

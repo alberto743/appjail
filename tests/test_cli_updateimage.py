@@ -494,15 +494,15 @@ def test_update_file_refuses_a_file_that_changed_while_it_was_copied(file_app, m
     """As `add --file` does: the size seen before the copy must be the size of the copy."""
     h, old, new = file_app
     install_file(h, old)
-    real_copy = cmd_updateimage.shutil.copyfile
+    checked = cmd_updateimage.regular_file
 
-    def copy_then_grow(src, dst):
-        out = real_copy(src, dst)
-        with open(dst, "ab") as f:
+    def check_then_grow(path):
+        real, st = checked(path)
+        with open(real, "ab") as f:  # after its size was taken, before the copy
             f.write(b"more")
-        return out
+        return real, st
 
-    monkeypatch.setattr(cmd_updateimage.shutil, "copyfile", copy_then_grow)
+    monkeypatch.setattr(cmd_updateimage, "regular_file", check_then_grow)
     code, c = update(h, None, extra=("--file", str(new)))
     assert code != 0 and "changed while" in c.text
     assert mf().sha256 == SHA and store.appimage_path("app").read_bytes() == FAKE_APPIMAGE

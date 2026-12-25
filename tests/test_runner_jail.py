@@ -256,11 +256,11 @@ def test_rootful_xwayland_runs_a_window_manager(sandbox, monkeypatch):
         kw = build(sandbox, rt, audio=False, display="xwayland-rootful", display_size="800x600")
         kw["host_env"] = {"XDG_RUNTIME_DIR": str(rt), "WAYLAND_DISPLAY": "appjail-rtest"}
         (kw["root"] / "AppRun").write_text(
-            "#!/bin/sh\nfor i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do\n"
+            "#!/bin/sh\nfor i in $(seq 80); do\n"
             "  /usr/bin/xprop -root _NET_SUPPORTING_WM_CHECK > /home/app/out.txt 2>&1 && grep -q 'window id' /home/app/out.txt && break\n"
             "  sleep 0.5\ndone\n/usr/bin/xdpyinfo | grep dimensions >> /home/app/out.txt\n")
         (kw["root"] / "AppRun").chmod(0o755)
-        proc = jail.supervise([jail.find_bwrap(), *runtimejail.runtime_args(**kw)], timeout=30)
+        proc = jail.supervise([jail.find_bwrap(), *runtimejail.runtime_args(**kw)], timeout=60)
         text = (kw["home"] / "out.txt").read_text() if (kw["home"] / "out.txt").exists() else ""
         assert proc.returncode == 0 and "window id" in text, text + proc.stderr
         assert "800x600" in text

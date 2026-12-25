@@ -208,7 +208,11 @@ def remove_tree(path, strict=False):
     (cleanup of scratch space). A symlink given as the tree is removed itself; what it points to is never touched."""
     path = str(path)
     if os.path.islink(path):
-        os.unlink(path)
+        try:
+            os.unlink(path)
+        except OSError:  # cleanup of scratch space must not replace the error that led to it
+            if strict:
+                raise
         return
     opened = set()
     while True:

@@ -12,7 +12,7 @@ from . import catalog, github, index, indexstore, jail, manifest, store
 from .catalog import CatalogMissing, IndexProblem
 from .console import Abort, human_size, report_failure
 from .errors import JailError
-from .imagesrc import regular_file
+from .imagesrc import open_checked, regular_file
 
 
 def add_hint(source):
@@ -57,7 +57,13 @@ def read_catalog_file(path):
     if st.st_size > catalog.MAX_BYTES:
         raise IndexProblem("the catalog file is too large")
     try:
-        return real.read_text(encoding="utf-8")
+        with open_checked(real, st) as f:  # the file checked, not a FIFO or a larger file swapped in since
+            data = f.read(catalog.MAX_BYTES + 1)
+        if len(data) > catalog.MAX_BYTES:
+            raise IndexProblem("the catalog file is too large")
+        return data.decode("utf-8")
+    except Abort as e:
+        raise IndexProblem(str(e).replace("--file ", "")) from e
     except (OSError, UnicodeDecodeError) as e:
         raise IndexProblem(f"cannot read the catalog file: {e}") from e
 

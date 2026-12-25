@@ -247,6 +247,25 @@ def test_proxy_failure_is_reported_and_cleaned_up(runtime, monkeypatch):
     assert [p.name for p in runtime.iterdir() if p.name.startswith("appjail-")] == []
 
 
+def test_a_filter_that_cannot_be_made_leaves_no_directory_and_no_descriptor(runtime, monkeypatch):
+    import socket
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(str(runtime / "bus"))
+    s.listen(1)
+    monkeypatch.setattr(dbusproxy, "PROXY", "/bin/false")
+
+    def no_filter(_strict):
+        raise OSError(24, "Too many open files")
+    monkeypatch.setattr(dbusproxy.seccomp, "open_fd", no_filter)
+    before = set(os.listdir("/proc/self/fd"))
+    with (pytest.raises(OSError, match="Too many"),
+          dbusproxy.Proxy(Permissions(dbus_filter=NAMES[:1]), {"XDG_RUNTIME_DIR": str(runtime)})):
+        pass
+    assert [p.name for p in runtime.iterdir() if p.name.startswith("appjail-")] == []
+    assert set(os.listdir("/proc/self/fd")) <= before
+    s.close()
+
+
 def test_launch_wraps_the_run_in_the_proxy(sandbox, runtime, monkeypatch):
     events = []
 

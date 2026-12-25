@@ -9,10 +9,11 @@ CXXFLAGS ?= -O2 -g -std=c++20 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-
 LDFLAGS ?= -pie -Wl,-z,relro,-z,now
 OUT ?= wlfilter
 
-$(OUT): wlfilter.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $< $(LDFLAGS)
+# A fixed target, and OUT quoted in the recipes: a path with a space stays one path (make would split a target).
+build: wlfilter.cpp
+	$(CXX) $(CXXFLAGS) -o "$(OUT)" wlfilter.cpp $(LDFLAGS)
 
 clean:
-	rm -f $(OUT)
+	rm -f "$(OUT)"
 
-.PHONY: clean
+.PHONY: build clean
