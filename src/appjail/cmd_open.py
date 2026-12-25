@@ -72,7 +72,9 @@ def cmd_open(args, files, console):
                 desktop.remove(name)
                 raise Abort(f"'{name}' was removed; its leftover menu entry has been deleted")
             raise Abort(f"unknown app '{name}'")
-        schemes = manifest.load(store.manifest_path(name)).permissions.schemes
+        def granted():
+            return manifest.load(store.manifest_path(name)).permissions.schemes
+        schemes = granted()
         specs, links = [], []
         for f in files:
             kind, value = classify(f, schemes)
@@ -82,7 +84,7 @@ def cmd_open(args, files, console):
             if not Path(value).is_file():
                 raise Abort(f"not a regular file: {clean(value, 100)}")
             specs.append(file_spec(value, args.rw))
-        if links and not specs and relay.send(name, links):
+        if links and not specs and relay.send(name, links, schemes=granted):
             console.out(f"Sent {len(links)} link{'s' * (len(links) > 1)} to the running {name}.")
             return 0
         return runner.launch(name, links=tuple(links), say=console.out, warn=console.warn, extra_files=tuple(specs))

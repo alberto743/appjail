@@ -199,13 +199,15 @@ def _wait_group(proc):
             os.killpg(proc.pid, signal.SIGKILL)
 
 
-def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None, on_started=None):
+def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None, on_started=None,
+             on_ended=None):
     """Start the jail, publish its init pid for the portal, then let the app run; return its exit status.
 
     filter_fd: the seccomp memfd bwrap inherits; None behind pasta, which closes inherited descriptors (the filter
     then reaches bwrap through a file, see jail.net_wrap). grant_fds: the granted paths bwrap binds; empty behind pasta.
     terminal: a termfilter.Terminal that cleans the app's output when it goes to a terminal (None: the app keeps the streams).
     on_started: called once the jail's process runs (with a portal, once the jail reported it), before the app is let go.
+    on_ended: called once the app ended, before what is left of its output is written.
     """
     env = {"PATH": "/usr/bin:/bin"}
     keep = (*grant_fds, *(() if filter_fd is None else (filter_fd,)))
@@ -213,28 +215,23 @@ def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), term
     try:
         return _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started or (lambda: None))
     finally:
-        if terminal:
-            terminal.finish()
+        try:
+            if on_ended:
+                on_ended()
+        finally:
+            if terminal:
+                terminal.finish()
 
 
 def _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started):
-    if instance is None:
-        proc = subprocess.Popen(argv, env=env, pass_fds=keep, start_new_session=True, **io)
-        try:
-            if terminal:
-                terminal.start(proc)
+    gate = () if instance is None else tuple(pipes.fds[n] for n in ("status_w", "block_r") if n in pipes.fds)
+    proc = subprocess.Popen(argv, env=env, pass_fds=(*keep, *gate), start_new_session=True, **io)
+    try:
+        if terminal:
+            terminal.start(proc)
+        if instance is None:
             on_started()
             return _wait_group(proc)
-        finally:
-            if proc.poll() is None:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
-                proc.wait()
-    proc = subprocess.Popen(argv, env=env, start_new_session=True, **io,
-                            pass_fds=(*keep, *(pipes.fds[n] for n in ("status_w", "block_r") if n in pipes.fds)))
-    if terminal:
-        terminal.start(proc)
-    try:
         pipes.close("status_w")
         pipes.close("block_r")
         ready, _, _ = select.select([pipes["status_r"]], [], [], STATUS_TIMEOUT)
@@ -395,7 +392,7 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             link_fifo = served.enter_context(relay.serving(name, ready=False))
             if link_fifo is not None or not granted or extra_files or extra_args:
                 break
-            if relay.send(name, granted):
+            if relay.send(name, granted, schemes=lambda: manifest.load(store.manifest_path(name)).permissions.schemes):
                 say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
                 return 0
             # that launch went away before it was ready: take the relay again, so this one serves later links too
@@ -443,7 +440,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
                     started()
                 return runner(argv)
             terminal = termfilter.plan(perms.raw_terminal, sys.stdin, sys.stdout, sys.stderr)
-            status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal, started)
+            status = _run_app(argv, filter_fd, pipes, instance, () if in_pasta else opened.fds, terminal, started,
+                              served.close)
         finally:
             served.close()
         if terminal and terminal.saw_escape:

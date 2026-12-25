@@ -93,8 +93,11 @@ open) and rejected: while the app starts, the relay has not opened the FIFO yet 
 so a client would start a second instance exactly then. It is also not needed: the relay is the jail's main process, so
 when it dies the jail ends, the launch closes and removes the FIFO and the next client sees no launch (a test kills the
 relay in a real jail, with and without `linger`). The launch removes the FIFO as soon as the app ends, before its
-helpers stop. A link written in that teardown, a few milliseconds, is lost without a message, like a link to an app
-that crashes just after it took the link.
+last output is written and its helpers stop. A link written in that teardown, a few milliseconds, is lost without a
+message, like a link to an app that crashes just after it took the link. So is one written to a launch whose jail
+fails in its first moments: the mark goes once the jail's command was started (with a portal, once the jail reported
+its process), which is not yet a sign that the relay inside reads. An acknowledgment from inside the jail would need a
+second channel out of it, for a failure that also shows as an app that does not start.
 
 **A flood of links.** The relay starts a helper for each good link, at most 50 at once from idle and then 20 a second
 (`HELPERS_BURST`, `HELPERS_PER_SECOND` in `relay.py`). While it waits for permission it reads nothing, so the pipe fills

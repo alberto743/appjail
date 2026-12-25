@@ -148,7 +148,7 @@ def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, run
     env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
     install(sandbox, schemes=("gemini",))
     with relay.serving("app"):  # the launch that won
-        monkeypatch.setattr(relay, "send", lambda name, links: sent.append((name, links)) or True)
+        monkeypatch.setattr(relay, "send", lambda name, links, schemes=None: sent.append((name, links)) or True)
         code = runner.launch("app", host_env=env, extract=Extractor(), say=said.append, links=("gemini://x/a",),
                              runner=lambda argv: captured.append(argv) or 0, **COMPOSITOR)
     assert code == 0 and captured == [] and sent == [("app", ["gemini://x/a"])]
@@ -163,7 +163,7 @@ def test_a_launch_whose_link_went_back_takes_the_relay_itself(sandbox, runtime, 
     other = relay.serving("app", ready=False)
     other.__enter__()  # the launch that reserved the relay first
 
-    def send(name, links, wait=relay.STARTING_WAIT):
+    def send(name, links, wait=relay.STARTING_WAIT, schemes=None):
         other.__exit__(None, None, None)  # it fails to start, and lets the relay go
         return False
     monkeypatch.setattr(relay, "send", send)
@@ -204,10 +204,47 @@ def test_a_file_launch_takes_the_relay_a_failed_launch_let_go(sandbox, runtime, 
         other.__exit__(None, None, None)  # the holder failed while this launch started its helpers
         return helper(*a, **kw)
     monkeypatch.setattr(runner, "_private_audio", private_audio)
-    held = []
+    ran = []
     runner.launch("app", ["--flag"], host_env=env, extract=Extractor(), say=lambda *_: None,
-                  runner=lambda argv: held.append(relay.fifo_path("app").exists()) or 0, **COMPOSITOR)
-    assert held == [True]
+                  runner=lambda argv: ran.append((relay.fifo_path("app").exists(), argv[-1])) or 0, **COMPOSITOR)
+    assert ran == [(True, "--flag")]
+
+
+class FakeTerminal:
+    """Stands in for termfilter.Terminal: records its calls."""
+
+    def __init__(self, calls, broken=False):
+        self.calls, self.broken, self.proc = calls, broken, None
+
+    def popen_kwargs(self):
+        return {}
+
+    def start(self, proc):
+        self.proc = proc
+        if self.broken:
+            raise RuntimeError("can't start new thread")
+
+    def finish(self):
+        self.calls.append("last output")
+
+
+def test_the_relay_is_released_before_the_last_output_is_written():
+    calls = []
+    runner._run_app([sys.executable, "-c", "pass"], terminal=FakeTerminal(calls), on_ended=lambda: calls.append("released"))
+    assert calls == ["released", "last output"]
+
+
+@pytest.mark.parametrize("instance", [None, object()])
+def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance):
+    terminal = FakeTerminal([], broken=True)
+    pipes = type("Pipes", (), {"fds": {}})()
+    with pytest.raises(RuntimeError):
+        runner._run_app(["/usr/bin/sleep", "60"], pipes=pipes, instance=instance, terminal=terminal)
+    try:
+        assert terminal.proc.returncode is not None  # killed and reaped
+    finally:
+        terminal.proc.kill()
+        terminal.proc.wait()
 
 
 def test_the_relay_is_marked_ready_only_once_the_jail_runs(tmp_path):

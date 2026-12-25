@@ -116,6 +116,33 @@ def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data):
     assert got == [False]
 
 
+@pytest.mark.parametrize(("now", "sent"), [(("gemini",), True), ((), False)])
+def test_a_scheme_revoked_while_the_link_waited_is_refused(data, now, sent):
+    got = []
+
+    def send():
+        try:
+            got.append(relay.send("app", ["gemini://x/"], wait=10, schemes=lambda: now))
+        except RunError as e:
+            got.append(str(e))
+    with relay.serving("app", ready=False) as path:
+        sender = threading.Thread(target=send)
+        sender.start()
+        time.sleep(0.3)
+        relay.mark_ready("app")
+        sender.join(10)
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            if sent:
+                assert got == [True] and os.read(fd, 100) == b"gemini://x/\n"
+            else:
+                assert len(got) == 1 and "refused link" in str(got[0])
+                with pytest.raises(BlockingIOError):
+                    os.read(fd, 100)
+        finally:
+            os.close(fd)
+
+
 def test_a_launch_that_stays_unready_is_reported_after_the_wait(data):
     with relay.serving("app", ready=False), pytest.raises(RunError, match="still starting"):
         relay.send("app", ["gemini://x/"], wait=0.3)

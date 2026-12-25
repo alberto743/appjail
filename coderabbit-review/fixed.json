@@ -1008,5 +1008,40 @@
     "status": "wontfix",
     "ref": "docs/decisions/project/compatibility.md",
     "note": "needs a downgrade to an older appjail, which is unsupported before 1.0"
+  },
+  "PR56:8": {
+    "status": "fixed",
+    "ref": "the commit 'Open a file URL that carries raw bytes'",
+    "note": "the URL path is taken as the file system bytes before it is unquoted"
+  },
+  "PR57:25": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "released when the app ends, before the last output"
+  },
+  "PR57:26": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "the test checks the argument too"
+  },
+  "PR57:27": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "one path for both cases, with the terminal started inside the cleanup"
+  },
+  "PR57:28": {
+    "status": "limit",
+    "ref": "docs/decisions/desktop/url-handlers.md",
+    "note": "a jail that fails in its first moments loses the link, as a crash just after taking it does"
+  },
+  "PR57:29": {
+    "status": "fixed",
+    "ref": "the commit 'Release the link queue at once, and check a link again after a wait'",
+    "note": "send reads the schemes again after a wait"
+  },
+  "PR57:30": {
+    "status": "wontfix",
+    "ref": "docs/decisions/project/compatibility.md",
+    "note": "needs an older appjail beside a newer one, unsupported before 1.0"
   }
 }
