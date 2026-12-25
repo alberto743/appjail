@@ -37,9 +37,11 @@ meant to give it.
   `AppRun LINK` there, so a single-instance app finds its running instance; otherwise the link is checked again against
   the manifest the new launch reads, so a scheme revoked meanwhile is refused. When two links arrive together and no
   instance runs, the first launch takes the relay and the other sends its link there instead of starting a second
-  instance. That link waits until the first launch has started its jail (30 seconds at most), and is refused if its
-  scheme was revoked during the wait; if the first launch fails before that, the other starts the app with its link
-  itself. Files cannot be handed to a running app.
+  instance. That link waits until the first launch has started its jail's command (30 seconds at most); if the first
+  launch fails before that, the other starts the app with its link itself. A link is refused if the app's manifest
+  changed during the wait (a scheme revoked, another app under the name): open it again. A link handed over just before
+  the jail fails, or while it ends, is lost ([why](../../decisions/desktop/url-handlers.md)). Files cannot be handed to
+  a running app.
   Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the

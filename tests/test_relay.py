@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 
 import pytest
 
@@ -116,31 +117,45 @@ def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data):
     assert got == [False]
 
 
-@pytest.mark.parametrize(("now", "sent"), [(("gemini",), True), ((), False)])
-def test_a_scheme_revoked_while_the_link_waited_is_refused(data, now, sent):
-    got = []
+@pytest.mark.parametrize("starts", [True, False])
+@pytest.mark.parametrize("changed", [True, False])
+def test_what_the_sender_checked_is_checked_again_after_a_wait(data, monkeypatch, starts, changed):
+    """Whether the launch it waited for starts or fails: either way the sender acts on what it knew before."""
+    asked = []
 
-    def send():
-        try:
-            got.append(relay.send("app", ["gemini://x/"], wait=10, schemes=lambda: now))
-        except RunError as e:
-            got.append(str(e))
-    with relay.serving("app", ready=False) as path:
-        sender = threading.Thread(target=send)
-        sender.start()
-        time.sleep(0.3)
-        relay.mark_ready("app")
-        sender.join(10)
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-        try:
-            if sent:
-                assert got == [True] and os.read(fd, 100) == b"gemini://x/\n"
-            else:
-                assert len(got) == 1 and "refused link" in str(got[0])
-                with pytest.raises(BlockingIOError):
-                    os.read(fd, 100)
-        finally:
-            os.close(fd)
+    def recheck():
+        asked.append(1)
+        if changed:
+            raise RunError("app was changed")
+    holder = relay.serving("app", ready=False)
+    path = holder.__enter__()
+
+    def meanwhile(_seconds):  # the sender saw the starting mark, and waits
+        if starts:
+            relay.mark_ready("app")
+        else:
+            holder.__exit__(None, None, None)
+    monkeypatch.setattr(relay, "time", types.SimpleNamespace(monotonic=time.monotonic, sleep=meanwhile))
+    try:
+        if changed:
+            with pytest.raises(RunError, match="was changed"):
+                relay.send("app", ["gemini://x/"], wait=10, recheck=recheck)
+        else:
+            assert relay.send("app", ["gemini://x/"], wait=10, recheck=recheck) is starts
+        assert asked == [1]
+        if starts:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            try:
+                if changed:
+                    with pytest.raises(BlockingIOError):
+                        os.read(fd, 100)
+                else:
+                    assert os.read(fd, 100) == b"gemini://x/\n"
+            finally:
+                os.close(fd)
+    finally:
+        if starts:
+            holder.__exit__(None, None, None)
 
 
 def test_a_launch_that_stays_unready_is_reported_after_the_wait(data):

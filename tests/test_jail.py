@@ -5,7 +5,9 @@ import contextlib
 import io
 import json
 import os
+import signal
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -338,3 +340,23 @@ def test_new_enough_bwrap_is_accepted(monkeypatch):
     _fake_bwrap(monkeypatch, "bubblewrap 0.10.0\n")
     assert jail.find_bwrap() == "/usr/bin/bwrap"
     jail.find_bwrap.cache_clear()
+
+
+@pytest.mark.parametrize("limit", [100, None])
+def test_a_supervised_group_is_signaled_only_while_its_leader_is_not_reaped(monkeypatch, limit):
+    """A refusal can come after the command ended; once it is reaped its number can be another process's."""
+    seen, killpg = [], os.killpg
+
+    def spy(pgid, signum):
+        seen.append(signum)
+        os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT | os.WNOHANG)  # raises ChildProcessError once reaped
+        killpg(pgid, signum)
+    monkeypatch.setattr(os, "killpg", spy)
+    argv = [sys.executable, "-c", "print('x' * 1000)"]
+    if limit is None:
+        assert jail.supervise(argv).returncode == 0 and seen == []
+        return
+    monkeypatch.setattr(jail, "tree_usage", lambda _d: (0, 0))
+    with pytest.raises(jail.OutputTooLarge):
+        jail.supervise(argv, max_output=limit)
+    assert seen == [signal.SIGKILL]

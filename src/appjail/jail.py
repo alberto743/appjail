@@ -11,6 +11,7 @@ import functools
 import json
 import os
 import re
+import select
 import shlex
 import shutil
 import signal
@@ -320,18 +321,19 @@ def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=
                 return "output too large"
         return None
 
-    reason = None
+    reason = leader = None
     try:
+        # watched through a pidfd and reaped only at the end: until then no other process can get the number of its group
+        leader = os.pidfd_open(proc.pid)
         # until the command and both captures are done: a descendant can keep the pipes open after the leader exits
         while True:
-            exited = proc.poll() is not None
+            exited = bool(select.select([leader], [], [], 0)[0])
             reading = [c for c in captures if c.is_alive()]
             if exited and not reading:
                 reason = over_limits()  # a last look: the tree can pass its limit after the last poll
                 break
             if not exited:
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    proc.wait(timeout=0.25)
+                select.select([leader], [], [], 0.25)
             else:
                 reading[0].join(timeout=0.25)
             reason = "timed out" if time.monotonic() > deadline else over_limits()
@@ -344,7 +346,9 @@ def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=
         if reason:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGKILL)  # the group, also once its leader has exited
-            proc.wait()
+        proc.wait()
+        if leader is not None:
+            os.close(leader)
         for c in captures:
             c.join(timeout=5)
     if reason:

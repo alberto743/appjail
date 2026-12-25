@@ -81,6 +81,17 @@ def load_installed(name):
     return m
 
 
+def refuse_if_changed(name, m):
+    """For a request that waited with the manifest it was checked against: a grant revoked meanwhile, or another app
+    installed under the name, must not get what was meant for the app as it was."""
+    try:
+        now = manifest.load(store.manifest_path(name))
+    except (OSError, manifest.ManifestError):
+        now = None
+    if now != m:
+        raise RunError(f"{name} was changed while the link waited for it to start; open the link again")
+
+
 def full_check(name, m, extract, say, warn=None, before_extract=None):
     """Hash the stored AppImage against its pin and the tree against its recorded digest; extract the tree again from
     the verified image when it is missing or modified, then record the state for the check by metadata. Call it under
@@ -191,12 +202,13 @@ def _wait_group(proc):
     except ValueError:  # not the main thread: no handlers, the group is still cleaned up below
         old = {}
     try:
-        return proc.wait()
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)  # reaped below: until then its number is not used again
     finally:
         for sig, handler in old.items():
             signal.signal(sig, handler)
         with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
+    return proc.wait()
 
 
 def _run_app(argv, filter_fd=None, pipes=None, instance=None, grant_fds=(), terminal=None, on_started=None,
@@ -392,7 +404,7 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             link_fifo = served.enter_context(relay.serving(name, ready=False))
             if link_fifo is not None or not granted or extra_files or extra_args:
                 break
-            if relay.send(name, granted, schemes=lambda: manifest.load(store.manifest_path(name)).permissions.schemes):
+            if relay.send(name, granted, recheck=lambda: refuse_if_changed(name, m)):
                 say(f"Sent {len(granted)} link{'s' * (len(granted) > 1)} to the running {name}.")
                 return 0
             # that launch went away before it was ready: take the relay again, so this one serves later links too

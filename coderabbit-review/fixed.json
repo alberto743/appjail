@@ -1043,5 +1043,40 @@
     "status": "wontfix",
     "ref": "docs/decisions/project/compatibility.md",
     "note": "needs an older appjail beside a newer one, unsupported before 1.0"
+  },
+  "PR57:31": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the page names both moments in which a link is lost"
+  },
+  "PR57:32": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "refused when the manifest changed during the wait, whatever the outcome"
+  },
+  "PR57:33": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the change is made from inside the wait of the sender"
+  },
+  "PR57:34": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the jail of the test has a descendant, which must end"
+  },
+  "PR57:35": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "as PR57:32"
+  },
+  "PR57:36": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "as PR57:32: the whole manifest is compared"
+  },
+  "PR57:37": {
+    "status": "fixed",
+    "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
+    "note": "the leader is reaped after the signal; the same in _wait_group"
   }
 }

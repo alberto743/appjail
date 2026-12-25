@@ -23,7 +23,6 @@ import time
 
 from . import grants, store
 from .errors import RunError
-from .valid import ManifestError
 
 PYTHON = "/usr/bin/python3"
 JAIL_FIFO = "/run/appjail-link"
@@ -234,21 +233,21 @@ def serving(name, ready=True):
                 os.close(fd)
 
 
-def send(name, links, wait=STARTING_WAIT, schemes=None):
+def send(name, links, wait=STARTING_WAIT, recheck=None):
     """Write each link to the running app's FIFO. False when no launch of the app is running (or it ended before the first
     link); RunError when it is but cannot take the link. A launch still starting (its FIFO not yet marked ready) is waited
     for, `wait` seconds at most: if it fails to start, the result is False and the caller starts the app with the links.
-    schemes(): the schemes granted now, asked again after such a wait: one revoked meanwhile is refused."""
+    recheck(): called after such a wait, before either outcome; it raises when what the caller checked no longer holds."""
     path = fifo_path(name)
     deadline = time.monotonic() + wait
     waited = False
     while True:
         try:
             fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
-        except FileNotFoundError:
-            return False
         except OSError as e:
-            if e.errno == errno.ENXIO:
+            if e.errno in (errno.ENOENT, errno.ENXIO):
+                if waited and recheck:
+                    recheck()
                 return False
             raise RunError(f"cannot reach the running {name}: {e.strerror}") from e
         info = os.fstat(fd)
@@ -263,13 +262,8 @@ def send(name, links, wait=STARTING_WAIT, schemes=None):
         waited = True
         time.sleep(0.1)
     try:
-        if waited and schemes:
-            granted = schemes()
-            for link in links:
-                try:
-                    grants.check_link(link, granted)
-                except ManifestError as e:
-                    raise RunError(f"refused link: {e}") from e
+        if waited and recheck:
+            recheck()
         for sent, link in enumerate(links):
             try:
                 data = link.encode("utf-8", "surrogateescape") + b"\n"

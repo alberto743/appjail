@@ -5,12 +5,14 @@ import contextlib
 import fcntl
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -148,7 +150,7 @@ def test_links_go_to_a_launch_that_took_the_relay_after_open_looked(sandbox, run
     env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
     install(sandbox, schemes=("gemini",))
     with relay.serving("app"):  # the launch that won
-        monkeypatch.setattr(relay, "send", lambda name, links, schemes=None: sent.append((name, links)) or True)
+        monkeypatch.setattr(relay, "send", lambda name, links, recheck=None: sent.append((name, links)) or True)
         code = runner.launch("app", host_env=env, extract=Extractor(), say=said.append, links=("gemini://x/a",),
                              runner=lambda argv: captured.append(argv) or 0, **COMPOSITOR)
     assert code == 0 and captured == [] and sent == [("app", ["gemini://x/a"])]
@@ -163,7 +165,7 @@ def test_a_launch_whose_link_went_back_takes_the_relay_itself(sandbox, runtime, 
     other = relay.serving("app", ready=False)
     other.__enter__()  # the launch that reserved the relay first
 
-    def send(name, links, wait=relay.STARTING_WAIT, schemes=None):
+    def send(name, links, wait=relay.STARTING_WAIT, recheck=None):
         other.__exit__(None, None, None)  # it fails to start, and lets the relay go
         return False
     monkeypatch.setattr(relay, "send", send)
@@ -222,6 +224,7 @@ class FakeTerminal:
     def start(self, proc):
         self.proc = proc
         if self.broken:
+            assert self.broken()
             raise RuntimeError("can't start new thread")
 
     def finish(self):
@@ -235,16 +238,67 @@ def test_the_relay_is_released_before_the_last_output_is_written():
 
 
 @pytest.mark.parametrize("instance", [None, object()])
-def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance):
-    terminal = FakeTerminal([], broken=True)
+def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance, tmp_path):
+    record = tmp_path / "child"
+
+    def child():
+        return record.exists() and record.read_text().strip()
+    terminal = FakeTerminal([], broken=lambda: wait_for(child, 10))  # breaks once the jail has a descendant
     pipes = type("Pipes", (), {"fds": {}})()
     with pytest.raises(RuntimeError):
-        runner._run_app(["/usr/bin/sleep", "60"], pipes=pipes, instance=instance, terminal=terminal)
+        runner._run_app(["/bin/sh", "-c", f"sleep 60 & echo $! >{record}; wait"], pipes=pipes, instance=instance,
+                        terminal=terminal)
+    pid = int(child())
+
+    def gone():
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z"
+        except (FileNotFoundError, ProcessLookupError):
+            return True
     try:
         assert terminal.proc.returncode is not None  # killed and reaped
+        assert wait_for(gone, 10), "a descendant of the jail outlived it"
     finally:
-        terminal.proc.kill()
-        terminal.proc.wait()
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_the_apps_group_is_signaled_before_its_leader_is_reaped(monkeypatch):
+    """Once it is reaped its number can be another process's, and the signal would go to that one's group."""
+    seen, killpg = [], os.killpg
+
+    def spy(pgid, signum):
+        seen.append(os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None)  # raises once reaped
+        killpg(pgid, signum)
+    monkeypatch.setattr(os, "killpg", spy)
+    assert runner._run_app([sys.executable, "-c", "raise SystemExit(3)"]) == 3
+    assert seen == [True]
+
+
+@pytest.mark.parametrize("revoked", [True, False])
+def test_a_launch_that_waited_for_another_does_not_use_a_revoked_grant(sandbox, runtime, monkeypatch, revoked):
+    """The other launch fails, and this one would start the app itself, with the manifest it read before the wait."""
+    ran = []
+    env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"}
+    install(sandbox, schemes=("gemini",))
+    other = relay.serving("app", ready=False)
+    other.__enter__()
+
+    def meanwhile(_seconds):
+        if revoked:
+            install(sandbox)
+        other.__exit__(None, None, None)
+    monkeypatch.setattr(relay, "time", types.SimpleNamespace(monotonic=time.monotonic, sleep=meanwhile))
+
+    def go():
+        return runner.launch("app", host_env=env, extract=Extractor(), say=lambda *_: None, links=("gemini://x/a",),
+                             runner=lambda argv: ran.append(argv[-1]) or 0, **COMPOSITOR)
+    if revoked:
+        with pytest.raises(RunError, match="was changed while the link waited"):
+            go()
+        assert ran == []
+    else:
+        assert go() == 0 and ran == ["gemini://x/a"]
 
 
 def test_the_relay_is_marked_ready_only_once_the_jail_runs(tmp_path):
