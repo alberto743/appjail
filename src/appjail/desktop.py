@@ -228,16 +228,21 @@ def installed_state(name):
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("MimeType="):
             mimes = [m for m in line.partition("=")[2].split(";") if m]  # the registered schemes are in it, as x-scheme-handler/S
-        elif line.startswith("Exec=") and " --rw " in line:
+        elif line.startswith("Exec=") and f" open {name} --rw -- %" in line:  # the option, not a launcher path that holds it
             rw = True
     return mimes, rw
+
+
+def _refuse_foreign(name):
+    path = entry_path(name)
+    if os.path.lexists(path) and marker_of(path) != name:
+        raise DesktopError(f"{path} exists and was not created by appjail; not touching it")
 
 
 def write_entry(name, text):
     """Write the entry atomically; never replace a file that is not ours."""
     path = entry_path(name)
-    if os.path.lexists(path) and marker_of(path) != name:
-        raise DesktopError(f"{path} exists and was not created by appjail; not touching it")
+    _refuse_foreign(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     store.atomic_write(path, text)
     return path
@@ -384,15 +389,20 @@ def refresh_cache():
 
 
 def install(name, root, mimes=(), rw=False, argv=None, convert=None, schemes=()):
-    """Write the entry and the icon for an app. Returns (entry path, icon size or None, icon note or None)."""
-    fields = read_app_desktop(root)
-    note = None
+    """Write the entry and the icon for an app. Returns (entry path, icon size or None, icon note or None). DesktopError
+    when the entry cannot be written: `add` and `update` call this after the app is in place, which it stays."""
     try:
-        size = install_icon(name, root, fields, convert)
-    except DesktopError as e:
-        size, note = None, str(e)
-        remove_icons(name)
-    path = write_entry(name, build_entry(name, fields, mimes, rw, argv, icon=size is not None, schemes=schemes))
+        fields = read_app_desktop(root)
+        _refuse_foreign(name)  # before the icon: beside an entry that is not ours, it may not be ours either
+        note = None
+        try:
+            size = install_icon(name, root, fields, convert)
+        except (DesktopError, OSError) as e:
+            size, note = None, f"no icon: {e}" if isinstance(e, OSError) else str(e)
+            remove_icons(name)
+        path = write_entry(name, build_entry(name, fields, mimes, rw, argv, icon=size is not None, schemes=schemes))
+    except OSError as e:
+        raise DesktopError(f"cannot write the menu entry: {clean(str(e), 200)}") from e
     refresh_cache()
     return path, size, note
 
@@ -401,6 +411,8 @@ def remove(name):
     """Delete the app's entry and icons (only our own files). True if there was an entry."""
     path = entry_path(name)
     ours = marker_of(path) == name
+    if os.path.lexists(path) and not ours:
+        return False  # somebody else's entry: the icon it names is not ours to delete
     if ours:
         path.unlink(missing_ok=True)
     remove_icons(name)
@@ -458,6 +470,10 @@ def install_gui(icon_svg, argv=None):
     if len(icon_svg) > MAX_SVG_BYTES or not _is_svg(icon_svg):
         raise DesktopError("the packaged icon is missing or damaged; not creating the entry")
     icon = gui_icon_path()
+    if not os.path.lexists(path) and os.path.lexists(icon) and (icon.is_symlink() or not icon.is_file()
+                                                                or icon.read_bytes() != icon_svg):
+        raise DesktopError(f"{icon} exists without appjail's menu entry, so it may not be appjail's; delete or move it "
+                           "and try again")
     icon.parent.mkdir(parents=True, exist_ok=True)
     store.atomic_write(icon, icon_svg)
     path.parent.mkdir(parents=True, exist_ok=True)

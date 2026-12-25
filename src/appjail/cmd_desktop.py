@@ -153,15 +153,15 @@ def cmd_desktop(args, console):
 
 def refresh_after_update(name, console):
     """`update` replaced the tree: regenerate an existing entry, keeping the chosen types the app still offers."""
-    state = desktop.installed_state(name)
-    if state is None:
-        return
-    mimes, rw = state
-    declared = file_type_state(name)[0]
-    kept = [m for m in mimes if m in declared]
     try:
+        state = desktop.installed_state(name)
+        if state is None:
+            return
+        mimes, rw = state
+        declared = file_type_state(name)[0]
+        kept = [m for m in mimes if m in declared]
         _, _, note = desktop.install(name, store.root_path(name), kept, rw, schemes=scheme_state(name)[0])
-    except desktop.DesktopError as e:
+    except (desktop.DesktopError, OSError) as e:  # the app itself is updated: say it, and go on
         console.kv("  menu entry", f"not refreshed: {e}", INDENTED_LABEL)
         return
     if note:

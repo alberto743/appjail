@@ -47,7 +47,7 @@ def apply_channel(name, m, args, console):
         new = replace(m, channel=args.channel)
         save_manifest(name, m, new)
         m = new
-        history.record(f"channel {name} {m.channel}")
+        history.record(f"channel {name} {m.channel}", name)
         console.out(f"  update channel is now {m.channel}")
     return m
 
@@ -60,7 +60,7 @@ def apply_pattern(name, m, args, console):
     new = replace(m, asset_pattern=args.pattern)
     check_record(new, "this pattern")
     save_manifest(name, m, new)
-    history.record(f"pattern {name} {args.pattern}")
+    history.record(f"pattern {name} {args.pattern}", name)
     console.out(f"  asset pattern is now {args.pattern}")
     return new
 

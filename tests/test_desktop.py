@@ -468,3 +468,69 @@ def test_perms_keep_an_existing_entry_in_line_with_the_schemes(h, xdg):
     assert "x-scheme-handler/gemini;" in desktop.entry_path("app").read_text()
     cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--yes", "--rm-scheme", "gemini"]), Script())
     assert "x-scheme" not in desktop.entry_path("app").read_text() and "run app" in desktop.entry_path("app").read_text()
+
+
+def test_icons_beside_an_entry_that_is_not_ours_are_left_alone(h, xdg):
+    added(h)
+    path = desktop.entry_path("app")
+    path.parent.mkdir(parents=True)
+    path.write_text("[Desktop Entry]\nName=Mine\nIcon=appjail-app\n")
+    icon = xdg / "icons/hicolor/64x64/apps/appjail-app.png"
+    icon.parent.mkdir(parents=True)
+    icon.write_bytes(b"mine")
+    with pytest.raises(cli.Abort, match="not touching"):
+        run(["desktop", "app", "--yes"])
+    run(["desktop", "app", "--remove"])
+    assert icon.read_bytes() == b"mine"
+
+
+def test_an_entry_that_cannot_be_written_does_not_fail_the_add_or_the_update(h, xdg):
+    xdg.mkdir()
+    desktop.applications_dir().write_text("not a directory")
+    console = h.add(extra=("--desktop",), extract=extractor(DESKTOP, png()))
+    assert "Added 'app'" in console.text and "menu entry not created: cannot write the menu entry" in console.text
+    assert store.manifest_path("app").is_file()
+
+
+def test_a_refresh_that_cannot_write_is_told_and_not_raised(h, xdg, monkeypatch):
+    added(h)
+    run(["desktop", "app", "--yes"])
+
+    def full(*_a, **_kw):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(desktop, "write_entry", full)
+    console = Script()
+    refresh_after_update("app", console)
+    assert "not refreshed" in console.text and "No space left" in console.text
+
+
+def test_an_icon_that_cannot_be_written_costs_only_the_icon(h, xdg):
+    added(h)
+    (xdg / "icons").mkdir(parents=True)
+    (xdg / "icons/hicolor").write_text("not a directory")
+    console = run(["desktop", "app", "--yes"])
+    assert "no icon" in console.text
+    assert desktop.entry_path("app").is_file() and "Icon=" not in desktop.entry_path("app").read_text()
+
+
+def test_rw_is_read_from_the_option_not_from_the_launcher_path(h, xdg, monkeypatch):
+    monkeypatch.setattr(desktop, "launcher_argv", lambda: ["/opt/a --rw b/appjail"])
+    added(h)
+    run(["desktop", "app", "--yes", "--mime", "image/png"])
+    assert desktop.installed_state("app") == (["image/png"], False)
+    run(["desktop", "app", "--yes", "--mime", "image/png", "--rw"])
+    assert desktop.installed_state("app") == (["image/png"], True)
+
+
+def test_the_windows_entry_does_not_replace_an_icon_that_is_not_ours(xdg):
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+    icon = desktop.gui_icon_path()
+    icon.parent.mkdir(parents=True)
+    icon.write_bytes(b"mine")
+    with pytest.raises(desktop.DesktopError, match="may not be appjail's"):
+        desktop.install_gui(svg)
+    assert icon.read_bytes() == b"mine" and not desktop.gui_entry_path().exists()
+    icon.write_bytes(svg)  # what an interrupted install leaves
+    desktop.install_gui(svg)
+    desktop.install_gui(svg + b"\n")  # ours: a newer one replaces it
+    assert icon.read_bytes() == svg + b"\n"

@@ -47,6 +47,8 @@ meant to give it.
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the
   portal's file chooser. A `file://` URL is decoded to the bytes of the name, so a name that is not UTF-8 opens that
   file and not another; a link keeps its bytes the same way on its way through the relay.
+- **Only its own files.** An entry without appjail's marker is never replaced or deleted, and neither are the icons
+  that go with its name. An entry or icon that cannot be written is reported; the app stays installed or updated.
 - **Icons are rewritten.** A PNG icon is rebuilt by appjail's own code without decoding a pixel: its structure checked,
   its data inflated to exactly the size its header states, and only the essential chunks written. An SVG icon is first
   rendered to PNG by `rsvg-convert` in a jail without network, then rebuilt the same way. This happens at `add` and

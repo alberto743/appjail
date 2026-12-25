@@ -6,7 +6,7 @@ tree-check.md). A start checks only their metadata; this hashes both, as after a
 
 from . import appimage, manifest, runner, store, updater
 from .console import Abort, report_failure
-from .errors import RunError
+from .errors import JailError, RunError
 
 
 def cmd_verify(args, console, extract=None):
@@ -26,7 +26,7 @@ def cmd_verify(args, console, extract=None):
                 m = runner.load_installed(name)
                 extracted = runner.full_check(name, m, extract or appimage.extract, console.out, console.warn,
                                               before_extract=lambda name=name: store.refuse_if_running(name))
-        except (RunError, manifest.ManifestError, OSError) as e:  # OSError: StoreBusy (running, or locked) included
+        except (RunError, JailError, manifest.ManifestError, OSError) as e:  # OSError: StoreBusy (running, or locked) included
             report_failure(console, e, f"{name}: ")
             failed += 1
             continue

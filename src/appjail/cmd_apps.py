@@ -175,7 +175,7 @@ def cmd_remove(args, console):
         revoke_portal_grants(name, mpath, console)
         store.remove_tree(adir, strict=True)  # the manifest stays when something is left, so the removal can be repeated
         mpath.unlink(missing_ok=True)
-    history.record(f"remove {name}")
+    history.record(f"remove {name}", name)
     console.out(f"Removed {name}.")
     forget(name, console)
 
@@ -195,7 +195,7 @@ def cmd_reset(args, console):
     with store.app_lock(name):
         store.refuse_if_running(name)
         store.remove_tree(home, strict=True)
-    history.record(f"reset {name}")
+    history.record(f"reset {name}", name)
     console.out(f"Reset {name}.")
 
 
@@ -321,7 +321,7 @@ def cmd_perms(args, console):
     if not args.yes and not console.confirm("Save these permissions?"):
         raise Abort("canceled")
     save_manifest(name, m, new)  # unless another command changed it during the confirmation
-    history.record(f"permissions {name}")
+    history.record(f"permissions {name}", name)
     console.out("Saved. The pinned release is unchanged.")
     if new.permissions.schemes != p.schemes:
         refresh_schemes(name, console)
