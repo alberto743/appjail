@@ -1208,5 +1208,200 @@
     "status": "fixed",
     "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
     "note": "the test waits for the older search to end"
+  },
+  "PR1:33": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "only the manifest of the changed app is staged"
+  },
+  "PR8:4": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "the icon of the window is refused without the entry of appjail, unless it is the same file"
+  },
+  "PR6:12": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "the entry is checked first; icons beside a foreign one stay"
+  },
+  "PR33:0": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "the entry is written without the icon"
+  },
+  "PR33:7": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "as PR33:0"
+  },
+  "PR4:3": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "an OSError is a DesktopError here: the menu entry is reported, the add succeeds"
+  },
+  "PR4:12": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "told as not refreshed; the update succeeds"
+  },
+  "PR11:6": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "the whole refresh is covered"
+  },
+  "PR4:19": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "matched as the option of the open command"
+  },
+  "PR35:7": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "JailError is reported for that app"
+  },
+  "PR24:11": {
+    "status": "fixed",
+    "ref": "the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'",
+    "note": "compared as bytes and replaced"
+  },
+  "PR33:2": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "the whole table is checked with the options"
+  },
+  "PR4:7": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "dangling also when the directory of the app is gone"
+  },
+  "PR11:0": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "offered types are never cut; refused ones are counted after 20"
+  },
+  "PR11:4": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "counted after 20"
+  },
+  "PR1:9": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "segments separated by single slashes"
+  },
+  "PR1:61": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "the clock starts when the change is seen; url apps too"
+  },
+  "PR5:11": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "a damaged current catalog is told and replaced"
+  },
+  "PR12:7": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "the error says how to start over"
+  },
+  "PR14:5": {
+    "status": "fixed",
+    "ref": "the commit 'Close the leftovers of the review in the shipped code'",
+    "note": "the grants of the form start new for a hit"
+  },
+  "PR4:22": {
+    "status": "limit",
+    "ref": "docs/understand/updates/url-and-file.md",
+    "note": "can hide an update, never install one"
+  },
+  "PR15:2": {
+    "status": "limit",
+    "ref": "docs/understand/desktop/xwayland.md",
+    "note": "openbox is started and not checked"
+  },
+  "PR1:59": {
+    "status": "limit",
+    "ref": "docs/understand/updates/history.md",
+    "note": "the manifest is the commit point; a killed swap is detected at the next start"
+  },
+  "PR12:3": {
+    "status": "wontfix",
+    "ref": "",
+    "note": "the tool reads the icon theme that the desktop itself reads; no defect of it is known"
+  },
+  "PR33:8": {
+    "status": "wontfix",
+    "ref": "",
+    "note": "only the picture can be old, after a kill between the swap and the new icon; the next update replaces it"
+  },
+  "PR4:18": {
+    "status": "wontfix",
+    "ref": "",
+    "note": "an entry made from a source checkout is for development; the installed command is used where there is one"
+  },
+  "PR35:16": {
+    "status": "fixed",
+    "ref": "runner.full_check",
+    "note": "the record is written as failed before the error"
+  },
+  "PR1:60": {
+    "status": "fixed",
+    "ref": "indexstore",
+    "note": "every change holds store.index_lock"
+  },
+  "PR8:17": {
+    "status": "fixed",
+    "ref": "indexstore",
+    "note": "one write of state.json is the commit point"
+  },
+  "PR5:9": {
+    "status": "fixed",
+    "ref": "indexstore",
+    "note": "a rollback is one write of the state"
+  },
+  "PR8:21": {
+    "status": "fixed",
+    "ref": "indexstore",
+    "note": "a malformed entry disables only itself"
+  },
+  "PR3:6": {
+    "status": "fixed",
+    "ref": "cmd_apps.revoke_portal_grants",
+    "note": "each step on its own, each failure told with the retry"
+  },
+  "PR4:15": {
+    "status": "fixed",
+    "ref": "install.check_unchanged",
+    "note": "the manifest reviewed must still be the saved one"
+  },
+  "PR24:15": {
+    "status": "fixed",
+    "ref": "cmd_updateimage.start_quarantine",
+    "note": "each run has its own copy in its stage"
+  },
+  "PR35:20": {
+    "status": "fixed",
+    "ref": "treecheck.snapshot",
+    "note": "the wait is capped"
+  },
+  "PR5:8": {
+    "status": "fixed",
+    "ref": "the commit 'Print the search add command quoted and whole'",
+    "note": "add_hint quotes the target for a shell"
+  },
+  "PR30:54": {
+    "status": "fixed",
+    "ref": "the commit 'Keep the jail and the files of a running app until it ends'",
+    "note": "the FIFO is unlinked under the lock and only if it is still ours"
+  },
+  "PR9:2": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "refused before anything is kept"
+  },
+  "PR11:3": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the box starts as the entry is"
   }
 }

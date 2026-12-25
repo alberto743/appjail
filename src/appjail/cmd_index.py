@@ -139,6 +139,9 @@ def review_and_install(source, text, console, now=None, commit=""):
         old = indexstore.load(source.name)
     except CatalogMissing:  # deleted, or in the layout of an earlier appjail: fetched again, with nothing to compare
         old = None
+    except IndexProblem as e:  # damaged on disk: the new one replaces it
+        console.warn(f"the current catalog cannot be read ({e})")
+        old = None
     if old is not None:
         show_diff(console, now_entry.get("commit") or now_entry.get("revision") or "the current catalog",
                   indexstore.diff(old, new))

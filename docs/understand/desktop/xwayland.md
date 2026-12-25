@@ -42,6 +42,8 @@ Giving a jailed app that server would give it every other X11 app.
 ## Limits
 
 - In rootful mode the app's windows (dialogs, menus) live inside one host window.
+- appjail starts `openbox` in the rootful jail but does not check that it came up: where it does not, the windows
+  have no title bars and no stacking.
 - GPU acceleration through the private Xwayland, and clipboard and drag and drop through the rootful window, have not
   been verified.
 - In rootless mode on a scaled screen, X11 apps can look blurry.

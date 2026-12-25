@@ -3,8 +3,10 @@
 
 """The things `add` and `update` do to the outside world, gathered in one place so tests can replace them."""
 
+import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import timedelta
 
 from . import appimage, attest, jail
 
@@ -28,4 +30,9 @@ class UpdateRun:
     args: object  # the parsed command line
     console: object
     svc: Services
-    now: object  # datetime
+    now: object  # datetime: when the step began
+    began: float = field(default_factory=lambda: time.monotonic())
+
+    def observed(self):
+        """The time now, for what is first seen after a question or a download: their duration is not quarantine."""
+        return self.now + timedelta(seconds=time.monotonic() - self.began)

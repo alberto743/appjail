@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import cli, manifest, store, textsafe, tools
+from .. import cli, desktop, manifest, store, textsafe, tools
 from ..catalog import IndexProblem
 from ..permargs import PERMISSION_FLAGS
 from . import apps, argv, dialogs, drawn, files, geometry, icons, theme, worker
@@ -823,7 +823,7 @@ class App:
         offered, ignored, registered, rw, _has_entry = apps.file_types(app)
         hint = "highlighted: registered now; click to select or deselect" if registered else "select the types to register; none selected: the command asks"
         if ignored:
-            hint += "\nNot offered (refused by appjail): " + ", ".join(ignored)
+            hint += "\nNot offered (refused by appjail): " + desktop.some(ignored)
         fields = [("check", "mime_all", "Offer every file type the app declares"),
                   ("check", "rw", "Opened files are writable (default: read-only)", rw)]  # as the entry is now
         if offered:
@@ -1166,8 +1166,20 @@ class App:
         self.source.set(target[1])
         for key in ("name", "tag", "sha256", "max_size"):
             self.text[key].set("")
-        self.private_redirects.set(False)  # a suggestion never carries the risky choice
+        self._reset_grants()  # what was chosen for another app is not carried over to this one
         self.show("add")
+
+    def _reset_grants(self):
+        """The Add form's grants, environment, limits and menu-entry choices as in a new form."""
+        for var in (*self.flag.values(), self.private_redirects, self.prerelease, self.desktop, self.mime_all, self.rw):
+            var.set(False)
+        for var in (*self.limits.values(), self.mime):
+            var.set("")
+        self.audio_mode.set(manifest.DEFAULT_AUDIO_MODE)
+        self.display.set("wayland")
+        self.display_size.set(manifest.DEFAULT_DISPLAY_SIZE)
+        for editor in (*self.editors.values(), self.env_editor):
+            editor.clear()
 
     def _index(self, sub):
         name = self.source_name.get().strip()

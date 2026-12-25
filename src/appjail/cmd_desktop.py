@@ -46,13 +46,13 @@ def show_file_types(name, console):
         console.kv("Icon", desktop.icon_status(name, store.root_path(name)))
         mode = "read-write" if rw else "read-only"
         files = [m for m in registered if not m.startswith(desktop.SCHEME_PREFIX)]
-        console.kv("Registered", f"{', '.join(files)} ({mode})" if files else "none (launcher only)")
-    console.kv("Offered", ", ".join(m + (" *" if m in registered else "") for m in offered) or "none")
+        console.kv("Registered", f"{', '.join(files)} ({mode})" if files else "none (launcher only)", max_len=None)
+    console.kv("Offered", ", ".join(m + (" *" if m in registered else "") for m in offered) or "none", max_len=None)  # 32 at most
     if registered and offered:
         console.kv("", "(* = registered)")
     registrable, missing, linked = scheme_state(name)
     ignored = [i for i in ignored if i not in {desktop.SCHEME_PREFIX + s for s in registrable}]
-    console.kv("Not offered", ", ".join(ignored) or "none")
+    console.kv("Not offered", desktop.some(ignored) or "none")
     if registrable or missing or linked:
         console.kv("Links", ", ".join(s + (" *" if s in linked else "") for s in registrable) or "none")
         if missing:
@@ -101,13 +101,13 @@ def install_entry(name, console, args, yes=False):
     ignored = [i for i in ignored if i not in {desktop.SCHEME_PREFIX + s for s in schemes}]
     shown = desktop.display_fields(fields, name)
     console.kv("Menu entry", f"{shown['Name']} (appjail) {ARROW} {' '.join(desktop.launcher_argv())} {'open' if mimes or schemes else 'run'} {name}")
-    console.kv("File types", ", ".join(mimes) + (" (read-write)" if rw else " (read-only)") if mimes else "none (launcher only)")
+    console.kv("File types", ", ".join(mimes) + (" (read-write)" if rw else " (read-only)") if mimes else "none (launcher only)", max_len=None)
     if schemes:
         console.kv("Links", ", ".join(schemes))
     if missing:
         console.note(f"granted but not declared by the app, so not registered: {', '.join(missing)}")
     if ignored:
-        console.kv("Not offered", ", ".join(ignored))
+        console.kv("Not offered", desktop.some(ignored))
     if rw and mimes:
         console.warn("read-write: the app may change the opened file, but an app that saves by writing a new file and renaming it will fail")
     if not yes and not console.confirm("Write the menu entry?", default=True):

@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (260 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (221 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -25,41 +25,13 @@ Inside a priority the findings are grouped by area of the code and sorted by Cod
 6. **Documentation that over-claims** (P3): the same few sentences recur (quarantine without its exceptions, host network, `network_host`, microphone in pulse mode, key files in a granted folder); fix them once in `principles.md` and the concept pages and the rest follow.
 7. P2 and P4 as time allows; the test findings that leak environment variables or depend on the umask are one small helper each.
 
-## P1: 9 findings
+## P1: 0 findings
 
 Breaks a security or integrity guarantee, or loses or corrupts state.
 
-### commands and desktop integration (2)
 
-- **Major** `src/appjail/history.py:55` `PR1:33`: Keep unrelated manifest edits out of AppJail's history commits.
-  - history.record stages everything with git add -A, so a manifest edited by another process lands in the commit of an unrelated operation.
-- **Minor** `src/appjail/desktop.py:384` `PR8:4`: Protect an existing icon before replacing or deleting it.
-  - install_gui checks only the entry's ownership, then overwrites the icon file; remove_gui deletes the icon only when the entry is ours but never checks that the icon is ours.
 
-### install, update and integrity (1)
-
-- **Minor** `src/appjail/cmd_updateimage.py:107` `PR4:15`: A plain file update can replace a tier 4 app after a concurrent promotion.
-  - update_file loads the manifest once (run.m) before the prompt; the tier 4 refusal uses that copy.
-
-### jail, grants and proxies (1)
-
-- **Major** `src/appjail/fetcher.py:157` `PR4:22`: Scope `304` responses to the resource that supplied the validator.
-  - check() sends the stored ETag to the entry URL and treats 304 as unchanged without recording which resource issued the ETag.
-
-### state, races and rollback (review-summary notes) (5)
-
-- **Minor** (review-summary note) `PR35:16`: runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive
-  - runner.full_check raises RunError on a pin mismatch before it touches the check record, so a previous positive record stays.
-- **Minor** (review-summary note) `PR1:59`: install.swap_in replaces tree, image, markers and manifest in separate steps, so a kill between them leaves th
-  - install.swap_in replaces tree, image, markers and manifest in separate steps, so a kill between them leaves the old manifest with a new image.
-- **Minor** (review-summary note) `PR1:60`: indexstore register, install and rollback take no lock and update the recorded commit separately from the tree
-  - indexstore register, install and rollback take no lock and update the recorded commit separately from the tree used by search.
-- **Minor** (review-summary note) `PR3:6`: The same revoke step in cmd_apps can fail and remove still deletes the manifest.
-  - The same revoke step in cmd_apps can fail and remove still deletes the manifest.
-- **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
-  - indexstore replaces current.json and state.json in two writes with no lock.
-
-## P2: 43 findings
+## P2: 13 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -80,27 +52,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `.github/scripts/check_platforms.py:115` `PR24:1`: Check beyond the latest 200 issues before creating a report.
   - check_platforms lists issues with --limit 200.
 
-### commands and desktop integration (9)
-
-- **Minor** `src/appjail/cmd_verify.py:29` `PR35:7`: Extraction timeouts stop bulk verification.
-  - cmd_verify catches RunError, ManifestError and OSError; JailError from an extraction timeout is not caught and ends the loop.
-- **Minor** `src/appjail/desktop.py:345` `PR33:0`: An icon write failure can stop `add --desktop` and `update`.
-  - install_icon writes the private copy with store.atomic_write; an OSError there is not a DesktopError, so install, install_entry and refresh_after_update do not handle it.
-- **Minor** `src/appjail/permargs.py:235` `PR33:2`: Validate the final environment table before installation I/O.
-  - permargs.env_from_args validates each key and value but not the final table size, so check_env_table fails later at check_record, after a download.
-- **Minor** `src/appjail/desktop.py:210` `PR4:19`: Read the actual `--rw` option, not a substring of `Exec`.
-  - installed_state decides rw with `" --rw " in line` on the Exec value, which also matches a launcher path containing it.
-- **Minor** `src/appjail/desktop.py:286` `PR6:12`: Protect icons when the matching entry is not owned.
-  - desktop.remove always calls remove_icons even when the entry is not ours, and install_icon runs before write_entry refuses an unowned entry.
-- **Minor** `src/appjail/history.py:57` `PR24:11`: Handle an ignore file that cannot be decoded.
-  - history.record reads the existing .gitignore with read_text() and catches only JailError and OSError; UnicodeDecodeError escapes.
-- **Minor** `src/appjail/cmd_desktop.py:36` `PR11:0`: Print long file-type lists across multiple output calls.
-  - cmd_desktop --show builds one Offered line with ", ".join and prints it through console.kv, which cuts at 2000 characters. Also: The same one-line join of long lists in other show output (Refused/ignored types)
-- **Minor** `src/appjail/desktop.py:147` `PR4:18`: Preserve the package import context in the fallback launcher.
-  - launcher_argv falls back to [sys.executable, -m, appjail] without any PYTHONPATH, so an entry made from a source checkout cannot import appjail.
-- **Minor** `src/appjail/cmd_apps.py:69` `PR4:7`: Detect entries whose app directory is missing.
-  - desktop.dangling decides by manifest existence only (default exists lambda).
-
 ### commit hygiene (4)
 
 - **Minor** `.githooks/forbidden-patterns:10` `PR17:47`: Reject home paths that start with nonletters.
@@ -112,58 +63,10 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `.github/scripts/commit_hygiene.py:38` `PR17:20`: Commit bodies containing U+0001 bypass the hygiene check.
   - commit_hygiene.main splits git log output on the \x01 byte, which a commit body may contain.
 
-### install, update and integrity (2)
+### state, races and rollback (review-summary notes) (2)
 
-- **Minor** `src/appjail/cmd_update.py:107` `PR4:12`: Keep desktop refresh errors separate from the update result.
-  - refresh_after_update catches only desktop.DesktopError; an OSError raised while writing the entry reaches the batch handler after the new version is committed.
-- **Minor** `src/appjail/cmd_add.py:191` `PR4:3`: An unwritable applications directory makes `add --desktop` report a failed add after the app is installed.
-  - install_entry converts only DesktopError, so an OSError while writing the menu entry makes add --desktop report failure after the app is installed (same as PR33:0).
-
-### jail, grants and proxies (1)
-
-- **Minor** `src/appjail/github.py:180` `PR1:9`: Accept slash-containing release tags.
-  - TAG_RE allows no slash, so --tag release/1.0 is rejected; the URL is built with urllib.parse.quote(tag), whose default keeps the slash.
-
-### state, races and rollback (review-summary notes) (20)
-
-- **Major** (review-summary note) `PR5:8`: Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
-  - Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
-- **Minor** (review-summary note) `PR5:9`: indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them l
-  - indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them leaves both files holding the older catalog.
-- **Minor** (review-summary note) `PR12:3`: desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though 
-  - desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing.
-- **Minor** (review-summary note) `PR15:2`: XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
-  - XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
-- **Minor** (review-summary note) `PR30:54`: relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
-  - relay.serving closes its FIFO descriptor and then unlinks the path without checking it is still its own FIFO.
-- **Minor** (review-summary note) `PR24:15`: updater.py unlinks the shared image .part file of an app when a new attempt starts.
-  - updater.py unlinks the shared image .part file of an app when a new attempt starts.
-- **Trivial** (review-summary note) `PR35:20`: treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock
-  - treecheck sleeps for the whole difference when a change time is in the future, with no cap, while the app lock is held.
-- **Trivial** (review-summary note) `PR1:61`: updater.note_seen stamps first_seen with the now of the command start.
-  - updater.note_seen stamps first_seen with the now of the command start.
-- **Trivial** (review-summary note) `PR5:11`: cmd_index.review_and_install calls indexstore.load (catalog.parse) on the current snapshot before the confirma
-  - cmd_index.review_and_install calls indexstore.load (catalog.parse) on the current snapshot before the confirmation, so an unreadable or legacy current catalog stops every update of that source; indexstore.loaded() re-raises for th…
-- **Trivial** (review-summary note) `PR8:21`: indexstore raises IndexProblem when any registered source entry is malformed, which blocks every source.
-  - indexstore raises IndexProblem when any registered source entry is malformed, which blocks every source.
-- **Trivial** (review-summary note) `PR9:2`: _add stores names_before_add before run() checks busy, so a refused second Add overwrites the first request.
-  - _add stores names_before_add before run() checks busy, so a refused second Add overwrites the first request.
-- **Trivial** (review-summary note) `PR11:3`: _menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked.
-  - _menu_entry unpacks the stored writable mode as _rw and never uses it, so the rw box starts unchecked.
-- **Trivial** (review-summary note) `PR11:4`: The refused types are joined into the hint of the dialog with no overall limit.
-  - The refused types are joined into the hint of the dialog with no overall limit.
-- **Trivial** (review-summary note) `PR11:6`: cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catche
-  - cmd_desktop.refresh_after_update reads installed_state, file_type_state and scheme_state separately and catches only DesktopError.
-- **Trivial** (review-summary note) `PR12:7`: indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no r
-  - indexstore validates the persisted commit in state.json and raises IndexProblem for a malformed one, with no repair path.
-- **Trivial** (review-summary note) `PR14:5`: _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fie
-  - _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft.
 - **Trivial** (review-summary note) `PR16:12`: bump_tools treats a remote branch found by ls-remote as an existing proposal.
   - bump_tools treats a remote branch found by ls-remote as an existing proposal.
-- **Trivial** (review-summary note) `PR33:7`: desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catche
-  - desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catches only DesktopError.
-- **Trivial** (review-summary note) `PR33:8`: install_icon prefers the private copy when it validates as a PNG, with no check of which version made it.
-  - install_icon prefers the private copy when it validates as a PNG, with no check of which version made it.
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
@@ -611,13 +514,13 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 158 findings
+## Closed: 197 findings
 
 | Status | Count |
 |---|---|
-| fixed | 149 |
-| limit | 4 |
-| wontfix | 5 |
+| fixed | 182 |
+| limit | 7 |
+| wontfix | 8 |
 
 - `PR34:6` `src/appjail/runner.py:115`: fixed, a193df9
 - `PR34:9` `src/appjail/wlproxy.py:509`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
@@ -643,12 +546,14 @@ Test, tooling and development-documentation hygiene.
 - `PR35:9` `src/appjail/runner.py:90`: fixed, a193df9
 - `PR1:15` `src/appjail/updater.py:31`: fixed, 6a6f552
 - `PR1:23` `src/appjail/cmd_apps.py:157`: fixed, the commit 'Save a reviewed manifest only if no other command changed it'
+- `PR1:33` `src/appjail/history.py:55`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR5:5` `src/appjail/indexstore.py:193`: fixed, 1037795
 - `PR8:10` `src/appjail/gui/worker.py:30`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR8:12` `src/appjail/indexstore.py:24`: fixed, 1037795
 - `PR18:8` `tests/test_runner_jail.py:130`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR6:6` `src/appjail/cmd_open.py:22`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR4:21` `src/appjail/fetcher.py:152`: fixed, ee0f3b7
+- `PR4:22` `src/appjail/fetcher.py:157`: limit, docs/understand/updates/url-and-file.md
 - `PR4:23` `src/appjail/fetcher.py:174`: fixed, ee0f3b7
 - `PR6:15` `src/appjail/indexstore.py:100`: fixed, 1037795
 - `PR6:17` `src/appjail/manifest.py:163`: wontfix, docs/decisions/project/compatibility.md
@@ -685,19 +590,23 @@ Test, tooling and development-documentation hygiene.
 - `PR34:25` `docs/decisions/isolation/tree-check.md:35`: fixed, a193df9
 - `PR34:27` `src/appjail/treecheck.py:73`: limit, docs/decisions/isolation/tree-check.md
 - `PR5:1` `src/appjail/catalog.py:129`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR8:4` `src/appjail/desktop.py:384`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR8:14` `tests/test_cmd_index.py:141`: fixed, 1037795
 - `PR30:28` `src/appjail/cmd_open.py:47`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR30:30` `src/appjail/relay.py:92`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR4:15` `src/appjail/cmd_updateimage.py:107`: fixed, install.check_unchanged
 - `PR17:5` `src/appjail/cmd_update.py:145`: fixed, 6a6f552
 - `PR5:7` `tests/test_cmd_index.py:374`: fixed, 1037795
 - `PR18:3` `src/appjail/gui/dialogs.py:274`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR1:26` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR1:27` `src/appjail/cmd_index.py:55`: fixed, 1037795
+- `PR5:8` (review-summary note): fixed, the commit 'Print the search add command quoted and whole'
 - `PR32:14` (review-summary note): limit, docs/develop/testing.md
 - `PR32:15` (review-summary note): limit, docs/develop/testing.md
 - `PR34:2` `native/wlfilter/wlfilter.cpp:640`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR34:7` `src/appjail/wayland.py:473`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR34:23` `.claude/hooks/host_exec_guard.py:900`: fixed, c6f5f92
+- `PR35:7` `src/appjail/cmd_verify.py:29`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR36:0` `native/wlfilter/Makefile:12`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR36:1` `native/wlfilter/wlfilter.cpp:406`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR36:3` `native/wlfilter/wlfilter.cpp:675`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
@@ -709,6 +618,7 @@ Test, tooling and development-documentation hygiene.
 - `PR37:4` `.claude/hooks/host_exec_guard.py:699`: fixed, c6f5f92
 - `PR37:7` `.claude/hooks/host_exec_guard.py:882`: fixed, c6f5f92
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
+- `PR1:9` `src/appjail/github.py:180`: fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
 - `PR8:3` `src/appjail/dbusproxy.py:73`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
 - `PR8:9` `src/appjail/gui/console.py:57`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
@@ -723,11 +633,15 @@ Test, tooling and development-documentation hygiene.
 - `PR31:2` `src/appjail/gui/app.py:664`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR31:3` `src/appjail/gui/dialogs.py:375`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR31:5` `tests/test_gui_smoke.py:376`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR33:0` `src/appjail/desktop.py:345`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
+- `PR33:2` `src/appjail/permargs.py:235`: fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
 - `PR4:32` `src/appjail/index.py:49`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR4:2` `src/appjail/catalog.py:119`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR4:19` `src/appjail/desktop.py:210`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR4:24` `src/appjail/imagesrc.py:52`: fixed, the commit 'Copy and read the very file that was checked'
 - `PR6:2` `src/appjail/catalog.py:51`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR6:12` `src/appjail/desktop.py:286`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR17:0` `src/appjail/audiojail.py:231`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:3` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:4` `src/appjail/cmd_addimage.py:114`: fixed, the commit 'Name the intranet exception in the add summary'
@@ -737,6 +651,7 @@ Test, tooling and development-documentation hygiene.
 - `PR17:66` `src/appjail/audiojail.py:65`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:67` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
+- `PR24:11` `src/appjail/history.py:57`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
 - `PR26:4` `src/appjail/runner.py:59`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
@@ -745,36 +660,63 @@ Test, tooling and development-documentation hygiene.
 - `PR1:34` `src/appjail/index.py:147`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR5:3` `src/appjail/cmd_index.py:33`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR11:0` `src/appjail/cmd_desktop.py:36`: fixed, the commit 'Close the leftovers of the review in the shipped code'
+- `PR4:12` `src/appjail/cmd_update.py:107`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
+- `PR4:18` `src/appjail/desktop.py:147`: wontfix, 
+- `PR4:3` `src/appjail/cmd_add.py:191`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
+- `PR4:7` `src/appjail/cmd_apps.py:69`: fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR4:11` `src/appjail/cmd_open.py:49`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR17:95` `docs/reference/output.md:16`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
 - `PR10:1` `src/appjail/cmd_index.py:226`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR17:109` `docs/decisions/project/gui.md:11`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR17:115` `docs/guide/gui.md:15`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR35:16` (review-summary note): fixed, runner.full_check
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
+- `PR1:59` (review-summary note): limit, docs/understand/updates/history.md
+- `PR1:60` (review-summary note): fixed, indexstore
+- `PR3:6` (review-summary note): fixed, cmd_apps.revoke_portal_grants
+- `PR5:9` (review-summary note): fixed, indexstore
 - `PR8:16` (review-summary note): fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR8:17` (review-summary note): fixed, indexstore
 - `PR8:18` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR8:19` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR8:20` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR12:3` (review-summary note): wontfix, 
 - `PR14:4` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR15:2` (review-summary note): limit, docs/understand/desktop/xwayland.md
 - `PR15:3` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:10` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR18:11` (review-summary note): fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR30:53` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
+- `PR30:54` (review-summary note): fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR4:29` (review-summary note): fixed, the commit 'Check links again at launch, and give a new app no menu entry of an earlier one'
 - `PR17:123` (review-summary note): wontfix, docs/decisions/project/compatibility.md
+- `PR24:15` (review-summary note): fixed, cmd_updateimage.start_quarantine
 - `PR24:14` (review-summary note): fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR18:16` `docs/decisions/isolation/refused-paths.md:14`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
+- `PR35:20` (review-summary note): fixed, treecheck.snapshot
+- `PR1:61` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
+- `PR5:11` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
+- `PR8:21` (review-summary note): fixed, indexstore
+- `PR9:2` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR11:3` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR11:4` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR11:5` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR11:6` (review-summary note): fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR12:5` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR12:6` (review-summary note): wontfix, docs/decisions/project/compatibility.md
+- `PR12:7` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
+- `PR14:5` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR18:12` (review-summary note): fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR18:13` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:14` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR31:7` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR31:8` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR33:7` (review-summary note): fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
+- `PR33:8` (review-summary note): wontfix, 
 - `PR14:3` `tests/test_gui_smoke.py:240`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR31:6` `tests/test_gui_smoke.py:630`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 

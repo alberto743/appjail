@@ -534,3 +534,19 @@ def test_the_windows_entry_does_not_replace_an_icon_that_is_not_ours(xdg):
     desktop.install_gui(svg)
     desktop.install_gui(svg + b"\n")  # ours: a newer one replaces it
     assert icon.read_bytes() == svg + b"\n"
+
+
+def test_an_entry_whose_app_directory_is_gone_is_dangling(h, xdg):
+    added(h)
+    run(["desktop", "app", "--yes"])
+    assert desktop.dangling() == []
+    shutil.rmtree(store.app_dir("app"))
+    assert [name for name, _path in desktop.dangling()] == ["app"]
+
+
+def test_long_lists_of_types_are_shown_whole_or_counted(h, xdg):
+    offered = [f"application/x-{'long' * 20}-{i}" for i in range(32)]
+    refused = [f"x-scheme-handler/s{i}" for i in range(100)]
+    h.add(extract=extractor(f"[Desktop Entry]\nName=A\nMimeType={';'.join(offered + refused)};\n"))
+    text = "".join(run(["desktop", "app", "--show"]).text.split())
+    assert all(m in text for m in offered) and "(+80)" in text

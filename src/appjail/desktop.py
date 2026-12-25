@@ -145,6 +145,11 @@ def split_mimes(raw):
     return kept, ignored
 
 
+def some(items, limit=20):
+    """The first items on one line, and how many more there are: the refused types are as many as the app declares."""
+    return ", ".join(items[:limit]) + (f", … (+{len(items) - limit})" if len(items) > limit else "")
+
+
 def declared_schemes(raw):
     """The URL schemes a MimeType value declares as `x-scheme-handler/S`: well-formed, lower case, not refused, no duplicates."""
     out = []
@@ -493,8 +498,8 @@ def remove_gui():
     return ours
 
 
-def dangling(exists=lambda n: store.manifest_path(n).exists()):
-    """Marked entries whose app is gone: [(app name, path)]."""
+def dangling(exists=lambda n: store.manifest_path(n).exists() and store.app_dir(n).is_dir()):
+    """Marked entries whose app is gone (its manifest, or its directory): [(app name, path)]."""
     out = []
     for path in sorted(applications_dir().glob("appjail-*.desktop")) if applications_dir().is_dir() else []:
         app = marker_of(path)

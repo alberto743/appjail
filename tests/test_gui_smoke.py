@@ -1265,3 +1265,23 @@ def test_a_bus_failure_is_reported_not_raised(window, monkeypatch):
     pump(window, lambda: not window.portals_pending)
     assert "error: reading the portal grants: the session bus did not answer" in window.log.get("1.0", "end")
     assert window.status.get() == "reading the portal grants failed"
+
+
+def test_a_search_hit_starts_with_the_grants_of_a_new_form(window, monkeypatch):
+    seen = []
+    monkeypatch.setattr(window, "run", lambda command, label=None: seen.append(command))
+    for var in (*window.flag.values(), window.prerelease, window.desktop, window.mime_all, window.rw):
+        var.set(True)
+    window.limits["memory_max"].set("2G")
+    window.audio_mode.set("pulse")
+    window.display.set("xwayland")
+    window.editors["dirs"].var.set("~/x:rw")
+    window.editors["dirs"].add()
+    window.env_editor.var.set("A=b")
+    window.editors["portals"].checks[next(iter(window.editors["portals"].checks))].set(True)
+    window.hits = [type("Hit", (), {"source": "github:o/r", "name": "r", "description": "", "note": "", "catalog": "c"})()]
+    window.hit_tree.insert("", "end", iid="0", values=("r", "", "github:o/r", "c"))
+    window.hit_tree.selection_set("0")
+    window._use_hit()
+    window._add()
+    assert seen == [["add", "o/r"]]

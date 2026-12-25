@@ -112,7 +112,7 @@ def install_release(run, client, info, release, asset, key):
         if not asset.sha256 and pending and pending["key"] == key and pending.get("sha256") not in (None, digest):
             console.warn(f"CHANGED DURING QUARANTINE: the asset hashed {pending['sha256']} when first seen but downloads "
                          f"as {digest} now. Nothing was installed; the quarantine starts again for the new content.")
-            updater.restart(name, key, release.tag, run.now, digest)
+            updater.restart(name, key, release.tag, run.observed(), digest)
             return "blocked"
         tier, why = gather_evidence(client, info, staged, digest, asset.base_tier, console, svc.verify)
         if m.evidence_tier == 1 and tier != 1:

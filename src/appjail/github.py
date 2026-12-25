@@ -29,7 +29,7 @@ MAX_BUNDLE = 1024 * 1024
 MAX_REDIRECTS = 3
 TIMEOUT = 20
 
-TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")
+TAG_RE = re.compile(r"(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9._+-]*(?:/[A-Za-z0-9][A-Za-z0-9._+-]*)*")  # release/1.0 too
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 X86_64_TOKENS = ("x86_64", "x86-64", "amd64", "x64")
 OTHER_ARCH_RE = re.compile(r"aarch64|arm64|armhf|armv7|armv6|(?<![a-z0-9])arm(?![a-z0-9])|i[3-6]86|ppc64|riscv|s390x", re.IGNORECASE)

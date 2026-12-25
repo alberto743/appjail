@@ -311,6 +311,12 @@ class ListEditor(ttk.LabelFrame):
         if self.on_change:
             self.on_change()
 
+    def clear(self):
+        self.box.delete(0, "end")
+        self.var.set("")
+        self.writable.set(False)
+        self._changed()
+
     def values(self, flush=True):
         if flush:
             self.add()  # text left in the entry counts: nobody expects it to be dropped silently
@@ -323,7 +329,7 @@ class PortalChecks(ttk.LabelFrame):
 
     def __init__(self, parent, title, selected=(), hint="", wrap=260, height=150, bare=False, on_change=None):
         super().__init__(parent, text="" if bare else title, padding=0 if bare else 6, **({"style": "Bare.TLabelframe"} if bare else {}))
-        self.title = title
+        self.title, self.on_change = title, on_change
         holder = ttk.Frame(self)
         holder.pack(fill="both", expand=True)
         canvas = tk.Canvas(holder, height=height, width=wrap + 160, highlightthickness=0)
@@ -355,6 +361,12 @@ class PortalChecks(ttk.LabelFrame):
         canvas.bind("<Button-5>", lambda _e: canvas.yview_scroll(1, "units"))
         if hint:
             ttk.Label(self, text=hint, style="Small.TLabel").pack(anchor="w", pady=(4, 0))
+
+    def clear(self):
+        for var in self.checks.values():
+            var.set(False)
+        if self.on_change:
+            self.on_change()
 
     def values(self):
         return tuple(name for name in PORTAL_OPT_IN if self.checks[name].get())

@@ -263,11 +263,12 @@ def start_quarantine(run, stage, staged, digest, info, expected):
     part = stage / "pending.AppImage"  # this run's own copy, removed with its stage if anything fails
     shutil.copyfile(staged, part)
     os.replace(part, pending)  # a crash leaves no half-written pending image under its real name
-    updater.record_url_candidate(run.name, version_of(digest), run.now, digest, fp, info["etag"], info["last_modified"])
+    seen = run.observed()
+    updater.record_url_candidate(run.name, version_of(digest), seen, digest, fp, info["etag"], info["last_modified"])
     days = run.args.quarantine
     if days > 0:
-        due = updater.quarantine_ends(run.now.replace(microsecond=0), days)
-        show_quarantine(run.console, run.now, due, days)
+        due = updater.quarantine_ends(seen.replace(microsecond=0), days)
+        show_quarantine(run.console, seen, due, days)
         return "waiting"
     return conclude(run, stage, staged, digest, info, expected)
 
