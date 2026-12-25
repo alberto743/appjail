@@ -299,6 +299,13 @@ class _Capture(threading.Thread):
         return (self.head + mid + self.tail).decode("utf-8", errors="replace")
 
 
+def readable(fd, timeout):
+    """Whether fd has something to read (or ended) within timeout seconds. poll, since select refuses fds from 1024 on."""
+    poller = select.poll()
+    poller.register(fd, select.POLLIN)
+    return bool(poller.poll(timeout * 1000))
+
+
 def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=OUTPUT_CAP, keep=OUTPUT_KEEP):
     """Run argv; kill it when the timeout passes, the watched tree outgrows its limits or an output stream passes max_output.
 
@@ -327,13 +334,13 @@ def supervise(argv, timeout=1800, watch=None, env=None, pass_fds=(), max_output=
         leader = os.pidfd_open(proc.pid)
         # until the command and both captures are done: a descendant can keep the pipes open after the leader exits
         while True:
-            exited = bool(select.select([leader], [], [], 0)[0])
+            exited = readable(leader, 0)
             reading = [c for c in captures if c.is_alive()]
             if exited and not reading:
                 reason = over_limits()  # a last look: the tree can pass its limit after the last poll
                 break
             if not exited:
-                select.select([leader], [], [], 0.25)
+                readable(leader, 0.25)
             else:
                 reading[0].join(timeout=0.25)
             reason = "timed out" if time.monotonic() > deadline else over_limits()

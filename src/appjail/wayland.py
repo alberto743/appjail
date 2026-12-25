@@ -20,7 +20,6 @@ the privileged operations on D-Bus). docs/compositor-assessment has the measurem
 import array
 import json
 import os
-import select
 import shutil
 import socket
 import struct
@@ -493,8 +492,7 @@ class FilteringProxy:
                     _close(fd)
                 fds = []
             try:
-                ready, _, _ = select.select([ready_r], [], [], PROXY_READY_TIMEOUT)
-                started = bool(ready) and os.read(ready_r, 1) == b"1"
+                started = jail.readable(ready_r, PROXY_READY_TIMEOUT) and os.read(ready_r, 1) == b"1"
             finally:
                 os.close(ready_r)
                 ready_r = None

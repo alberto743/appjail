@@ -4,6 +4,7 @@
 import contextlib
 import fcntl
 import os
+import shlex
 import shutil
 import signal
 import socket
@@ -246,8 +247,8 @@ def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance, tmp_path)
     terminal = FakeTerminal([], broken=lambda: wait_for(child, 10))  # breaks once the jail has a descendant
     pipes = type("Pipes", (), {"fds": {}})()
     with pytest.raises(RuntimeError):
-        runner._run_app(["/bin/sh", "-c", f"sleep 60 & echo $! >{record}; wait"], pipes=pipes, instance=instance,
-                        terminal=terminal)
+        runner._run_app(["/bin/sh", "-c", f"sleep 60 & echo $! >{shlex.quote(str(record))}; wait"], pipes=pipes,
+                        instance=instance, terminal=terminal)
     pid = int(child())
 
     def gone():
@@ -1088,7 +1089,7 @@ def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
         proc.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=10)
-        subprocess.run(["pkill", "-f", f"^sleep {marker}$"], capture_output=True)
+        subprocess.run(["pkill", "-KILL", "-f", f"^sleep {marker}$"], capture_output=True)  # a pid 1 ignores TERM
         life.close()
 
 
@@ -1259,3 +1260,21 @@ def test_the_raw_terminal_permission_and_the_raw_option_give_the_app_term(sandbo
     assert _launch_for_terminal(sandbox, runtime)["TERM"] == "xterm-256color"
     install(sandbox)
     assert _launch_for_terminal(sandbox, runtime, raw=True)["TERM"] == "xterm-256color"
+
+
+def test_a_launch_that_fails_after_its_leader_ended_still_signals_the_group(monkeypatch):
+    seen, killpg = [], os.killpg
+
+    def spy(pgid, signum):
+        os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT | os.WNOHANG)  # raises ChildProcessError once reaped
+        seen.append(signum)
+        killpg(pgid, signum)
+    monkeypatch.setattr(os, "killpg", spy)
+
+    def ended():
+        os.waitid(os.P_PID, terminal.proc.pid, os.WEXITED | os.WNOWAIT)
+        return True
+    terminal = FakeTerminal([], broken=ended)
+    with pytest.raises(RuntimeError):
+        runner._run_app(["/bin/true"], pipes=type("Pipes", (), {"fds": {}})(), terminal=terminal)
+    assert seen == [signal.SIGKILL] and terminal.proc.returncode == 0

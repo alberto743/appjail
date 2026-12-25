@@ -6,7 +6,6 @@
 import contextlib
 import json
 import os
-import select
 import shutil
 import signal
 import subprocess
@@ -246,9 +245,8 @@ def _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started):
             return _wait_group(proc)
         pipes.close("status_w")
         pipes.close("block_r")
-        ready, _, _ = select.select([pipes["status_r"]], [], [], STATUS_TIMEOUT)
         line = b""
-        if ready:
+        if jail.readable(pipes["status_r"], STATUS_TIMEOUT):
             with os.fdopen(os.dup(pipes["status_r"]), "rb") as status:
                 line = status.readline()
         try:
@@ -260,7 +258,7 @@ def _start_and_wait(argv, env, keep, pipes, instance, io, terminal, on_started):
         pipes.close("block_w")  # the app starts now
         return _wait_group(proc)
     finally:
-        if proc.poll() is None:
+        if proc.returncode is None:  # not reaped yet, so the number of its group is still its own
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()

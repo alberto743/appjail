@@ -71,6 +71,8 @@ meant to give it.
   is refused.
 - A running instance keeps the schemes it started with. A link of a scheme granted since then is refused by its relay
   (with a line in the app's error output) until the app is restarted, even though `open` accepted it.
+- A link goes to the running instance with the permissions that one started with: one you removed since then ends when
+  the app is closed, not when a link arrives.
 - A loader bug triggered by the pixel values of a well-formed image is not removed by the rewrite.
 - An app with `display = none` gets no entry, since it would start invisibly.
 

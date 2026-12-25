@@ -1078,5 +1078,25 @@
     "status": "fixed",
     "ref": "the commit 'Check a launch again after it waited, and signal only groups that are still ours'",
     "note": "the leader is reaped after the signal; the same in _wait_group"
+  },
+  "PR57:38": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "poll, in jail.readable; also in the runner and the start of the D-Bus and Wayland proxies"
+  },
+  "PR57:39": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "quoted"
+  },
+  "PR57:40": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the sixth review of wave 5'",
+    "note": "signaled unless the leader was reaped"
+  },
+  "PR57:41": {
+    "status": "limit",
+    "ref": "docs/understand/desktop/menu-entries.md",
+    "note": "permissions take effect at the next start; accepted by the user"
   }
 }

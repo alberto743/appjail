@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import resource
 import signal
 import subprocess
 import sys
@@ -360,3 +361,20 @@ def test_a_supervised_group_is_signaled_only_while_its_leader_is_not_reaped(monk
     with pytest.raises(jail.OutputTooLarge):
         jail.supervise(argv, max_output=limit)
     assert seen == [signal.SIGKILL]
+
+
+def test_a_descriptor_past_the_limit_of_select_can_be_waited_for():
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard != resource.RLIM_INFINITY and hard < 1100:
+        pytest.skip("the hard limit of open files is too low")
+    resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, 1100), hard))
+    held = []
+    try:
+        while not held or held[-1] < 1024:
+            held.append(os.open("/dev/null", os.O_RDONLY | os.O_CLOEXEC))
+        done = jail.supervise([sys.executable, "-c", "print('ok')"])
+        assert done.returncode == 0 and done.stdout == "ok\n"
+    finally:
+        for fd in held:
+            os.close(fd)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))

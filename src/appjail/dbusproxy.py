@@ -14,7 +14,6 @@ With the `accessibility` permission the app also gets the accessibility bus (AT-
 
 import os
 import re
-import select
 import shutil
 import subprocess
 import tempfile
@@ -290,8 +289,7 @@ class _Proxy:
                                     start_new_session=True)
             os.close(write_fd)
             write_fd = None
-            ready, _, _ = select.select([read_fd], [], [], READY_TIMEOUT)
-            if not ready or not os.read(read_fd, 1):
+            if not jail.readable(read_fd, READY_TIMEOUT) or not os.read(read_fd, 1):
                 detail = ""
                 if self.proc.poll() is not None:
                     detail = ": " + self.proc.stderr.read().decode("utf-8", "replace").strip()[:300]
