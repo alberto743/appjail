@@ -295,7 +295,7 @@ def test_first_launches_of_different_apps_on_a_fresh_data_directory_all_succeed(
             assert one_at_a_time([o for n, o in zip(names, out, strict=True) if n == app]), (rnd, app, out)
 
 
-def test_a_holder_killed_while_others_start_is_replaced_by_at_most_one(data):
+def test_a_holder_killed_while_others_start_is_replaced_by_one_at_a_time(data):
     for rnd in range(15):
         holder = workers("serve", 1, data / "data", "app", 60, 0, 0)[0]
         assert holder.stdout.readline().strip() == "HELD"
@@ -304,9 +304,10 @@ def test_a_holder_killed_while_others_start_is_replaced_by_at_most_one(data):
         holder.wait()
         out = finish(procs)
         assert [rc for _, rc, _ in out] == [0] * 6, out
-        held = [line for line, _, _ in out].count("HELD")
-        assert held <= 1, (rnd, out)  # never two launches serving one app
-        if not held:  # all of them saw the holder alive: the leftover FIFO is stale and the next launch replaces it
+        # never two launches serving one app at once; one that starts late, on a busy machine, may serve after another ended
+        if "HELD" in [line for line, _, _ in out]:
+            assert one_at_a_time(out), (rnd, out)
+        else:  # all of them saw the holder alive: the leftover FIFO is stale and the next launch replaces it
             with relay.serving("app") as path:
                 assert path is not None
         assert not relay.fifo_path("app").exists()
