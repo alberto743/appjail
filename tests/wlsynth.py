@@ -22,6 +22,7 @@ import collections
 import contextlib
 import json
 import os
+import select
 import selectors
 import socket
 import struct
@@ -191,7 +192,8 @@ class Server:
     def serve(self):
         while not self.stopping:
             now = time.monotonic()
-            waits = [c.paused_until - now for c in self.conns if not c.eof and c.paused_until > now]
+            # one already over counts too: it is woken below, and nothing else would end the select
+            waits = [max(0.0, c.paused_until - now) for c in self.conns if not c.eof and c.paused_until]
             for key, mask in self.sel.select(min(waits) if waits else None):
                 if key.data == "wake":
                     os.read(self.wake_r, 64)
@@ -206,9 +208,10 @@ class Server:
                             self._read(conn)
                         self._watch(conn)
             with self.lock:
-                for c in self.conns:
+                for c in list(self.conns):
                     if not c.eof and c.paused_until and c.paused_until <= time.monotonic():
                         c.paused_until = 0.0
+                        self._dispatch(c)  # what came in the same read as the pause
                         self._watch(c)
 
     def _accept(self):
@@ -304,15 +307,22 @@ class Server:
         if conn.record:
             conn.received += data
         conn.buf += data
+        self._dispatch(conn)
+
+    def _dispatch(self, conn):
+        """Act on the whole messages in the buffer, up to one that ends or pauses the connection."""
         pos = 0
         while len(conn.buf) - pos >= 8:
             obj, word = HEADER.unpack_from(conn.buf, pos)
             size = word >> 16
             if size < 8 or len(conn.buf) - pos < size:
                 break
-            self._message(conn, obj, word & 0xFFFF, bytes(conn.buf[pos + 8:pos + size]))
+            try:
+                self._message(conn, obj, word & 0xFFFF, bytes(conn.buf[pos + 8:pos + size]))
+            except (struct.error, ValueError, IndexError):  # a body that is not what its request holds: this client only
+                self._close(conn)
             pos += size
-            if conn.eof or conn.closing:
+            if conn.eof or conn.closing or conn.paused_until:
                 break
         del conn.buf[:pos]
         if not conn.eof:
@@ -446,7 +456,9 @@ class Peer:
                 pieces.append(data[pos:])
         for i, piece in enumerate(pieces):
             anc = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))] if fds and i == 0 else []
-            self.sock.sendmsg([piece], anc)
+            sent = self.sock.sendmsg([piece], anc)
+            if sent < len(piece):  # a socket with a timeout takes what fits
+                self.sock.sendall(piece[sent:])
 
     def read(self, timeout=None):
         """One read; False at the end of the stream or when nothing came in time."""
@@ -568,18 +580,25 @@ class ProxyProcess:
         close_r, self.close_w = os.pipe()
         ready_r, ready_w = os.pipe()
         start = time.perf_counter()
-        self.proc = subprocess.Popen([*self.argv, json.dumps(self.policy), str(listener.fileno()), self.upstream, str(close_r),
-                                      str(ready_w)], pass_fds=(listener.fileno(), close_r, ready_w), stderr=subprocess.PIPE,
-                                     text=True)
-        listener.close()
-        os.close(close_r)
-        os.close(ready_w)
-        ok = os.read(ready_r, 1) == b"1"
-        self.started_in = time.perf_counter() - start
-        os.close(ready_r)
+        try:
+            self.proc = subprocess.Popen([*self.argv, json.dumps(self.policy), str(listener.fileno()), self.upstream, str(close_r),
+                                          str(ready_w)], pass_fds=(listener.fileno(), close_r, ready_w), stderr=subprocess.PIPE,
+                                         text=True)
+        except OSError:
+            os.close(ready_r)
+            os.close(self.close_w)
+            raise
+        finally:
+            listener.close()
+            os.close(close_r)
+            os.close(ready_w)
         self.reader = threading.Thread(target=self._relay, daemon=True)
         self.reader.start()
+        ok = bool(select.select([ready_r], [], [], 20)[0]) and os.read(ready_r, 1) == b"1"
+        self.started_in = time.perf_counter() - start
+        os.close(ready_r)
         if not ok:
+            self.stop()  # __exit__ does not run for what __enter__ raises
             raise RuntimeError(f"the proxy did not start: {self.argv[0]}")
         return self
 
@@ -825,8 +844,15 @@ class Window:
         self.compositor = c.bind("wl_compositor", 4)
         self.shm = c.bind("wl_shm", 1)
         self.wm = c.bind("xdg_wm_base", 2)
-        size = width * height * 4 * 2
         self.memfd = os.memfd_create("appjail-synthetic", os.MFD_CLOEXEC)
+        try:
+            self._open(title, held, reuse)
+        except BaseException:
+            os.close(self.memfd)
+            raise
+
+    def _open(self, title, held, reuse):
+        c, width, height, size = self.c, self.width, self.height, self.width * self.height * 4 * 2
         os.ftruncate(self.memfd, size)
         os.pwrite(self.memfd, bytes([0x40, 0x80, 0xC0, 0xFF]) * (width * height * 2), 0)
         self.pool = c.request(self.shm, "create_pool", "wl_shm_pool", size, fds=(self.memfd,))
