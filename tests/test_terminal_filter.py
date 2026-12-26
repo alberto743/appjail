@@ -63,7 +63,19 @@ def run(code, terminal):
 
 def test_nothing_is_done_for_redirected_output(tmp_path):
     with open(tmp_path / "out", "w") as f:
-        assert termfilter.plan(False, sys.stdin, f, f) is None
+        assert termfilter.plan(False, f, f, f) is None
+
+
+def test_a_terminal_input_is_closed_also_when_both_outputs_are_redirected(tmp_path):
+    master, slave = pty.openpty()  # as a shell hands it on: one descriptor, open for reading and writing
+    with open(tmp_path / "out", "w") as f, os.fdopen(slave, "rb+", buffering=0) as stdin:
+        terminal = termfilter.plan(False, stdin, f, f)
+        assert terminal is not None and terminal.pipes == {"stdout": False, "stderr": False}
+        assert terminal.popen_kwargs() == {"stdin": termfilter.subprocess.DEVNULL}
+        assert run(f"import os\ntry: os.write(0, {OSC52!r}.encode())\nexcept OSError: pass", terminal) == 0
+        assert not select.select([master], [], [], 0.3)[0], "nothing the app wrote reached the terminal"
+        assert termfilter.plan(True, stdin, f, f) is None, "raw_terminal keeps it"
+    os.close(master)
 
 
 def test_nothing_is_done_when_the_app_has_the_terminal():

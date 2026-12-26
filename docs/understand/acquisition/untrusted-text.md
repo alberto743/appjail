@@ -29,14 +29,15 @@ unescaped can also become a command.
   repository from the network), so a command cannot print untrusted text by mistake. The window does the same before
   putting text in a widget.
 - **An app's own output is cleaned too, on a terminal.** An app that shares your terminal could send the same sequences.
-  When an app's output goes to a terminal and the app does not have `raw_terminal`, appjail gives it no input (a
-  terminal answers some sequences by typing into its input), reads its output through a pipe in pieces of 64 KiB,
+  Unless the app has `raw_terminal`, appjail closes its input when that is a terminal: a terminal answers some sequences
+  by typing into its input, and a program can write to the terminal through it too. Input from a pipe or a file is kept.
+  Output that goes to a terminal, standard output or standard error, is read through a pipe in pieces of 64 KiB; appjail
   removes every escape sequence and control character (`textsafe.clean_output`: tabs and spaces are kept, a carriage
   return ends a line, nothing is cut except that a line without a newline is written out at 64 KiB, so memory stays
   bounded) and writes the lines to your terminal. Standard output and standard error of one terminal share one pipe,
-  which keeps their order. When the output is redirected, and for apps started from a menu or the window (which are not
-  terminals; the window cleans the lines itself), nothing changes. If sequences were removed, appjail says so after the
-  run.
+  which keeps their order. A stream that is redirected is left as it is, and nothing changes for apps started from a
+  menu or the window (which are not terminals; the window cleans the lines itself). If sequences were removed, appjail
+  says so after the run.
 - **Strict parsers with limits.** Catalogs, manifests and the GitHub API's answers are parsed against a fixed schema,
   with size limits; an unexpected shape is an error, not a crash or a guess.
 - **Nothing becomes a command.** appjail never passes untrusted text to a shell. Menu entries are generated: the app's

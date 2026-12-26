@@ -4,10 +4,11 @@
 """Keep what an app prints from acting on your terminal (docs/understand/acquisition/untrusted-text.md).
 
 A terminal obeys control sequences: some set the clipboard or the window title, rewrite the screen, or make the
-terminal type a reply into your input. An app that shares your terminal can send them. Unless it has `raw_terminal`,
-and when its output goes to a terminal, the app gets no input and its output goes through a pipe: a thread reads it in
-fixed-size pieces, removes every control sequence and control character, and writes the lines to your terminal.
-Redirected output, and apps started from a menu or the window (not terminals), are left alone.
+terminal type a reply into your input. An app that shares your terminal can send them, also through its input: a
+terminal is one device, usually opened for reading and writing. Unless the app has `raw_terminal`, an input that is a
+terminal is closed, and output that goes to one goes through a pipe: a thread reads it in fixed-size pieces, removes
+every control sequence and control character, and writes the lines to your terminal. A stream that is redirected, and
+apps started from a menu or the window (not terminals), are left alone.
 """
 
 import codecs
@@ -40,11 +41,12 @@ def _same_terminal(a, b):
 
 
 def plan(raw, stdin, stdout, stderr):
-    """The Terminal that cleans an app's output, or None when the app keeps the real streams.
+    """The Terminal that closes the app's input and cleans its output, or None when the app keeps the real streams.
 
     raw: the app may have your terminal as it is (`raw_terminal` or `run --raw`).
+    stdin counts too: with both outputs redirected, an app could still write to the terminal through its input.
     """
-    if raw or not (_is_terminal(stdout) or _is_terminal(stderr)):
+    if raw or not any(_is_terminal(stream) for stream in (stdin, stdout, stderr)):
         return None
     return Terminal(stdin, stdout, stderr)
 

@@ -13,12 +13,14 @@ the app had exited.
 run; make the cleaning a default that a permission turns off; a pseudo-terminal of the app's own with a filter on its
 bytes.
 
-**Decision.** A permission `raw_terminal`, off by default, and `appjail run --raw` for one run. Unless granted, when the
-app's standard output or error is a terminal, appjail gives the app no input (if its input is a terminal), reads the
-output through a pipe in pieces of 64 KiB and writes it to the terminal with every escape sequence and control
-character removed (`termfilter.py`, `textsafe.clean_output`). Redirected output, menu launches and the window's runs are
-not terminals and are left alone. With the permission, the app has the terminal as before, and gets `TERM` from your
-environment (when it is a plausible terminal name) and the terminfo directories of the host's `/usr`.
+**Decision.** A permission `raw_terminal`, off by default, and `appjail run --raw` for one run. Unless granted, appjail
+closes the app's input when it is a terminal, reads output that goes to a terminal through a pipe in pieces of 64 KiB
+and writes it there with every escape sequence and control character removed (`termfilter.py`,
+`textsafe.clean_output`). The input is closed also when both outputs are redirected: a terminal is one device, and
+measured in the test guest, a jailed program could write to it through its input. Redirected streams, menu launches and
+the window's runs are not terminals and are left alone. With the permission, the app has the terminal as before, and
+gets `TERM` from your environment (when it is a plausible terminal name) and the terminfo directories of the host's
+`/usr`.
 
 - **A terminal is the trigger, not a window.** `display` is `wayland` unless chosen otherwise, so "has a window" does
   not tell a graphical app from a command-line one, and `none` is never inferred.
