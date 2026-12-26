@@ -80,13 +80,14 @@ def test_measure_refuses_a_non_regular_member(tmp_path):
         bump.measure(arc, "m")
 
 
-def _fake_run(monkeypatch, pr_status):
+def _fake_run(monkeypatch, pr_status, delete_status=0, prs="[]"):
     calls = []
 
     def run(*cmd, capture=False, check=True):
         calls.append(cmd)
-        status = pr_status if cmd[:3] == ("gh", "pr", "create") else 0
-        return bump.subprocess.CompletedProcess(cmd, status, "", "")
+        status = {("gh", "pr", "create"): pr_status, ("git", "push", "origin", "--delete"): delete_status}
+        out = prs if cmd[:3] == ("gh", "pr", "list") else "0123abc\n" if cmd[:2] == ("git", "rev-parse") else ""
+        return bump.subprocess.CompletedProcess(cmd, status.get(cmd[:3], status.get(cmd[:4], 0)), out, "")
     monkeypatch.setattr(bump, "run", run)
     return calls
 
@@ -103,3 +104,46 @@ def test_an_opened_pull_request_keeps_the_branch(monkeypatch):
     calls = _fake_run(monkeypatch, pr_status=0)
     bump.open_pr("bump-gh-9.9.9", "tools: bump gh to 9.9.9", "body")
     assert [c[:3] for c in calls] == [("gh", "pr", "create")]
+
+
+def test_a_branch_that_could_not_be_deleted_is_told(monkeypatch):
+    _fake_run(monkeypatch, pr_status=1, delete_status=1)
+    with pytest.raises(SystemExit, match="could not be deleted"):
+        bump.open_pr("bump-gh-9.9.9", "tools: bump gh to 9.9.9", "body")
+
+
+def _release(monkeypatch, digest=None):
+    asset = {"name": "gh_99.0.0_linux_amd64.tar.gz", "size": 1, "digest": digest,
+             "browser_download_url": "https://github.com/cli/cli/releases/download/v99.0.0/gh_99.0.0_linux_amd64.tar.gz"}
+    monkeypatch.setattr(bump, "latest_release", lambda _repo: ("99.0.0", {"assets": [asset], "html_url": "u"}))
+    monkeypatch.setattr(bump, "TOOLS_PY", ROOT / "src/appjail/tools.py")
+
+
+def test_a_release_with_a_pull_request_open_or_closed_is_left_alone(monkeypatch, capsys):
+    _release(monkeypatch)
+    calls = _fake_run(monkeypatch, pr_status=0, prs='[{"number": 7}]')
+    bump.bump("gh")
+    assert "already proposed" in capsys.readouterr().out and len(calls) == 1
+
+
+def test_a_branch_without_a_pull_request_is_made_again(monkeypatch):
+    """Left by a run that failed between the push and the pull request: it was skipped for good."""
+    _release(monkeypatch)
+    calls = _fake_run(monkeypatch, pr_status=0)
+    with pytest.raises(SystemExit, match="no sha256 digest"):  # it went on to the asset
+        bump.bump("gh")
+    assert ("git", "push", "origin", "--delete", "bump-gh-99.0.0") in calls
+
+
+def test_the_other_tool_is_tried_after_a_failure(monkeypatch, capsys):
+    tried = []
+
+    def fail(name):
+        tried.append(name)
+        if name == next(iter(bump.SPECS)):
+            raise SystemExit("no digest")
+    _fake_run(monkeypatch, pr_status=0)
+    monkeypatch.setattr(bump, "bump", fail)
+    monkeypatch.setattr(bump.os, "chdir", lambda _p: None)
+    assert bump.main() == 1 and tried == list(bump.SPECS)
+    assert "no digest" in capsys.readouterr().err

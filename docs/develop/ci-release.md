@@ -7,15 +7,15 @@ job needs more. CI runs on Ubuntu only; Debian and Fedora are verified in their 
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | pushes to `main` and pull requests | the full suite with `APPJAIL_INTEGRATION=1` (the `guest-setup` action, shared with `e2e.yml`, relaxes `kernel.apparmor_restrict_unprivileged_userns` where present, installs `tests/vm/packages.txt` minus the kernel, and prints the versions under test; tests needing missing hardware skip); `package`: the packaging test and the pinned build tooling; `hygiene`: every commit message checked by `.github/scripts/commit_hygiene.py` (Dependabot's own `Signed-off-by` line is the only e-mail exempted) |
+| `ci.yml` | pushes to `main` and pull requests | the full suite with `APPJAIL_INTEGRATION=1` (the `guest-setup` action, shared with `e2e.yml`, relaxes `kernel.apparmor_restrict_unprivileged_userns` where present, installs `tests/vm/packages.txt` minus the kernel, and prints the versions under test; tests needing missing hardware skip); `package`: the packaging test and the pinned build tooling; `hygiene`: every commit message checked by `.github/scripts/commit_hygiene.py` (the only e-mail addresses let through are `noreply@…`, GitHub's `…@users.noreply.github.com` and Dependabot's own `Signed-off-by` line) |
 | `reuse.yml` | pushes to `main` and pull requests | REUSE compliance |
 | `docs.yml` | pull requests and `main`: build; `v*` tags and by hand: deploy | this site, built strictly and published to GitHub Pages |
 | `e2e.yml` | by hand and weekly | every opt-in suite, with `GITHUB_TOKEN` for the API limit |
 | `ci-gate.yml` | called by the release workflows | succeeds only if `ci.yml` passed on that commit on `main` |
 | `release.yml` | a `vX.Y.Z` tag, after the gate | builds once (`build-dist.yml`: the pinned tooling, `--no-isolation`, an sdist named after the tag, `twine check`), creates the GitHub release with the sdist and the notes; `contents: write` in that job only |
 | `pypi.yml` | a `vX.Y.Z` tag, after the gate | builds the same way and publishes with PyPI trusted publishing (no stored token) |
-| `check-platforms.yml` | monthly and by hand | `.github/scripts/check_platforms.py` compares the targeted Debian, Ubuntu LTS and Fedora (each from `tests/vm/guest.sh`; the runner label names no release) with endoflife.date and opens an issue for a newer release; it only reports, and a closed issue is not opened again |
-| `bump-tools.yml` | weekly and by hand | `.github/scripts/bump_tools.py` opens a pull request for each new stable release of `cli/cli` and `mhx/dwarfs`, moving the pins in `tools.py` (size and hash measured on the runner and checked against GitHub's digest; the download is never run or unpacked). When the pull request is refused it deletes the branch it pushed and fails, so the next run tries again |
+| `check-platforms.yml` | monthly and by hand | `.github/scripts/check_platforms.py` compares the targeted Debian, Ubuntu LTS and Fedora (each from `tests/vm/guest.sh`; the runner label names no release) with endoflife.date and opens an issue for a newer release; it only reports, and a release that has an issue, open or closed, is not reported again |
+| `bump-tools.yml` | weekly and by hand | `.github/scripts/bump_tools.py` opens a pull request for each new stable release of `cli/cli` and `mhx/dwarfs`, moving the pins in `tools.py` (size and hash measured on the runner and checked against GitHub's digest; the download is never run or unpacked). A release whose pull request was closed is not proposed again; a branch left without a pull request is made again. A tool that fails does not stop the other, and the run then fails |
 
 ## Making a release
 

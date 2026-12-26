@@ -48,8 +48,8 @@ def test_no_finding_when_current_and_one_when_newer():
     latest = {"debian": DEBIAN[1], "ubuntu": UBUNTU[1], "fedora": FEDORA[1]}
     assert cp.findings({"debian": "13", "ubuntu": "26.04", "fedora": "45"}, latest) == []
     found = cp.findings({"debian": "12", "ubuntu": "24.04", "fedora": "45"}, latest)
-    assert [t for t, _ in found] == ["platforms: Debian 13 is out (the project targets 12)",
-                                     "platforms: Ubuntu LTS 26.04 is out (the project targets 24.04)"]
+    assert [t for t, _ in found] == ["platforms: Debian 13 is out",
+                                     "platforms: Ubuntu LTS 26.04 is out"]
 
 
 def test_missing_target_or_release_is_skipped():
@@ -58,3 +58,16 @@ def test_missing_target_or_release_is_skipped():
 
 def test_text_from_the_api_is_reduced_to_a_safe_alphabet():
     assert not set(cp.clean("a\x1b[31m`$(x)`\n<b>")) & set("\x1b`$\n<>[")
+
+
+def test_the_title_does_not_depend_on_the_target_and_names_no_runner_to_pin():
+    latest = {"debian": {"name": "14", "releaseDate": "2027-08-01"}}
+    (one,), (two,) = (cp.findings({"debian": have}, latest) for have in ("12", "13"))
+    assert one[0] == two[0] and "pin `ubuntu" not in one[1]
+
+
+def test_an_issue_closed_long_ago_is_found_by_its_title(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cp, "gh", lambda *cmd: calls.append(cmd) or '[{"title": "platforms: Debian 14 is out"}]')
+    assert "platforms: Debian 14 is out" in cp.reported("platforms: Debian 14 is out")
+    assert '--search' in calls[0] and calls[0][-1] == 'in:title "platforms: Debian 14 is out"'

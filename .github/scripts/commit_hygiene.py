@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PATTERNS = ROOT / ".githooks" / "forbidden-patterns"
 MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# The mailbox `noreply` itself, or GitHub's addresses for users who hide theirs; not any address with the word in it.
+NOREPLY = re.compile(r"noreply@[A-Za-z0-9.-]+|[^@]+@users\.noreply\.github\.com", re.IGNORECASE)
 # Dependabot's own sign-off carries GitHub's public support address; nothing else is exempt.
 BOT_TRAILER = re.compile(r"^Signed-off-by: dependabot\[bot\] <support@github\.com>[ \t]*$", re.MULTILINE)
 
@@ -28,17 +30,19 @@ def load_patterns(path=PATTERNS):
 def problems(message, patterns):
     """What is wrong with one commit message, as short strings; empty if nothing."""
     found = [m.group(0) for p in patterns for m in [p.search(message)] if m]
-    found += [mail for mail in MAIL.findall(BOT_TRAILER.sub("", message)) if "noreply" not in mail.lower()]
+    found += [mail for mail in MAIL.findall(BOT_TRAILER.sub("", message)) if not NOREPLY.fullmatch(mail)]
     return found
 
 
 def main(argv):
     rev = argv[1] if len(argv) > 1 else "HEAD"
-    log = subprocess.run(["git", "log", "--format=%H%x00%B%x01", rev], check=True, capture_output=True, text=True).stdout
+    # -z ends each commit with a NUL, the one byte a message cannot hold
+    log = subprocess.run(["git", "log", "-z", "--format=%H%n%B", rev], check=True, capture_output=True, text=True,
+                         errors="replace").stdout
     patterns = load_patterns()
     bad = 0
-    for record in log.split("\x01"):
-        sha, _, message = record.strip("\n").partition("\x00")
+    for record in log.split("\0"):
+        sha, _, message = record.partition("\n")
         if not sha:
             continue
         found = problems(message, patterns)
