@@ -18,7 +18,12 @@ MAX=20000000  # bytes; far above a screenshot or the archive
 fetch() {  # fetch GUESTPATH HOSTFILE MAGIC
 	tmp="$2.fetch"
 	rm -f "$tmp"
-	"$here/ssh.sh" "f=$1; test -f \"\$f\" && test ! -L \"\$f\" && head -c $MAX \"\$f\"" > "$tmp" || { rm -f "$tmp"; echo "cannot read $1 in the guest" >&2; exit 1; }
+	"$here/ssh.sh" "f=$1; test -f \"\$f\" && test ! -L \"\$f\" && head -c $((MAX + 1)) \"\$f\"" > "$tmp" || { rm -f "$tmp"; echo "cannot read $1 in the guest" >&2; exit 1; }
+	if [ "$(wc -c < "$tmp")" -gt "$MAX" ]; then  # cut short: not the whole file
+		rm -f "$tmp"
+		echo "$1 is larger than $MAX bytes" >&2
+		exit 1
+	fi
 	if [ "$(head -c 4 "$tmp" | od -An -tx1 | tr -d ' \n')" != "$3" ]; then
 		rm -f "$tmp"
 		echo "$1 is not the file expected" >&2
@@ -38,7 +43,7 @@ results)  # a results file of tests/compositors/, written with --out into the gu
 	fetch "~/appjail/docs/compositor-assessment/$2" "$root/docs/compositor-assessment/$2" 7b0a2022 ;;
 shots)
 	[ $# -eq 3 ] || { echo "usage: $0 shots GUESTDIR HOSTDIR" >&2; exit 2; }
-	case $2 in *[!A-Za-z0-9/._~-]*) echo "GUESTDIR: letters, digits and / . _ ~ - only" >&2; exit 2 ;; esac
+	case $2 in -*|*[!A-Za-z0-9/._~-]*) echo "GUESTDIR: letters, digits and / . _ ~ - only, and no - first (find would read an option)" >&2; exit 2 ;; esac
 	[ -d "$3" ] && [ ! -L "$3" ] || { echo "$3 is not a directory" >&2; exit 2; }
 	names=$("$here/ssh.sh" "find $2 -maxdepth 1 -type f -name '*.png' -printf '%f\n'")  # regular files: no links
 	set -f

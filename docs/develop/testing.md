@@ -41,7 +41,8 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
 
 ## The scripts (`tests/vm/`, all honor `GUEST`)
 
-1. `create.sh` downloads the cloud image (verified against the distribution's checksums), creates the overlay disk, the
+1. `create.sh` downloads the cloud image into `dl/part/` and moves it to its name once it matches the distribution's
+   checksums (after a failed download or check, run it again: nothing unverified is used), creates the overlay disk, the
    ssh key and the cloud-init seed. `--force` rebuilds the overlay and the seed.
 2. `start.sh` boots the guest (ssh on 127.0.0.1 at its port, user `tester`); wait with
    `tests/vm/ssh.sh 'sudo cloud-init status --wait'`.
@@ -63,7 +64,7 @@ it reads changed, then `test.sh`.
 static checks. It is a rootless podman container (`debian:13-slim`, the hashed requirements of
 `.github/requirements-docs.txt` and the ruff of `.github/requirements-ruff.txt`) that runs no appjail code. It never
 replaces the guests: the suite on Debian is still the gate before a commit, and on all three before a push. The
-repository is mounted read-only (`serve` needs the live sources and mounts it read-write; zensical then writes `site/`
+repository is mounted read-only (`serve` reads the live sources through that mount and can write only `site/`
 and `.cache/`, both ignored by git), and every command but `image` and `serve` runs without a network. `serve` listens
 on the loopback only, on a port above the range Linux gives to outgoing connections
 (`/proc/sys/net/ipv4/ip_local_port_range`, 32768-60999 by default; the default is in `run.sh`, `PORT` changes it).

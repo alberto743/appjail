@@ -12,6 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/guest.sh"
 pk="$("$here/packages.sh" | grep -v '^linux-image\|^kernel$' | tr '\n' ' ') $kernel_pkg"
 ssh_() { "$here/ssh.sh" "$@"; }
+stamp=$(provision_stamp)  # of the files as read now: one that changes meanwhile makes test-guests.sh provision again
 
 case $GUEST in debian-compositors|ubuntu-compositors)  # the GNOME stack recommends plymouth, whose initramfs hook fails in a VM and leaves the kernel unconfigured
 	ssh_ 'sudo mkdir -p /etc/initramfs-tools/hooks && printf "#!/bin/sh\n[ \"\$1\" = prereqs ] && echo\nexit 0\n" | sudo tee /etc/initramfs-tools/hooks/plymouth >/dev/null && sudo chmod +x /etc/initramfs-tools/hooks/plymouth' ;;
@@ -52,4 +53,4 @@ elif ! ssh_ 'id -Gn | grep -qw render'; then  # the running sessions do not have
 	reboot_guest "group membership not active"
 fi
 ssh_ 'uname -r; ls /dev/dri 2>&1 | tr "\n" " "; echo'
-ssh_ "echo $(provision_stamp) > $stamp_file"  # test-guests.sh provisions again when the inputs change
+ssh_ "echo $stamp > $stamp_file"  # test-guests.sh provisions again when the inputs change
