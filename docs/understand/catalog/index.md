@@ -35,7 +35,8 @@ lookalike repository would be a typosquat delivered by your own tool. And every 
   every app whose source changed, with a loud warning when an app moves to another owner or host, and asks before
   replacing anything (the default is no). What you accept is the change you were shown: if another appjail command
   changed that source while you read the review, nothing is installed and you run the update again. One previous
-  catalog is kept per source for `index rollback`.
+  catalog is kept per source for `index rollback`. When the current catalog is missing or damaged on disk there is
+  nothing to compare with: a warning says that the changes, owners included, cannot be shown, and the question stays.
 - **One change at a time, committed at once.** Every change to the index holds one lock. A source's catalogs are kept
   under their sha256 and a small state file names the current and the previous one; writing it is the commit point,
   so a change cut short (a crash, a full disk) leaves the source as it was, and a rollback is one write.

@@ -49,6 +49,8 @@ def spawn_detached(argv, events):
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
         drain.stdout.close()
+        drain.kill()
+        drain.wait()
         raise
     finally:
         drain.stdin.close()  # the app holds the only writing end: tee ends with it

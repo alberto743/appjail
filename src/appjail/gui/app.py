@@ -367,10 +367,11 @@ class App:
 
     def close(self):
         """The user closes the window: keep its size and the list's width for the next start, then go. While a command
-        runs the window stays until it ends, so the user sees how; a question it asks meanwhile is canceled."""
+        runs the window stays until it ends, so the user sees how; its question, open or still to come, is canceled."""
         if self.busy:
             self.closing = True
             self.status.set("closing once the running command has finished")
+            dialogs.cancel_question(self.root)
             return
         if self.state_path:
             state = {"list_width": round(self.split.sashpos(0) / self.scale)}

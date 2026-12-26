@@ -106,6 +106,22 @@ def test_a_change_of_one_app_does_not_record_an_outside_edit_of_another(h, on):
 
 
 @needs_git
+def test_what_another_command_staged_stays_out_of_the_commit(h, on):
+    """Two commands at once, or one cut short between staging and committing."""
+    h.add()
+    other = store.manifest_path("other")
+    other.write_text(store.manifest_path("app").read_text().replace('"app"', '"other"'))
+    history.record("add other", "other")
+    other.write_text(other.read_text().replace("network = false", "network = true"))
+    history._git(["add", "-A"], store.config_dir())
+    cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--allow", "network", "--yes"]), Script())
+    assert history.modified("app") is False and history.log("app")[0].endswith("permissions app")
+    assert history.modified("other") is True and history.log("other")[0].endswith("add other")
+    cli.cmd_remove(cli.build_parser().parse_args(["remove", "app", "--yes"]), Script())
+    assert history.log("app")[0].endswith("remove app") and history.modified("other") is True
+
+
+@needs_git
 def test_an_ignore_file_that_is_not_text_is_replaced(h, on):
     h.add()
     ignore = store.config_dir() / ".gitignore"

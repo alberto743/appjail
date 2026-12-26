@@ -27,8 +27,9 @@ behind appjail's back would make it trust other bytes without you knowing.
   permissions, removing) is committed to a git repository in `~/.config/appjail`, by `git` running in a jail with no
   network that sees only that directory, with your git configuration and hooks ignored. Nothing is ever pushed.
 - **Tamper evidence.** `run` warns when an app's manifest differs from its last recorded state. A change of one app
-  records only that app's manifest, so an outside edit of another keeps its warning until appjail changes that app too;
-  the first commit records every manifest as it finds it. `appjail history [APP]` lists the changes.
+  records only that app's manifest, also when another command runs at the same time or was cut short, so an outside
+  edit of another keeps its warning until appjail changes that app too; the first commit records every manifest as it
+  finds it. `appjail history [APP]` lists the changes.
 - **Best effort.** Without `git`, or when the configuration directory is already inside another repository (a dotfiles
   repository), there is no history and no error.
 

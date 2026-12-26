@@ -3,6 +3,7 @@
 
 """Builds the real window under a virtual X server (Xvfb); skipped where tkinter or Xvfb is missing."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -38,6 +39,24 @@ def pump(window, until, timeout=10):
             return
         time.sleep(0.02)
     raise AssertionError("timeout")
+
+
+@contextlib.contextmanager
+def bounded_dialogs(window, timeout=10):
+    """A dialog blocks until it closes: the ones still open after `timeout` seconds are closed, and the test fails."""
+    late = []
+
+    def close():
+        late.extend(w for w in _walk(window.root) if isinstance(w, tk.Toplevel))
+        for top in reversed(late):
+            top.destroy()
+    watchdog = window.root.after(int(timeout * 1000), close)
+    try:
+        yield
+    finally:
+        if not window.gone.is_set():
+            window.root.after_cancel(watchdog)
+    assert not late, "a dialog stayed open"
 
 
 def test_list_runs_and_fills_the_log(window):
@@ -897,16 +916,58 @@ def test_closing_waits_for_the_running_command_and_cancels_its_questions(display
     monkeypatch.setattr(app.worker.cli, "main", main)
     monkeypatch.setattr(app.dialogs, "answer", lambda *_a: pytest.fail("a closing window asked"))
     window.names_before_add = ([], False)
-    window.run(["update"])
-    window.close()
-    root.update()
-    assert root.winfo_exists() and "closing" in window.status.get()
-    release.set()
-    end = time.monotonic() + 10
-    while not window.gone.is_set() and time.monotonic() < end:
+    try:
+        window.run(["update"])
+        window.close()
         root.update()
+        assert root.winfo_exists() and "closing" in window.status.get()
+        release.set()
+        _pump_until_gone(window)
+    finally:  # the command's thread is not a daemon: it must end also when the test fails
+        release.set()
+        _destroy(window)
+    assert answers == ["canceled"] and not window.busy
+
+
+def _pump_until_gone(window, timeout=10):
+    end = time.monotonic() + timeout
+    while not window.gone.is_set() and time.monotonic() < end:
+        window.root.update()
         time.sleep(0.01)
-    assert window.gone.is_set() and answers == ["canceled"] and not window.busy
+    assert window.gone.is_set()
+
+
+def _destroy(window):
+    if not window.gone.is_set():
+        window.root.destroy()
+
+
+def test_closing_during_a_question_cancels_it(display, h, monkeypatch):
+    window = app.App(tk.Tk())
+    answers, asked = [], []
+
+    def main(argv, console):
+        try:
+            answers.append(console.confirm("Install?"))
+        except app.worker.cli.Abort:
+            answers.append("canceled")
+        return 1
+
+    def close():
+        if app.dialogs.QUESTION not in window.root.children:
+            window.root.after(20, close)
+            return
+        asked.append(True)
+        window.close()
+    monkeypatch.setattr(app.worker.cli, "main", main)
+    try:
+        with bounded_dialogs(window):
+            window.run(["update"])
+            window.root.after(20, close)
+            _pump_until_gone(window)
+    finally:
+        _destroy(window)
+    assert asked == [True] and answers == ["canceled"]
 
 
 def test_a_prompt_of_a_window_that_is_gone_is_canceled(display, h, monkeypatch):
@@ -976,7 +1037,8 @@ def test_the_menu_entry_form_shows_the_writable_state_of_the_entry(window, monke
     for rw in (True, False):
         monkeypatch.setattr(app.apps, "file_types", lambda _a, rw=rw: (["image/png"], [], ["image/png"], rw, True))
         window.root.after(50, lambda: _press(window, "Continue"))
-        window._menu_entry("app")
+        with bounded_dialogs(window):
+            window._menu_entry("app")
     assert seen == [["desktop", "app", "--mime", "image/png", "--rw"], ["desktop", "app", "--mime", "image/png"]]
 
 
@@ -996,7 +1058,8 @@ def test_a_nested_dialog_gives_the_grab_back(window):
         grabs.append(top.grab_current() is top)
         top.destroy()
     window.root.after(50, inner)
-    dialogs.options_dialog(window.root, "outer", (("check", "a", "A"),))
+    with bounded_dialogs(window):
+        dialogs.options_dialog(window.root, "outer", (("check", "a", "A"),))
     assert grabs == [True] and window.root.grab_current() is None
 
 

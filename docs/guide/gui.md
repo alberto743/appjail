@@ -43,9 +43,9 @@ It runs the same commands as the terminal and shows their output in the output p
 (**Show output** and **Hide output** in the status bar), with errors, warnings and notes in their own colors. Every
 question a command asks appears as a dialog, with everything the command printed before it (it scrolls when long). The
 default answer is always No, also for writing a menu entry, where the terminal defaults to Yes. The window never
-answers for you. If you close it while a command runs, it stays until the command has finished, and a question the
-command still asks is canceled. Apps started from it run
-in their own session, so closing the window does not close them. Every command-line option has a place in the window,
+answers for you. If you close it while a command runs, it stays until the command has finished, and the command's
+questions, the open one and later ones, are canceled. Apps started from it run in their own session, so closing the
+window does not close them. Every command-line option has a place in the window,
 except the few that make no sense there (`--yes`, because the command asks and you answer; `--json`; `run --raw`).
 **Open file…** asks whether the app may change the file, with the file bound alone into the jail and read-only unless
 you tick the box. Following redirects to private addresses (the LAN and loopback, refused by default) is a check box on

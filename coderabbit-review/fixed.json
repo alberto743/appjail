@@ -1403,5 +1403,65 @@
     "status": "fixed",
     "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
     "note": "the box starts as the entry is"
+  },
+  "PR58:1": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the page says what a reused ETag can and cannot do"
+  },
+  "PR58:2": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the pages and the warning say that the changes cannot be shown"
+  },
+  "PR58:3": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "closing the window closes the open question, which cancels it"
+  },
+  "PR58:4": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the drain is ended and reaped"
+  },
+  "PR58:5": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "a prompt nobody answers is canceled when the helper ends"
+  },
+  "PR58:6": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the fake app has a deadline and ends when the test fails"
+  },
+  "PR58:7": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the command is released and the window destroyed in any case"
+  },
+  "PR58:8": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "a watchdog closes what stays open and fails the test"
+  },
+  "PR58:9": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "a warning tells that the changes, owners included, cannot be shown; refusing would leave no way to repair the catalog"
+  },
+  "PR58:10": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "only the paths of the command's own app are committed"
+  },
+  "PR58:11": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the socket has the remaining time"
+  },
+  "PR58:12": {
+    "status": "fixed",
+    "ref": "the commit 'Fix the review of wave 6'",
+    "note": "the server is ended when the wait fails"
   }
 }

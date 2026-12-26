@@ -581,7 +581,7 @@ def test_update_over_an_earlier_layout_installs_with_nothing_to_compare():
     (directory / "current.json").write_text(old)
     new = cat(("a", "b", "github:c/d"), revision=C2)
     console, code = update_db(new, C2)
-    assert code == 0 and "There is no previous catalog to compare with." in console.text
+    assert code == 0 and "current catalog is missing" in console.text
     assert indexstore.load(DB).revision == C2 and not (directory / "current.json").exists()
 
 
@@ -644,7 +644,7 @@ def test_a_damaged_current_catalog_is_told_and_replaced():
     path.write_text("{ damaged")
     new = cat(("a", "b", "github:c/d"), revision=C2)
     console, code = update_db(new, C2)
-    assert code == 0 and "cannot be read" in console.text and "no previous catalog" in console.text
+    assert code == 0 and "cannot be read" in console.text and "cannot be shown, owners included" in console.text
     assert indexstore.load(DB).revision == C2 and indexstore.previous(DB) is None
 
 

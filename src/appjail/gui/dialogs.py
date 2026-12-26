@@ -98,8 +98,11 @@ def ask_text(parent, title, prompt, ok="OK"):
     return result["value"]
 
 
-def _modal(parent, title):
-    top = tk.Toplevel(parent)
+QUESTION = "question"  # the Tk name of the dialog of a command's question: one at a time, like the commands
+
+
+def _modal(parent, title, **options):
+    top = tk.Toplevel(parent, **options)
     top.title(title)
     top.transient(parent)
     top.resizable(True, True)
@@ -147,10 +150,17 @@ def _review_box(frame, lines):
     text.see("end")
 
 
+def cancel_question(parent):
+    """Close the dialog of a command's question, if one is open: `answer` then replies None."""
+    top = parent.children.get(QUESTION)
+    if top is not None:
+        top.destroy()
+
+
 def answer(parent, request):
     """Show a Request and reply to it. Closing the dialog cancels (None)."""
     result = {"value": None}
-    top = _modal(parent, "appjail")
+    top = _modal(parent, "appjail", name=QUESTION)
     frame = ttk.Frame(top, padding=PAD)
     frame.pack(fill="both", expand=True)
     if request.review:

@@ -45,7 +45,8 @@ home that `remove` and `add` would delete.
   with the same size and validators, is seen only by a full download.
 - An `ETag` belongs to the address that sent it, and appjail does not record which one that was after a redirect. A
   server that later answers from another address, for another file with the same `ETag`, makes the update look like no
-  change. It can hide an update; it cannot install anything.
+  change. It can hide an update, or let a candidate that is already stored and past its quarantine be offered although
+  the server no longer serves it; it cannot bring in new bytes, and the candidate's hash check and the question stay.
 
 ## References
 

@@ -12,7 +12,9 @@ into another: one that is too long or holds a control character is refused. What
 serialization of what it validated, never the downloaded bytes. A hit is a suggestion: it prints the `appjail add`
 command, and installing goes through `add` and its own review. An update of a catalog shows the apps added and removed
 and every changed source, with a loud warning when an app moves to another owner, and replaces nothing before you
-agree. One previous catalog is kept for `index rollback`.
+agree. A current catalog that is missing or damaged cannot be compared: the update warns that the changes cannot be
+shown and asks all the same, since refusing would leave no way to repair it. One previous catalog is kept for
+`index rollback`.
 
 **Consequences.** Catalogs from other sources work the same way (`index add`). A catalog can list unwanted software;
 that is the case appjail is built to contain, not a flaw of the catalog format.
