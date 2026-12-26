@@ -27,31 +27,37 @@ def mark(value):
     return {True: "yes", False: "**no**", None: "–"}[value]
 
 
+def taken(focus):
+    return {True: "taken", False: "kept", None: "untested"}[focus.get("steals_focus")]
+
+
 def row(key, check, synth):
     c, s = check.get(key, {}), synth.get(key, {})
     if c.get("status") != "ok":
         return f"| {key} | {c.get('status', 'no result')} | | | | | | |"
     py = c["python"]
     hidden, capped = len(py["registry"]["hidden"]), len(py["registry"]["capped"])
-    attacks = [k for k, v in (py.get("attacks") or {}).items() if isinstance(v, dict) and v.get("ok")]
+    attacks = py.get("attacks")
+    attacks = "not run" if not isinstance(attacks, dict) else ", ".join(k for k, v in attacks.items() if v.get("ok")) or "none"
     bind = py["guessed_bind"]
     refused = "–" if bind["tried"] is None else mark(bind["closed"] and bind["protocol_error"])
     focus = "–"
     if "focus_direct" in c and c["focus_direct"].get("status") == "ok":
-        focus = f"{'taken' if c['focus_direct']['steals_focus'] else 'kept'} → {'taken' if py['focus']['steals_focus'] else 'kept'}"
+        focus = f"{taken(c['focus_direct'])} → {taken(py.get('focus', {}))}"
     differs = "–"
     if s.get("status") == "ok" and "python" in s and "direct" in s:
         same = all(not s[i].get("differs_from_direct") for i in ("python", "cpp") if i in s)
         frames = s["direct"]["windows"]["frames"]
         differs = mark(same) + ("" if frames and frames[0] else " (no frames even straight)")
     elif s.get("status", "").startswith("error"):
-        differs = "compositor broken even straight"
+        # `direct` is stored once the straight sessions are through: an error after that is of a proxy's start or sessions
+        differs = "compositor broken even straight" if "direct" not in s else "proxied sessions failed"
     latency = "–"
     if s.get("direct"):
         t = lambda i: s[i]["timing"]["sync_us"] if i in s and "timing" in s[i] else "–"
         latency = f"{t('direct')} / {t('python')} / {t('cpp')}"
     return (f"| {key} | {hidden} | {capped} | {mark(c['passed']['python'])} / {mark(c['passed'].get('cpp'))} | {refused} | "
-            f"{focus} | {', '.join(attacks) or 'none'} | {differs} | {latency} |")
+            f"{focus} | {attacks} | {differs} | {latency} |")
 
 
 def main(argv):

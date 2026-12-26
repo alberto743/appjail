@@ -14,6 +14,8 @@ Python, the price of a filtering proxy written in the standard library), wlfilte
 src/appjail/wlproxy.py, against that pass-through; `--native PROGRAM` adds the C++ prototype), synth (both proxies
 between the synthetic peers of tests/wlsynth.py: start, latency, throughput, CPU and memory, as a table). `--cold` drops the
 page cache before each repetition of `prepare` (sudo inside the guest).
+
+Competing cases run in a random order, printed with the figures; each repetition has its own where a case is repeated.
 """
 
 import argparse
@@ -57,6 +59,24 @@ def timed(fn, reps, before=None):
         t = time.perf_counter()
         fn()
         out.append(time.perf_counter() - t)
+    return out
+
+
+def shuffled(cases, what=""):
+    """The competing cases in a new random order, which is printed with the figures: with a fixed one, what the first case
+    leaves behind (a warm cache, a hot or busy CPU) would always go to the same one's account."""
+    cases = list(cases)
+    random.shuffle(cases)
+    print(f"    order{what and ' of ' + what}: " + ", ".join(c[0] if isinstance(c, tuple) else c for c in cases))
+    return cases
+
+
+def interleaved(cases, reps, before=None):
+    """{label: samples} of [(label, function)]: every repetition runs each case once, in an order of its own."""
+    out = {label: [] for label, _ in cases}
+    for i in range(reps):
+        for label, fn in shuffled(cases, f"repetition {i + 1}"):
+            out[label] += timed(fn, 1, before)
     return out
 
 
@@ -134,8 +154,8 @@ def prepare_one(name, reps, cold):
                   ("tree: find | xargs cat (read only)", lambda: shell(f"find {qr} -type f -print0 | xargs -0 cat")),
                   (f"tree: candidate, {workers} hashing threads", lambda: parallel_tree_hash(root, workers)))
     for cases, size in ((image_cases, isize), (tree_cases, tsize)):
-        for label, fn in cases:
-            row(label, timed(fn, reps, before), per=size / MB, per_unit="MB/s")
+        for label, samples in interleaved(cases, reps, before).items():
+            row(label, samples, per=size / MB, per_unit="MB/s")
 
 
 # -- launch ------------------------------------------------------------------------------------------------------------
@@ -259,7 +279,7 @@ def bench_termfilter(size_mb, native=None):
     color = "".join(f"\x1b[3{i % 8}mword{i}\x1b[0m \x1b[1mbold\x1b[0m\n" for i in range(4000)).encode()
     for label, block in (("plain text", plain), ("dense color escapes", color)):
         total = size_mb * MB
-        for kind in ("python copy (os.read/os.write)", "termfilter._pump", *(["termfilter (C++)"] if native else [])):
+        for kind in shuffled(("python copy (os.read/os.write)", "termfilter._pump", *(["termfilter (C++)"] if native else [])), label):
             r, w = os.pipe()
 
             def feed(w=w, block=block, total=total):
@@ -310,30 +330,35 @@ def bench_catalog(n_apps, reps):
     from appjail import catalog, index, indexstore
     text = synthetic_catalog(n_apps)
     print(f"\n== catalog: {n_apps} apps, {len(text.encode()) / MB:.2f} MB of JSON, {reps} repetitions")
-    row("json.loads only", timed(lambda: json.loads(text), reps), "ms")
-    row("catalog.parse (validate and clean)", timed(lambda: catalog.parse(text), reps), "ms")
     src = types.SimpleNamespace(name="bench")
     saved = indexstore.loaded
     indexstore.loaded = lambda: [(src, catalog.parse(text))]  # what `search` does: read and parse every catalog
     try:
-        row("index.search (parse + rank)", timed(lambda: index.search(["music", "editor"]), reps), "ms")
+        results = interleaved((("json.loads only", lambda: json.loads(text)),
+                               ("catalog.parse (validate and clean)", lambda: catalog.parse(text)),
+                               ("index.search (parse + rank)", lambda: index.search(["music", "editor"]))), reps)
     finally:
         indexstore.loaded = saved
+    for label, samples in results.items():
+        row(label, samples, "ms")
 
 
 # -- wlproxy -----------------------------------------------------------------------------------------------------------
 
 MAX_FDS = 28  # libwayland's limit per message batch
+ROUNDTRIP_LIMIT = 10.0  # seconds; a peer that never answers must not hold the benchmark
 
 
 class FirstFrame:
-    """Watches one client's requests and prints the wall time of its first wl_surface.attach of a buffer: the first frame.
+    """Watches one client's requests and prints the wall time of the first wl_surface.commit of an attached buffer: the first
+    frame the app submits (not its presentation, which the compositor decides).
 
-    It tracks what a filter would: the registry, the wl_compositor bound from it and the surfaces it creates.
+    It tracks what a filter would: the registry, the wl_compositor bound from it and the surfaces it creates, until the
+    client destroys them (their ids then name other objects).
     """
 
     def __init__(self, seen):
-        self.registries, self.compositors, self.surfaces, self.seen = set(), set(), set(), seen
+        self.registries, self.compositors, self.surfaces, self.attached, self.seen = set(), set(), set(), set(), seen
 
     def request(self, buf, pos, obj, opcode, size):
         body = pos + 8
@@ -347,8 +372,12 @@ class FirstFrame:
                 self.compositors.add(new_id)
         elif obj in self.compositors and opcode == 0:  # wl_compositor.create_surface(new_id)
             self.surfaces.add(struct.unpack_from("<I", buf, body)[0])
-        elif (obj in self.surfaces and opcode == 1 and not self.seen  # wl_surface.attach(buffer, x, y)
-              and struct.unpack_from("<I", buf, body)[0]):
+        elif obj in self.surfaces and opcode == 0:  # wl_surface.destroy
+            self.surfaces.discard(obj)
+            self.attached.discard(obj)
+        elif obj in self.surfaces and opcode == 1:  # wl_surface.attach(buffer, x, y): takes effect at the next commit
+            (self.attached.add if struct.unpack_from("<I", buf, body)[0] else self.attached.discard)(obj)
+        elif obj in self.attached and opcode == 6 and not self.seen:  # wl_surface.commit
             self.seen.append(1)
             print(f"frame {time.time():.6f}", flush=True)
 
@@ -452,15 +481,21 @@ def egl_fps(rt, display, seconds):
 
 
 def client_cpu(cmd, rt, display, seconds):
+    """Run a client for this time. False when it ended by itself before: the proxy's CPU is then not that of the workload."""
     env = {**os.environ, "XDG_RUNTIME_DIR": str(rt), "WAYLAND_DISPLAY": display}
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(seconds)
-    p.send_signal(signal.SIGINT)
-    p.wait(timeout=10)
+    try:
+        p.wait(timeout=seconds)
+        return False
+    except subprocess.TimeoutExpired:
+        p.send_signal(signal.SIGINT)
+        p.wait(timeout=10)
+        return True
 
 
 def sync_roundtrips(path, n):
-    """n wl_display.sync round trips on one connection: the latency a proxy adds to every request that waits."""
+    """n wl_display.sync round trips on one connection: the latency a proxy adds to every request that waits. Each one has
+    ROUNDTRIP_LIMIT seconds."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.connect(str(path))
     out, buf = [], b""
@@ -469,7 +504,11 @@ def sync_roundtrips(path, n):
         s.sendall(struct.pack("<III", 1, (12 << 16) | 0, 2))  # wl_display.sync(new_id 2)
         done = False
         while not done:
-            buf += s.recv(4096)
+            s.settimeout(max(t + ROUNDTRIP_LIMIT - time.perf_counter(), 0.001))
+            data = s.recv(4096)
+            if not data:
+                raise SystemExit(f"{path}: the connection ended during the round trips")
+            buf += data
             while len(buf) >= 8:
                 obj, word = struct.unpack_from("<II", buf)
                 size, opcode = word >> 16, word & 0xFFFF
@@ -486,14 +525,23 @@ def sync_roundtrips(path, n):
 def bench_wlproxy(seconds, n_sync):
     print("\n== wlproxy: pass-through Wayland proxy in pure Python (headless weston, gl renderer, llvmpipe)")
     with weston("bench-wl", renderer="gl") as rt:
-        row("sync round trip, direct", sync_roundtrips(rt / "bench-wl", n_sync), "ms")
-        with proxy(rt, "bench-wl", "bench-wl-proxy") as res:
-            samples = sync_roundtrips(rt / "bench-wl-proxy", n_sync)
-        row("sync round trip, through the proxy", samples, "ms")
+        def direct_sync():
+            return sync_roundtrips(rt / "bench-wl", n_sync)
 
-        direct = egl_fps(rt, "bench-wl", seconds)
-        with proxy(rt, "bench-wl", "bench-wl-proxy") as res:
-            proxied = egl_fps(rt, "bench-wl-proxy", seconds)
+        def proxied_sync():
+            with proxy(rt, "bench-wl", "bench-wl-proxy"):
+                return sync_roundtrips(rt / "bench-wl-proxy", n_sync)
+        for label, fn in shuffled((("direct", direct_sync), ("through the proxy", proxied_sync)), "the round trips"):
+            row(f"sync round trip, {label}", fn(), "ms")
+
+        fps, res = {}, {}
+        for case in shuffled(("direct", "proxy"), "weston-simple-egl"):
+            if case == "direct":
+                fps[case] = egl_fps(rt, "bench-wl", seconds)
+            else:
+                with proxy(rt, "bench-wl", "bench-wl-proxy") as res:
+                    fps[case] = egl_fps(rt, "bench-wl-proxy", seconds)
+        direct, proxied = fps["direct"], fps["proxy"]
         print(f"  weston-simple-egl -b (no vsync)       direct {direct:8.0f} fps   proxy {proxied:8.0f} fps"
               f"   ({proxied / direct:.0%})")
         print(f"    proxy: {res['messages'] / seconds:9.0f} messages/s, {res['bytes'] / seconds / MB:6.2f} MB/s, "
@@ -502,7 +550,10 @@ def bench_wlproxy(seconds, n_sync):
         for label, cmd in (("weston-simple-shm (vsync)", ["weston-simple-shm"]),
                            ("weston-simple-egl (vsync)", ["weston-simple-egl"])):
             with proxy(rt, "bench-wl", "bench-wl-proxy") as res:
-                client_cpu(cmd, rt, "bench-wl-proxy", seconds)
+                lasted = client_cpu(cmd, rt, "bench-wl-proxy", seconds)
+            if not lasted:
+                print(f"  {label:36s} failed: the client ended early")
+                continue
             print(f"  {label:36s} proxy {res['messages'] / seconds:7.0f} messages/s, "
                   f"CPU {res['cpu'] / seconds:.1%} of one core")
 
@@ -537,16 +588,24 @@ def filter_proxy(rt, upstream_name, name, command=None):
     listener.close()
     os.close(close_r)
     os.close(ready_w)
-    if os.read(ready_r, 1) != b"1":
-        raise SystemExit(f"the proxy did not start: {argv[0]}")
-    os.close(ready_r)
     result = {}
     try:
+        try:
+            ready = bool(select.select([ready_r], [], [], 20)[0]) and os.read(ready_r, 1) == b"1"
+        finally:
+            os.close(ready_r)
+        if not ready:
+            raise SystemExit(f"the proxy did not start: {argv[0]}")
         yield result
     finally:
-        result["cpu"] = proc_cpu(proc.pid)
+        if proc.poll() is None:
+            result["cpu"] = proc_cpu(proc.pid)
         os.close(close_w)
-        proc.wait(timeout=10)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
         with contextlib.suppress(FileNotFoundError):
             path.unlink()
 
@@ -555,26 +614,43 @@ def bench_wlfilter(seconds, n_sync, command=None, label="wlproxy.py"):
     """The filter itself against the pass-through of `wlproxy`: what deciding per message adds."""
     print(f"\n== wlfilter: the filtering proxy ({label}) against the pass-through (headless weston, gl renderer, llvmpipe)")
     with weston("bench-wl", renderer="gl") as rt:
-        with proxy(rt, "bench-wl", "bench-wl-pass"):
-            row("sync round trip, pass-through", sync_roundtrips(rt / "bench-wl-pass", n_sync), "ms")
-        with filter_proxy(rt, "bench-wl", "bench-wl-filter", command):
-            row("sync round trip, filter", sync_roundtrips(rt / "bench-wl-filter", n_sync), "ms")
+        def through(make, name, *more):
+            def sync():
+                with make(rt, "bench-wl", name, *more):
+                    return sync_roundtrips(rt / name, n_sync)
+            return sync
+        for case, fn in shuffled((("pass-through", through(proxy, "bench-wl-pass")),
+                                  ("filter", through(filter_proxy, "bench-wl-filter", command))), "the round trips"):
+            row(f"sync round trip, {case}", fn(), "ms")
 
-        direct = egl_fps(rt, "bench-wl", seconds)
-        with proxy(rt, "bench-wl", "bench-wl-pass") as res:
-            passed = egl_fps(rt, "bench-wl-pass", seconds)
-        with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
-            filtered = egl_fps(rt, "bench-wl-filter", seconds)
+        fps = {}
+        for case in shuffled(("direct", "pass-through", "filter"), "weston-simple-egl"):
+            if case == "direct":
+                fps[case] = egl_fps(rt, "bench-wl", seconds)
+            elif case == "filter":
+                with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
+                    fps[case] = egl_fps(rt, "bench-wl-filter", seconds)
+            else:
+                with proxy(rt, "bench-wl", "bench-wl-pass") as res:
+                    fps[case] = egl_fps(rt, "bench-wl-pass", seconds)
+        direct, passed, filtered = fps["direct"], fps["pass-through"], fps["filter"]
         print(f"  weston-simple-egl -b (no vsync)  direct {direct:7.0f} fps   pass-through {passed:7.0f} fps "
               f"({passed / direct:.0%}, CPU {res['cpu'] / seconds:.0%})   filter {filtered:7.0f} fps "
               f"({filtered / direct:.0%}, CPU {fres['cpu'] / seconds:.0%})")
 
         for name, cmd in (("weston-simple-shm (vsync)", ["weston-simple-shm"]),
                           ("weston-simple-egl (vsync)", ["weston-simple-egl"])):
-            with proxy(rt, "bench-wl", "bench-wl-pass") as res:
-                client_cpu(cmd, rt, "bench-wl-pass", seconds)
-            with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
-                client_cpu(cmd, rt, "bench-wl-filter", seconds)
+            lasted = []
+            for case in shuffled(("pass-through", "filter"), name):
+                if case == "filter":
+                    with filter_proxy(rt, "bench-wl", "bench-wl-filter", command) as fres:
+                        lasted.append(client_cpu(cmd, rt, "bench-wl-filter", seconds))
+                else:
+                    with proxy(rt, "bench-wl", "bench-wl-pass") as res:
+                        lasted.append(client_cpu(cmd, rt, "bench-wl-pass", seconds))
+            if not all(lasted):
+                print(f"  {name:32s} failed: the client ended early")
+                continue
             print(f"  {name:32s} pass-through CPU {res['cpu'] / seconds:.1%}   filter CPU "
                   f"{fres['cpu'] / seconds:.1%} of one core")
 
@@ -665,9 +741,11 @@ def synth_workloads(path, proxy, ws, quick=False):
                         c.send(ws.echo(ws.COMMAND_BASE, 1), (r,))
                     got = c.until(lambda m: len(m) >= window)
                     assert got is not None and len(got) == window
+                    returned = len(c.fds)
                     for _pos, fd in c.fds:
                         os.close(fd)
                     c.fds = []
+                    assert returned == window, f"{returned} descriptors came back with {window} echoes"
                     done += window
                 return time.perf_counter() - t
         finally:
@@ -705,40 +783,43 @@ def bench_synth(native, quick=False, out_path=None):
         impls["c++"] = [str(Path(native).resolve())]
     results = {}
     d = Path(tempfile.mkdtemp(prefix="wlb", dir="/tmp"))
-    server = synth_server(d / "server")
     try:
-        for name, argv in impls.items():
-            r = results[name] = {}
-            if argv is None:
-                r["work"] = synth_workloads(d / "server", None, ws, quick)
-                continue
-            starts = []
-            for _ in range(10):
+        for name, argv in shuffled(impls.items()):  # each against a server of its own: it carries what earlier runs left
+            with contextlib.ExitStack() as stack:
+                server = synth_server(d / "server")
+                stack.callback((d / "server").unlink, missing_ok=True)
+                stack.callback(server.wait, 10)
+                stack.callback(server.stdin.close)
+                r = results[name] = {}
+                if argv is None:
+                    r["work"] = synth_workloads(d / "server", None, ws, quick)
+                    continue
+                starts = []
+                for _ in range(10):
+                    with ws.ProxyProcess(argv, d / "server", d) as p:
+                        starts.append(p.started_in)
+                r["start"] = statistics.median(starts)
+                rt = d / f"rt-{name}"
+                rt.mkdir(mode=0o700)
+                jailed = []
+                for _ in range(5):
+                    t = time.perf_counter()
+                    with wayland.FilteringProxy(d / "server", str(rt), warn=lambda *_: None,
+                                                program=None if name == "python" else argv[0]) as path:
+                        jailed.append(time.perf_counter() - t)
+                        with ws.Peer(path) as c:
+                            c.send(ws.get_registry(2))
+                            assert c.roundtrip() is not None
+                r["start_jailed"] = statistics.median(jailed)
                 with ws.ProxyProcess(argv, d / "server", d) as p:
-                    starts.append(p.started_in)
-            r["start"] = statistics.median(starts)
-            rt = d / f"rt-{name}"
-            rt.mkdir(mode=0o700)
-            jailed = []
-            for _ in range(5):
-                t = time.perf_counter()
-                with wayland.FilteringProxy(d / "server", str(rt), warn=lambda *_: None,
-                                            program=None if name == "python" else argv[0]) as path:
-                    jailed.append(time.perf_counter() - t)
-                    with ws.Peer(path) as c:
-                        c.send(ws.get_registry(2))
-                        assert c.roundtrip() is not None
-            r["start_jailed"] = statistics.median(jailed)
-            with ws.ProxyProcess(argv, d / "server", d) as p:
-                r["rss_idle"] = p.status("VmRSS")
-                r["work"] = synth_workloads(p.path, p, ws, quick)
-                r["rss_peak"] = p.status("VmHWM")
-            print(f"  {name}: measured", flush=True)
+                    r["rss_idle"] = p.status("VmRSS")
+                    r["work"] = synth_workloads(p.path, p, ws, quick)
+                    r["rss_peak"] = p.status("VmHWM")
+                print(f"  {name}: measured", flush=True)
     finally:
-        server.stdin.close()
-        server.wait(10)
         import shutil
         shutil.rmtree(d, ignore_errors=True)
+    results = {name: results[name] for name in impls}  # the columns in one order, whatever ran first
     print_synth_table(results)
     if out_path:
         Path(out_path).write_text(json.dumps(results, indent=1, default=float) + "\n")
@@ -838,24 +919,41 @@ def first_frame(rt, upstream, name, mode, timeout):
             path.unlink()
 
 
+def window_sample(rt, name, mode, timeout, cold, attempts=3):
+    """One first_frame of this mode. A `metadata` start that found no usable record of a full check (a `full` one stopped by
+    its timeout leaves none) hashes everything and writes a new one: that sample is another mode's, so it is taken again."""
+    from appjail import store
+    record = store.check_record(name)
+
+    def stamp():
+        return record.stat().st_mtime_ns if record.exists() else None
+    for _ in range(attempts):
+        if cold:
+            drop_caches()
+        before = stamp()
+        t = first_frame(rt, "bench-win", name, mode, timeout)
+        if mode == "full" or t is None or before is not None and stamp() == before:
+            return t
+    raise SystemExit(f"{name}: every start hashes the app again, there is no `metadata` start to measure")
+
+
 def bench_window(apps, reps, cold, timeout=90):
     print(f"\n== window: `run` until the first frame, {'cold' if cold else 'warm'} page cache, {reps} repetitions"
           " (headless weston; 'full' = the record removed, so the start hashes; 'metadata' = the check by metadata)")
     with weston("bench-win") as rt:
         for name in apps:
             first_frame(rt, "bench-win", name, "full", timeout)  # a first run: the app's own first-start work
-            for mode in ("full", "metadata"):
-                samples = []
-                for _ in range(reps):
-                    if cold:
-                        drop_caches()
-                    t = first_frame(rt, "bench-win", name, mode, timeout)
+            samples = {"full": [], "metadata": []}
+            for i in range(reps):
+                for mode in shuffled(samples, f"repetition {i + 1}"):
+                    t = window_sample(rt, name, mode, timeout, cold)
                     if t is None:
                         print(f"  {name} {mode}: no frame within {timeout} s")
-                        break
-                    samples.append(t)
-                if samples:
-                    row(f"{name}: {mode}", samples)
+                    else:
+                        samples[mode].append(t)
+            for mode, times in samples.items():
+                if times:
+                    row(f"{name}: {mode} ({len(times)} of {reps})", times)
 
 
 # -- metadata ----------------------------------------------------------------------------------------------------------
@@ -876,9 +974,10 @@ def bench_metadata(apps, reps, cold, small_files):
         for label, root in roots:
             files, size = tree_size(root)
             print(f"- {label}: {files} files, {size / MB:.0f} MB")
-            row("appimage.tree_metadata_digest", timed(lambda root=root: appimage.tree_metadata_digest(root), reps,
-                                                         before), "ms")
-            row("appimage.tree_digest", timed(lambda root=root: appimage.tree_digest(root), reps, before), "ms")
+            cases = (("appimage.tree_metadata_digest", lambda root=root: appimage.tree_metadata_digest(root)),
+                     ("appimage.tree_digest", lambda root=root: appimage.tree_digest(root)))
+            for case, samples in interleaved(cases, reps, before).items():
+                row(case, samples, "ms")
 
 
 def main():

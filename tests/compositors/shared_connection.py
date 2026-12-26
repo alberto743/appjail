@@ -41,6 +41,7 @@ PRIVILEGED_CALL = {
     "org.kde.KWin": ("/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "('appjail-probe',)"),
     "org.kde.plasmashell": ("/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "('print(1 + 1)',)"),
 }
+PROXY_ERRORS = {f"org.freedesktop.DBus.Error.{e}" for e in ("AccessDenied", "ServiceUnknown", "NameHasNoOwner")}
 # The service's own side-effect-free call, which a confined grant must still reach (removing a notification that does not
 # exist changes nothing).
 SERVICE_CALL = {
@@ -52,9 +53,7 @@ SERVICE_CALL = {
 
 def connections(session):
     """{well-known name: unique name of the connection that owns it}."""
-    with contextlib.suppress(ValueError):
-        return {e["name"]: e.get("connection") for e in json.loads(probe.busctl(session, "list", "--json=short").stdout)}
-    return {}
+    return {e["name"]: e.get("connection") for e in probe.bus_names(session)}
 
 
 def allowed(name):
@@ -65,8 +64,14 @@ def allowed(name):
     return True
 
 
+def refused_by_proxy(name, message):
+    """Whether this error is xdg-dbus-proxy's own: it gives the error's name as its message too, which no service does."""
+    return name in PROXY_ERRORS and message == name
+
+
 def through_proxy(session, rules, calls):
-    """Start xdg-dbus-proxy with `--filter` and `rules`, connect through it and send each (destination, call)."""
+    """Start xdg-dbus-proxy with `--filter` and `rules`, connect through it and send each (destination, call). `reached`: the
+    proxy let the call through; `error` names what the service answered when it was not a result."""
     import gi
 
     gi.require_version("Gio", "2.0")
@@ -90,7 +95,12 @@ def through_proxy(session, rules, calls):
                                            Gio.DBusCallFlags.NONE, 8000, None)
                     out.append({"reached": True, "answer": str(reply.unpack())[:120]})
                 except GLib.Error as e:
-                    out.append({"reached": False, "answer": e.message[:160]})
+                    remote = Gio.DBusError.get_remote_error(e)
+                    if remote is None:  # no reply from either (a timeout, a closed connection): not a refusal
+                        raise
+                    message = e.message.removeprefix(f"GDBus.Error:{remote}: ")
+                    refused = refused_by_proxy(remote, message)
+                    out.append({"reached": not refused, "answer": f"{remote}: {message}"[:160], **({} if refused else {"error": remote})})
             return out
         finally:
             probe.stop(proxy)

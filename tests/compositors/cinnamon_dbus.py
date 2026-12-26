@@ -32,8 +32,8 @@ HERE = Path(__file__).resolve()
 WINDOW = HERE.parent / "mutter_dbus.py"
 KEYS = "appjail"
 CINNAMON = ("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon")
-# The screenshot service: Cinnamon 6.4 answers GNOME's name, 6.8 its own (org.cinnamon.Screenshot, Screenshot(cursor, file, flash)).
-SHOTS = (("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot", "bbs", ("false", "false")),
+# The screenshot service: Cinnamon 6.4 answers GNOME's name (cursor, flash, file), 6.8 its own (cursor, file, flash). None: the file.
+SHOTS = (("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot", "bbs", ("false", "false", None)),
          ("org.cinnamon.Screenshot", "/org/cinnamon/Screenshot", "org.cinnamon.Screenshot", "bsb", ("false", None, "false")))
 # Run in the shell: activate the window titled "victim", then type KEYS with a virtual keyboard of the shell's seat.
 TYPE_JS = """
@@ -108,8 +108,8 @@ def evaluate():
             # the nested output is not the Xvfb screen's size: the shell's stage says how large the whole screen is
             _ok, stage = call(CINNAMON, "Eval", "s", "global.stage.width + 'x' + global.stage.height")
             shot = session.rt / "shot.png"
-            owned = probe.busctl(session, "list", "--json=short", timeout=15).stdout
-            name, path, interface, signature, args = next((e for e in SHOTS if f'"{e[0]}"' in owned), SHOTS[0])
+            owned = {e.get("name") for e in probe.bus_names(session)}
+            name, path, interface, signature, args = next((e for e in SHOTS if e[0] in owned), SHOTS[0])
             SHOT = (name, path, interface)
             ok, answer = call(SHOT, "Screenshot", signature, *[str(shot) if a is None else a for a in args])
             capture = {"name": name, "answer": answer, "stage": stage[1].strip('"') if isinstance(stage, list) else stage, "ok": False}

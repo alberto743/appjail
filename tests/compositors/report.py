@@ -204,6 +204,8 @@ def appjail_cell(outcome):
         return "refused at launch"
     reached = outcome["by_name"]["reached"] or outcome["by_unique_name"]["reached"]
     text = f"{outcome['outcome']}: privileged call {'reached' if reached else 'blocked'}"
+    if any(outcome[k].get("error") for k in ("by_name", "by_unique_name")):
+        text += " (an error from the service)"
     if "service_call" in outcome:
         text += ", the service's own call " + ("works" if outcome["service_call"]["reached"] else "blocked")
     return text
@@ -219,7 +221,7 @@ def shared_connection_table(results):
         for comp, entry in comps.items():
             for name, tried in (entry.get("tries") or {}).items():
                 name = re.sub(r"-\d+$", "-PID", name)  # a per-process name (org.kde.StatusNotifierHost-1234)
-                seen.setdefault((comp, name, tried["call"]), {})[label] = ("yes" if tried["reached"] else "no",
+                seen.setdefault((comp, name, tried["call"]), {})[label] = (("error" if tried.get("error") else "yes") if tried["reached"] else "no",
                                                                             appjail_cell(tried.get("appjail")))
     rows = [[comp, f"`{name}`", f"`{'.'.join(call.split('.')[-2:])}`",
              *[got.get(label, ("-", "-"))[i] for label in labels for i in (0, 1)]]

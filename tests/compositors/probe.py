@@ -98,7 +98,8 @@ def run(argv, **kw):
     try:
         return subprocess.run(argv, **kw)
     except (OSError, subprocess.SubprocessError) as e:
-        return subprocess.CompletedProcess(argv, 127, "", str(e))
+        return subprocess.CompletedProcess(argv, 127, "", str(e)) if kw["text"] else \
+            subprocess.CompletedProcess(argv, 127, b"", str(e).encode())
 
 
 def package_version(*packages):
@@ -250,11 +251,12 @@ def tool(env, argv, **kw):
     return {"ok": out.returncode == 0, "detail": (out.stderr or out.stdout).strip()[:120] if out.returncode else ""}
 
 
-def functional(session, display, restricted):
+def functional(session, display, restricted, full=True):
     """What a client can really do on a socket, with real tools (advertised is not the same as usable): capture the
     screen, read another client's clipboard, type. `restricted` is (directory, name) of the restricted socket or None.
-    Each is tried on the compositor's own socket and on the restricted one."""
-    sockets_ = {"full": (session.rt, display)}
+    Each is tried on the compositor's own socket (unless `full` is false: wl-copy there ends Muffin and Cinnamon) and on the
+    restricted one. `untested` marks a clipboard that no other client could fill."""
+    sockets_ = {"full": (session.rt, display)} if full else {}
     if restricted:
         sockets_["restricted"] = restricted
     result = {}
@@ -270,7 +272,8 @@ def functional(session, display, restricted):
         try:
             time.sleep(1.0)
             if victim.poll() is not None:
-                result.setdefault("clipboard", {})[label] = {"ok": False, "detail": "no victim: " + victim.stderr.read().decode(errors="replace").strip()[:100]}
+                result.setdefault("clipboard", {})[label] = {"ok": False, "untested": True,
+                                                             "detail": "no victim: " + victim.stderr.read().decode(errors="replace").strip()[:100]}
             else:
                 got = run(["wl-paste", "--no-newline"], env=env, timeout=10)
                 result.setdefault("clipboard", {})[label] = {"ok": got.returncode == 0 and got.stdout == "appjail-secret",
@@ -310,16 +313,23 @@ def busctl(session, *args, timeout=20):
     return run(["busctl", f"--address={session.address}", "--no-pager", *args], env=session.env(), timeout=timeout)
 
 
+def bus_names(session):
+    """What `busctl list` says of the session's bus, one dict per name. Raises RuntimeError when it cannot be read: an empty
+    list would look like a compositor that owns nothing."""
+    out = busctl(session, "list", "--json=short")
+    try:
+        if out.returncode == 0:
+            return json.loads(out.stdout)
+    except ValueError:
+        pass
+    raise RuntimeError(f"the names of the bus cannot be listed: {(out.stderr or out.stdout).strip()[:200]}")
+
+
 def owned_by(session, pid):
     """The well-known bus names whose owner is this process or one of its descendants."""
     names = []
-    out = busctl(session, "list", "--json=short").stdout
-    try:
-        entries = json.loads(out)
-    except ValueError:
-        return names
     family = descendants(pid) | {pid}
-    for entry in entries:
+    for entry in bus_names(session):
         name = entry.get("name", "")
         if not name.startswith(":") and name != "org.freedesktop.DBus" and entry.get("pid") in family:
             names.append(name)
@@ -458,7 +468,10 @@ def survey(key):
             time.sleep(SETTLE.get(key, 0.0))
             # D-Bus first: a client of the functional checks can crash the compositor (Muffin 6.4 dies of a floating-point
             # exception serving wl-copy and wl-paste), and its bus names go with it
-            result["dbus"] = dbus_section(session, proc.pid, display)
+            try:
+                result["dbus"] = dbus_section(session, proc.pid, display)
+            except RuntimeError as e:  # the Wayland side is still worth measuring
+                result["dbus"] = {"names": {}, "connections": [], "calls": [], "error": str(e)}
             result["wayland"] = wayland_section(session, display)
             result["survived_clients"] = proc.poll() is None
         except Exception as e:  # noqa: BLE001  (one compositor must not stop the others)

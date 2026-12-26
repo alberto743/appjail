@@ -13,7 +13,7 @@ measured by proxy.py):
 * windows: several clients at once each map an xdg_toplevel and draw frames into wl_shm buffers of a memfd pool (fds),
   waiting for each frame callback; the frames done must be the same through a proxy as straight;
 * ids: wl_region objects made and destroyed by the hundred, so the compositor frees ids with delete_id and the client
-  reuses them; where gtk_shell1 is offered, a gtk_surface1 is released and its id reused for a wl_surface, whose frame
+  reuses them; where gtk_shell1 has the request, a gtk_surface1 is released and its id reused for a wl_surface, whose frame
   request has the opcode of gtk_surface1.present: it must not be dropped (the frame callback comes);
 * errors: a request to an object that does not exist gets the compositor's own wl_display.error, the same through a
   proxy; a title in a message of the largest size libwayland takes (4 KiB) passes;
@@ -50,6 +50,7 @@ CLIENTS = 4
 REGIONS = 400
 MANY = 24
 NEXT = 3  # a raw client's next id after its registry (2): libwayland servers take new ids only in order
+GTK_RELEASE_VERSION = 5  # gtk_surface1.release works on a gtk_shell1 bound at 5 (Mutter); one of version 3 (Muffin, Wayfire) refuses it
 LIBWAYLAND_MAX = 4096  # the largest message libwayland's connection buffer takes by default (the wire allows 65532)
 
 
@@ -58,6 +59,7 @@ def windows(path, proto):
     frames, intervals, errors = [], [], []
 
     def one(i):
+        w = None
         try:
             c = ws.WlClient(path, proto)
             w = ws.Window(c, 64 + i, 48, title=f"appjail synthetic {i}")
@@ -66,19 +68,19 @@ def windows(path, proto):
                 w.frame(timeout=3)
                 intervals.append(time.perf_counter() - t)
                 t = time.perf_counter()
-            frames.append(w.frames)
             w.close()
             c.close()
         except Exception as e:  # noqa: BLE001
             errors.append(f"{type(e).__name__}: {e}"[:160])
-            frames.append(None)
+        finally:
+            frames.append(w.frames if w else 0)  # also of a client that failed: the count is what is compared
 
     threads = [threading.Thread(target=one, args=(i,)) for i in range(CLIENTS)]
     for t in threads:
         t.start()
     for t in threads:
         t.join(120)
-    return {"frames": sorted(frames, key=lambda f: -1 if f is None else f),
+    return {"frames": sorted(frames),
             "interval_ms": round(statistics.median(intervals) * 1000, 2) if intervals else None, "errors": errors}
 
 
@@ -98,9 +100,11 @@ def ids(path, proto):
             c.roundtrip()
         out["regions"] = REGIONS
         out["highest_id"] = highest  # ids reused: far below REGIONS
-        if "gtk_shell1" in c.globals:
-            name, version = c.globals["gtk_shell1"]
-            shell = c.request(c.registry, "bind", name, ("gtk_shell1", min(version, 5)))
+        if "gtk_shell1" in c.globals and c.globals["gtk_shell1"][1] < GTK_RELEASE_VERSION:
+            out["gtk_id_reused"] = f"unsupported: gtk_shell1 version {c.globals['gtk_shell1'][1]} has no gtk_surface1.release"
+        elif "gtk_shell1" in c.globals:
+            name, _version = c.globals["gtk_shell1"]
+            shell = c.request(c.registry, "bind", name, ("gtk_shell1", GTK_RELEASE_VERSION))
             surface = c.request(comp, "create_surface", "wl_surface")
             gtk = c.new_id("gtk_surface1")
             c.peer.send(wlproxy.message(shell, wlproxy.GTK_SHELL_GET_GTK_SURFACE, ws.u32(gtk, surface)))
