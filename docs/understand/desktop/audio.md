@@ -42,7 +42,8 @@ So a separate microphone permission could not be a real promise on the host's so
   message.
 - **Fallback.** When the private graph cannot run (a tool missing from `/usr/bin` and `/bin`, the only places its jail
   looks; no Pulse server to tunnel to; a graph that does not come up, or loses a daemon or its socket before the app
-  starts; daemons that cannot be started), an app with `mic` gets the host's Pulse socket with a warning, and an app
+  starts; daemons that cannot be started), an app with `mic` gets the host's Pulse socket with a warning, if there is
+  one that may be given (the conditions above; with no Pulse server there is none, and so no sound), and an app
   without `mic` gets no sound, with a warning: silence is visible and harmless, a microphone opened without permission
   is not.
 

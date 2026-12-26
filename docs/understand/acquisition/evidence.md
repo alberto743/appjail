@@ -51,7 +51,8 @@ How the pin is used afterwards:
   with no option to override it: a release that suddenly lacks the digest or the attestation its predecessors had is a
   classic sign of a compromised publisher.
 - **For tier 4 GitHub apps**, where no digest identifies a candidate, `update` offers to download it once when first
-  seen, only to hash it, and refuses to install it at the end of the quarantine unless it still hashes the same.
+  seen, only to hash it; if you accept, it refuses to install it at the end of the quarantine unless it still hashes the
+  same.
 - **For URL and file apps**, `update APP --sha256 HEX` raises a tier 5 app to tier 4 when the hash matches; a tier 4 app
   stays tier 4 only if every new version comes with a matching hash.
 
@@ -79,6 +80,7 @@ How the pin is used afterwards:
 - GitHub Changelog,
   [Releases now expose digests for release assets](https://github.blog/changelog/2025-06-03-releases-now-expose-digests-for-release-assets/),
   June 2025.
-- Wikipedia, [Trust on first use](https://en.wikipedia.org/wiki/Trust_on_first_use).
+- IETF, [RFC 7435: Opportunistic Security](https://www.rfc-editor.org/rfc/rfc7435.html), section 2, defines trust on
+  first use.
 - SLSA, [Supply chain threats](https://slsa.dev/spec/v1.0/threats-overview): where in the chain each kind of evidence
   helps.

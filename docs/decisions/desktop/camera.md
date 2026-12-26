@@ -8,7 +8,8 @@ the device, binding the device is the only path that works.
 
 **Decision.** `camera` binds only the `/dev/video*` nodes whose driver reports video capture, and for each only its own
 `/sys` directory (read-only, with the `/sys/dev/char` link that tools follow to identify it). Video output, metadata
-and codec nodes and the media controller stay out. A first version bound every video node and the whole of
+and codec nodes and the media controller stay out. An app that also has `gpu` sees the whole of `/sys/devices` and
+`/sys/dev/char` through that grant. A first version bound every video node and the whole of
 `/sys/devices`; capture needs neither. Apps that use PipeWire for the camera (browsers) use the Camera portal instead,
 which needs no device in the jail.
 

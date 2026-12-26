@@ -5,15 +5,18 @@
 
 ## What it is
 
-Some findings during an update are **blocks**: the update stops, nothing is downloaded or recorded, and no answer or
-option lets it go on. Others are **cautions**: shown prominently, but you decide.
+Some findings during an update are **blocks**: nothing is installed, and no answer lets it go on. Most are found before
+any download; some need the bytes, and the one that finds a changed candidate records it and restarts its quarantine.
+Others are **cautions**: shown prominently, but you decide.
 
 ## Why it matters
 
 The signs of a compromised publisher are often removals: a release without the attestation the previous ones had, an
 asset without a digest, a repository now owned by another account. A prompt that offers to continue anyway turns each
-of these into one more "yes" to type through. Making them blocks means the only way forward is a fresh, explicit trust
-decision: removing the app and adding it again, with the review of `add`.
+of these into one more "yes" to type through. Making them blocks means that a change of owner or weaker evidence needs a
+fresh, explicit trust decision: removing the app and adding it again, with the review of `add`. The other two have an
+ordinary way forward: a candidate that changed waits out a new quarantine, and a tier 4 URL or file app is updated with
+the publisher's hash (`--sha256`).
 
 ## How appjail uses it
 

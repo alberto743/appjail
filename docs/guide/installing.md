@@ -43,7 +43,8 @@ copy is checked; the original is untouched.
 
 ## Helper tools
 
-Two kinds of AppImage need a helper appjail does not take from your distribution:
+Two tasks need a helper appjail does not take from your distribution: extracting AppImages built on DwarFS, and
+verifying build attestations.
 
 ```sh
 appjail tools install dwarfs    # AppImages built on DwarFS instead of SquashFS

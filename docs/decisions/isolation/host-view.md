@@ -24,7 +24,7 @@ the Debian 13 guest, in four variants of the view, three rounds each, then on Ub
 - What narrowing hides is the list of programs and menu entries (1029 programs and 11 entries became 2 and 0). It does
   not hide the installed packages (`/usr/share/doc`, 916 entries), the library files and versions, or the distribution
   release: apps need those directories.
-- Not measured: anything interactive (links, file and print dialogs, drag and drop), Electron apps, Ubuntu and Fedora.
+- Not measured: anything interactive (links, file and print dialogs, drag and drop) and Electron apps.
   The static scan shows that all four apps name `xdg-open` and none ran it.
 
 **Options.**

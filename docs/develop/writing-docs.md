@@ -7,6 +7,7 @@ It is a single connected text: every page says where it sits in the argument, an
 
 ```sh
 tests/vm/docs.sh                # builds in the guest, strict; the result is in vm/<guest>/site
+tests/container/run.sh image    # once, and after the pins change: builds the tooling image (needs the network)
 tests/container/run.sh build    # the same in a podman container (site/), offline
 tests/container/run.sh serve    # live preview on the loopback (the URL is printed)
 ```

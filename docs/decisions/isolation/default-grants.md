@@ -11,7 +11,8 @@ neither.
 only ever *reduce* permissions); grant nothing but the window.
 
 **Decision.** `add` grants only the window. Sound, microphone, GPU and the rest are explicit grants, and an app with no
-window at all can be given `display = none`, chosen by you, never inferred.
+window at all can be given `display = none`, chosen by you, never inferred. The microphone is a grant of its own in the
+default audio mode; `audio_mode = pulse`, which you have to choose, always includes it.
 
 **Consequences.** Installing a media or Electron app takes one more option. A missing grant fails visibly (no sound,
 slow rendering) and is fixed with `perms APP --allow ...`; an unneeded grant fails silently. Apps installed before the

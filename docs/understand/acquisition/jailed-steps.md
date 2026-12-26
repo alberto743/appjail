@@ -38,7 +38,7 @@ What the downloader may do is decided by appjail, never by the server:
 | Download | Allowed |
 |---|---|
 | a GitHub release asset, a pinned tool | https only, to `github.com` and `*.githubusercontent.com`; an asset stops at the size GitHub announced |
-| an `--url` app, or a catalog (the built-in one included) | an https start, redirects to any public host; a redirect to a private network address is refused unless your URL is itself on one or you pass `--allow-private-redirects`; a plain-http step is reported and needs a confirmation unless your `--sha256` matches; a size cap (1 GiB for apps by default, `--max-size`; 16 MiB for catalogs) and an exact `Content-Length` |
+| an `--url` app, or a catalog (the built-in one included) | an https start, redirects to any public host; a redirect to a private network address is refused unless your URL is itself on one or you pass `--allow-private-redirects`; a size cap (1 GiB for apps by default, `--max-size`; 16 MiB for catalogs), and as many bytes as `Content-Length` says when the server sends one. A redirect through plain http is reported: for an app it also needs a confirmation, unless your `--sha256` matches; for a catalog it is a warning before the review of the changes |
 
 An AppImage of any source may be at most 2 GiB. Credentials in URLs are refused everywhere. The small JSON answers of
 the GitHub API and the attestation bundles are fetched by appjail itself, as data with size limits: they are parsed,
@@ -57,7 +57,8 @@ writable. The jail is watched while it runs and killed beyond 4 GiB of disk use,
 output is drained as it arrives, only the first and last 16 KiB are kept, and an output stream beyond 64 MiB also kills
 it. These limits hold until the output is closed, not only until the first process exits: a process it left behind
 is killed with it at the time limit, and the tree is measured once more when the step ends. The apparent size is
-checked again afterwards, so sparse files cannot hide a huge tree. The same jail runs the
+checked again afterwards, so sparse files cannot hide a huge tree. The jail also has a private `/tmp` in memory, which
+is writable and not part of what is measured; it is gone with the jail. The same jail runs the
 pinned DwarFS extractor, and the AppImage's own `--appimage-extract` when you accept that fallback.
 
 ### Validating the tree
@@ -86,8 +87,11 @@ and a hostile one can fill only its work directory.
 
 ## Limits
 
-- A URL download resolves the host once and connects to an address it has checked, so a name cannot answer public
-  first and private second (DNS rebinding). A host name that does not resolve cannot connect at all.
+- While private addresses are refused, a URL download resolves each host once and connects to an address it has checked,
+  so a name cannot answer public first and private second (DNS rebinding). There is no such check when you allowed
+  private redirects or your own URL is on a private address.
+- The disk limit of the extraction does not count its `/tmp`, which is in memory: an extractor that fills it uses memory
+  until it ends or the time limit ends it.
 - With `APPJAIL_ALLOW_HOST_NETWORK=1` and no `pasta`, the download jail can reach services on your own machine; it still
   sees no files of yours and keeps only what it downloaded into the staging directory.
 - The limits on size and entries refuse unusually large AppImages; they protect the disk, not the content.

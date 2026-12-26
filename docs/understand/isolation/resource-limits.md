@@ -32,8 +32,9 @@ cleanup after the app ends, work as they do without a limit. Without a limit not
 process.
 
 When the app goes over `memory_max`, the kernel's out-of-memory killer acts inside the scope and, with
-`OOMPolicy=kill`, ends every process of it. appjail then returns the status 137 and the app is gone; the user journal
-(`journalctl --user`) records the cause. Over `tasks_max` the app's `fork` and thread creation fail with an error, and
+`OOMPolicy=kill`, ends every process of it. appjail then normally returns the status 137 (ended by `SIGKILL`). The
+status alone does not prove the cause, since anything that kills the jail that way gives the same one: the user journal
+(`journalctl --user`) records it. Over `tasks_max` the app's `fork` and thread creation fail with an error, and
 over `cpu_quota` the app runs slower.
 
 Before anything else is set up appjail starts a scope for an empty command with the same properties; if systemd

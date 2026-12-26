@@ -39,6 +39,9 @@ appjail perms NAME --allow devel
 appjail run NAME --raw -- ...                # a debugger that asks questions also needs your terminal
 ```
 
+What follows `--` goes to the app, not to a debugger: appjail always starts the app's own `AppRun`. The debugger must be
+started from inside, by an app that offers it (an editor, a terminal, or `htop` with its `s` key, which runs `strace`).
+
 With it the app can trace its own processes, and run them at fixed addresses (`gdb` asks for that). It cannot reach
 processes outside its jail, and the filter still applies to whatever it traces. What a debugger can attach to depends on
 your system: with `kernel.yama.ptrace_scope` at 1 (Ubuntu) it can attach only to its own descendants, so `strace CMD`

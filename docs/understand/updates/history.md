@@ -5,8 +5,8 @@
 ## What it is
 
 Two mechanisms keep an update from leaving an app half-replaced or changed without a trace: an **atomic swap** of the
-installed version, with rollback when a step fails, and a **history** of every manifest change in a local git
-repository.
+installed version, with rollback when a step of the swap fails, and a **history** of every manifest change in a local
+git repository.
 
 ## Why it matters
 
@@ -44,6 +44,8 @@ behind appjail's back would make it trust other bytes without you knowing.
   evidence, not prevention.
 - There is no command to roll back to an earlier version of an app; the previous AppImage is not kept after a
   successful update.
+- The rollback covers the swap alone. A failure after the manifest is written (forgetting the candidate, the history,
+  the menu entry) is reported, and the new version stays installed.
 - A rollback that fails part way (a full disk, an I/O error) leaves the app as the steps that did succeed left it; the
   error lists what could not be undone. A process killed during the swap gets no rollback at all: the next start finds
   an image that does not match the manifest's pin, or a tree that does not match its marker, refuses the image or

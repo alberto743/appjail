@@ -27,7 +27,7 @@ unrestricted one would allow, and how appjail narrows it.
   <text class="dk-s" x="26" y="92">for X11-only apps</text>
   <rect class="dk-help" x="230" y="22" width="220" height="44" rx="6"/>
   <text class="dk-t" x="242" y="41">registry rule</text>
-  <text class="dk-s" x="242" y="58">no privileged interfaces</text>
+  <text class="dk-s" x="242" y="58">no privileged interfaces (1)</text>
   <rect class="dk-host" x="500" y="22" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="49">compositor (Wayland)</text>
   <rect class="dk-help" x="230" y="80" width="220" height="44" rx="6"/>
@@ -42,12 +42,12 @@ unrestricted one would allow, and how appjail narrows it.
   <text class="dk-t" x="512" y="165">desktop portals</text>
   <rect class="dk-help" x="230" y="196" width="220" height="44" rx="6"/>
   <text class="dk-t" x="242" y="215">private audio graph</text>
-  <text class="dk-s" x="242" y="232">a speaker; a mic only with mic</text>
+  <text class="dk-s" x="242" y="232">a speaker; a mic only with mic (2)</text>
   <rect class="dk-host" x="500" y="196" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="223">your audio server</text>
   <rect class="dk-help" x="230" y="254" width="220" height="44" rx="6"/>
   <text class="dk-t" x="242" y="273">pasta</text>
-  <text class="dk-s" x="242" y="290">outbound only, not your host</text>
+  <text class="dk-s" x="242" y="290">outbound only, not your host (3)</text>
   <rect class="dk-host" x="500" y="254" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="281">the internet</text>
   <rect class="dk-help" x="230" y="312" width="220" height="44" rx="6"/>
@@ -69,13 +69,17 @@ unrestricted one would allow, and how appjail narrows it.
   <path class="dk-l" d="M180 392 H230 M450 392 H500"/>
   <rect class="dk-help" x="230" y="428" width="220" height="44" rx="6"/>
   <text class="dk-t" x="242" y="447">accessibility proxy</text>
-  <text class="dk-s" x="242" y="464">the app's own window only</text>
+  <text class="dk-s" x="242" y="464">its window and events, its keys (4)</text>
   <rect class="dk-host" x="500" y="428" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="455">accessibility bus</text>
   <path class="dk-l" d="M180 450 H230 M450 450 H500"/>
 </svg>
 <figcaption>Only the window channel exists by default. Every other channel exists only when the manifest grants it, and
-always passes through the narrowing shown in the middle.</figcaption>
+passes through the narrowing shown in the middle, unless you choose a wider grant: (1) <code>full_wayland</code> shows
+the privileged interfaces; (2) <code>audio_mode = pulse</code> gives your audio server's own socket, microphone
+included; (3) <code>network_host</code> gives your network, without <code>pasta</code>. (4) With
+<code>accessibility</code> an app can also tell that an assistive tool is listening, and send it false key
+events.</figcaption>
 </figure>
 
 ## The pages

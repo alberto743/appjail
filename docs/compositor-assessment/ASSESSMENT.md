@@ -348,7 +348,8 @@ What each column says:
 - **Passes:** the registry matches, and weston-simple-shm, a GTK 3 window, a Qt 6 window and a rootless Xwayland work
   through it (a client that fails straight on the same socket is not held against the proxy: Cage and Wayfire keep
   `xwayland_shell_v1` for their own Xwayland); a bind to the real name of a hidden global ends only that connection with
-  a protocol error; capture (`grim`) and typing (`wtype`) fail.
+  a protocol error; capture (`grim`) and typing (`wtype`) fail. It does not judge the columns after it: focus, the
+  clipboard fallback, the synthetic clients and the round trips are reported on their own.
 - **Guessed bind:** that error, where the compositor has a hidden global to guess.
 - **Focus:** two windows of one client on `gtk_shell1`'s compositors, one of them trying to take the keyboard focus
   from the other with `present` (timestamp 0 and the current time) and with `notify_launch` plus `request_focus`.
@@ -424,8 +425,8 @@ What the runs found besides:
   Wayfire 0.9, to any client.
 - **Muffin and Cinnamon end when `wl-copy` or `wl-paste` connects** (a floating-point exception in Muffin 6.4, as
   measured before), which is why `proxy.py` runs that check last.
-- **The proxy adds about 13 µs (C++) or 24 µs (Python) to a round trip** on Debian and Ubuntu, from 19–25 µs straight.
-  The proxy's CPU for a whole session of the synthetic clients (1050 round trips, 160 frames, 400 regions, 24
+- **The proxy adds about 13 µs (C++) or 24 µs (Python) to a round trip** on Debian and Ubuntu, from 19–25 µs
+  straight. The proxy's CPU for a whole session of the synthetic clients (1050 round trips, 160 frames, 400 regions, 24
   connections) was 0.02–0.08 s in C++ and 0.05–0.16 s in Python.
 
 ## Results: D-Bus
@@ -675,6 +676,7 @@ On a machine with qemu/KVM (see `CLAUDE.md`, Testing environment), for each of `
 ```sh
 GUEST=<distro>-compositors tests/vm/create.sh      # reuses the base image; the first creation of that image downloads it
 GUEST=<distro>-compositors tests/vm/start.sh
+until GUEST=<distro>-compositors tests/vm/ssh.sh true; do sleep 2; done     # the guest takes a while to answer
 GUEST=<distro>-compositors tests/vm/ssh.sh 'sudo cloud-init status --wait'
 GUEST=<distro>-compositors tests/vm/provision.sh   # installs the compositors (several hundred packages) and reboots
 GUEST=<distro>-compositors tests/vm/sync.sh

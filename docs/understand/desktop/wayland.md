@@ -12,7 +12,8 @@ and routes input to them. Clients connect to the compositor through a unix socke
 Everything a client can do is offered as an **interface**. When a client connects, the compositor lists its interfaces
 in a *registry* of *globals* (`wl_compositor` to create surfaces, `xdg_wm_base` to make them windows, `wl_seat` for
 input, and so on); the client binds the ones it wants. The core protocol is isolating by design: a client sees only its
-own surfaces, receives input only while it has the focus, and reads the clipboard only when the user pastes into it.
+own surfaces and receives input only while it has the focus. It is offered the clipboard only while it has the focus
+too, but may then read it without a paste.
 Desktop tools that need more (screenshot tools, on-screen keyboards, clipboard managers, panels and docks) use
 **privileged protocols** that a compositor may or may not offer to every client.
 
@@ -36,9 +37,9 @@ Compositors differ widely. Measured on Debian 13, Ubuntu 26.04 and Fedora 45 (he
 capability): sway, labwc and Hyprland 0.55 hide all of these on the restricted socket; KWin 6.3 and 6.6 hide only the
 manager of the protocol, so data-control stays listed and a client read another client's clipboard through it (KWin 6.8
 hides data-control, fake input and a few more, but still lists the layer shell, the Plasma shell, output management, the
-appmenu manager and the desktop controls); GNOME and Cinnamon have no restricted socket, but their own socket lists none
-of these, because they keep capture and remote input on D-Bus; Wayfire, Cage and Weston offer them on the only socket
-they have.
+appmenu manager and the desktop controls); GNOME and Cinnamon 6.4 have no restricted socket, but their own socket lists
+none of these, because they keep capture and remote input on D-Bus; Cinnamon 6.8, Wayfire, Cage and Weston offer some of
+them on the only socket they have.
 
 ## How appjail uses it
 
@@ -46,9 +47,9 @@ they have.
   the app (tagged `appjail` and the app's name); otherwise it uses the compositor's own. appjail speaks the few Wayland
   messages this needs itself, in Python.
 - **The filtering proxy.** The app does not get that socket directly. `run` starts `wlproxy.py` in a jail of its own (no
-  network, no home, the seccomp filter, Landlock), in front of it, and gives the app the proxy's socket as
-  `$XDG_RUNTIME_DIR/wayland-0`; nothing else of the runtime directory is visible except what other grants bind. The
-  proxy reads only the few messages it needs:
+  network, no home, the seccomp filter, and Landlock where the kernel has it), in front of it, and gives the app the
+  proxy's socket as `$XDG_RUNTIME_DIR/wayland-0`; nothing else of the runtime directory is visible except what other
+  grants bind. The proxy reads only the few messages it needs:
     - it **hides** each privileged or unclassified global as the compositor announces it, at start or later;
     - it **caps the version** of the sensitive interfaces (text input, the clipboards, activation, `gtk_shell1`, pointer
       constraints, shortcuts inhibit) at the one whose protocol was reviewed;
@@ -57,7 +58,8 @@ they have.
     - it **fails closed**: anything malformed, or an object id given again while its object lives, ends that
       connection, never the app's others;
     - it **stays small**: what it holds for a slow peer, the objects it tracks and the descriptors it keeps open are
-      bounded, so an app that floods it can only slow itself down.
+      bounded for each connection. The proxy serves one app alone, so an app that floods it slows down its own windows,
+      not other apps; it still uses CPU time.
 
     The app starts on every compositor; it simply does not see what it may not have. `run --verbose` lists what was
     hidden. The decision: [Wayland goes through a filtering proxy](../../decisions/desktop/wayland-proxy.md).
@@ -103,8 +105,8 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
 
 ## Limits
 
-- An app that binds a hidden global loses what it gave: a KDE app has no global menu, and a Plasma widget or a panel
-  does not work without `full_wayland`.
+- An app does without what a hidden global gives: a KDE app has no global menu, and a Plasma widget or a panel does not
+  work without `full_wayland`. A client that binds a name it was not shown is not merely refused: its connection ends.
 - On KWin the app still gets the restricted socket behind the proxy: KWin 6.8 treats a client of it as sandboxed ([KWin
   `97b5274a`][kwin-sandboxed]) and hides fake input, window management, screen casting, activation feedback, the
   lock-screen overlay and data-control from it ([KWin `ac646923`][kwin-data-control]). With `full_wayland` an app sees

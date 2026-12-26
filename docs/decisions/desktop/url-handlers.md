@@ -105,7 +105,8 @@ and the sender is told the queue is full. The limit is on starting, not on runni
 (Joplin's is a second full instance), so a pool of workers that waits for helpers to exit would stop for good after a
 few such links. Without it, 1500 links in a flood made 136 helpers at once; with it 600 links peak at 52. When a limit
 of the jail (`tasks_max`) refuses the fork, the relay waits for running helpers and retries for about 15 seconds, so a
-flood slows delivery down and does not end it.
+flood slows delivery down and does not end it. A link whose fork is still refused after that is dropped, with a line in
+the app's error output.
 
 **Revisit when** the desktop portals offer a way to deliver a link to a sandboxed app that works for AppImages, or an
 app needs a link delivered by a different command than `AppRun LINK`.

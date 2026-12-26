@@ -11,12 +11,13 @@ appjail desktop --prune                    # remove entries of apps that no long
 ```
 
 `add ... --desktop` does the same at install time. The entry is written by appjail, not copied from the AppImage, and
-always starts the app through `appjail run`; its name ends in "(appjail)". File types appear only under "Open with":
+always starts the app through appjail: `appjail run`, or `appjail open` once the entry has file types or link schemes.
+Its name ends in "(appjail)". File types appear only under "Open with":
 appjail never makes an app the default for anything. Why:
 [menu entries and opening files](../understand/desktop/menu-entries.md).
 
-Opening a file from the file manager runs `appjail open NAME -- FILE`, which gives the app that one file, read-only
-unless the entry was made with `--rw`. You can run it yourself too.
+Opening a file from the file manager runs `appjail open NAME -- FILE`, which gives the app that file alone (or the files
+you selected together, in one start), read-only unless the entry was made with `--rw`. You can run it yourself too.
 
 An app with `display = none` cannot have a menu entry, since it would start invisibly.
 
@@ -33,8 +34,9 @@ appjail perms NAME --rm-scheme gemini       # take it back
 ```
 
 `desktop` writes `x-scheme-handler/gemini` into the entry only when the scheme is granted *and* the app's own entry
-declares it; it says which granted scheme the app does not declare. A scheme that is not in the list, `file` and
-anything that is not a valid link are refused before the app starts.
+declares it; it says which granted scheme the app does not declare. A scheme that is not in the list and
+anything that is not a valid link are refused before the app starts. `file` cannot be granted as a scheme: a local
+`file:` URL is opened as the file it names.
 
 - **The app is not running:** `appjail open` starts it with the link as its argument.
 - **The app is running** (and was started with a scheme granted): the link is sent to it and appjail says so. A relay

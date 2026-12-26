@@ -77,7 +77,9 @@ it.
       is removed again.
 9. `install.finish_add`: the report, the history commit (`history.record`) and the optional menu entry.
 
-`add --file` and `add --url` (`cmd_addimage.py`) follow the same steps with `imagesrc.py` instead of the resolver.
+`add --file` and `add --url` (`cmd_addimage.py`) have no resolver and no owner to show: `imagesrc.py` checks the source,
+and the evidence is the SHA-256 alone (`check_expected`: tier 4 when `--sha256` matches, else tier 5), without
+`install.gather_evidence`. Extraction, the manifest and the end are the same.
 
 ## Walk-through: `appjail run NAME`
 

@@ -9,14 +9,14 @@
 Install the system packages appjail uses. On Debian or Ubuntu:
 
 ```sh
-sudo apt install bubblewrap squashfs-tools passt xdg-dbus-proxy xwayland openbox git \
+sudo apt install bubblewrap squashfs-tools passt xdg-dbus-proxy xwayland openbox git pipx \
     librsvg2-bin libgtk-3-bin desktop-file-utils dbus-bin libnotify-bin
 ```
 
 On Fedora:
 
 ```sh
-sudo dnf install bubblewrap squashfs-tools passt xdg-dbus-proxy xorg-x11-server-Xwayland openbox git \
+sudo dnf install bubblewrap squashfs-tools passt xdg-dbus-proxy xorg-x11-server-Xwayland openbox git pipx \
     librsvg2-tools gtk-update-icon-cache desktop-file-utils dbus-tools libnotify
 ```
 
@@ -45,7 +45,8 @@ Linux 6.12 or later with Landlock is needed for the `network_host` permission; e
 appjail is a Python package with no dependencies:
 
 ```sh
-pipx install appjail        # or: pip install --user appjail
+pipx install appjail
+pipx ensurepath             # once: puts ~/.local/bin on your PATH (open a new terminal afterwards)
 appjail --help
 ```
 

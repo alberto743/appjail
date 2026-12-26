@@ -29,19 +29,20 @@ meant to give it.
   read-write, the links it handles), so `add` deletes the entry an earlier app of the same name left behind (one removed
   outside appjail), and `open` deletes it when no app of that name is installed.
 - **File types are opt-in.** Nothing is registered unless you pick types the app declares, and only types that pass a
-  filter can be picked: no executables, scripts or installers, at most 32. URL schemes are a separate opt-in, below.
+  filter can be picked: at most 32, and none of the usual types of executables, scripts and installers (a list of names,
+  so a type it does not have passes). URL schemes are a separate opt-in, below.
   appjail never makes an app the default for anything; with types, the entry runs `appjail open NAME -- FILE...`.
 - **Links are a second opt-in.** An app may be given a list of schemes (`schemes`, `--scheme` and `perms --add-scheme`);
   the entry registers those that the app's own entry also declares, and runs `appjail open NAME -- %U`. When the app is
-  running, `open` writes the checked link to a FIFO that a small relay inside the jail reads, and the relay starts
-  `AppRun LINK` there, so a single-instance app finds its running instance; otherwise the link is checked again against
-  the manifest the new launch reads, so a scheme revoked meanwhile is refused. When two links arrive together and no
-  instance runs, the first launch takes the relay and the other sends its link there instead of starting a second
-  instance. That link waits until the first launch has started its jail's command (30 seconds at most); if the first
-  launch fails before that, the other starts the app with its link itself. A link is refused if the app's manifest
-  changed during the wait (a scheme revoked, another app under the name): open it again. A link handed over just before
-  the jail fails, or while it ends, is lost ([why](../../decisions/desktop/url-handlers.md)). Files cannot be handed to
-  a running app.
+  running and only links are opened (a file with them starts a second jail), `open` writes the checked link to a FIFO
+  that a small relay inside the jail reads, and the relay starts `AppRun LINK` there, so a single-instance app finds its
+  running instance; otherwise the link is checked again against the manifest the new launch reads, so a scheme revoked
+  meanwhile is refused. When two links arrive together and no instance runs, the first launch takes the relay and the
+  other sends its link there instead of starting a second instance. That link waits until the first launch has started
+  its jail's command (30 seconds at most); if the first launch fails before that, the other starts the app with its link
+  itself. A link is refused if the app's manifest changed during the wait (a scheme revoked, another app under the
+  name): open it again. A link handed over just before the jail fails, or while it ends, is lost
+  ([why](../../decisions/desktop/url-handlers.md)). Files cannot be handed to a running app.
   Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the

@@ -30,10 +30,10 @@ If you accept that an app sees them:
 appjail perms NAME --allow full_wayland
 ```
 
-The app then sees every interface the compositor gives it, with a warning at each start. The proxy stays, so the focus
-requests are still dropped. On KDE Plasma the app still gets the restricted socket, so on KWin 6.8 and later it has no
-fake input, screen casting, window management or clipboard reading without focus even with `full_wayland`; on 6.3 and
-6.6 it can read the clipboard without focus.
+The app then sees every interface the compositor gives it, with a warning at each start where that includes privileged
+or unknown ones. The proxy stays, so the focus requests are still dropped. On KDE Plasma the app still gets the
+restricted socket, so on KWin 6.8 (the newest version measured) it has no fake input, screen casting, window management
+or clipboard reading without focus even with `full_wayland`; on 6.3 and 6.6 it can read the clipboard without focus.
 
 If `--verbose` says an interface is hidden that appjail **does not know**, your compositor offers something that has not
 been classified yet (a compositor that was not measured, or a new version). Please

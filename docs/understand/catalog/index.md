@@ -31,12 +31,13 @@ lookalike repository would be a typosquat delivered by your own tool. And every 
 - **Pinned to a commit.** `index update` asks GitHub which commit of appjail-db is current, downloads `catalog.json` at
   exactly that commit in the download jail, and records the commit, so the catalog in use can be traced to an exact
   state and fetched again (`--commit`).
-- **Reviewed before it replaces the old one.** Every update shows the number of apps, the apps added and removed and
-  every app whose source changed, with a loud warning when an app moves to another owner or host, and asks before
-  replacing anything (the default is no). What you accept is the change you were shown: if another appjail command
-  changed that source while you read the review, nothing is installed and you run the update again. One previous
-  catalog is kept per source for `index rollback`. When the current catalog is missing or damaged on disk there is
-  nothing to compare with: a warning says that the changes, owners included, cannot be shown, and the question stays.
+- **Reviewed before it replaces the old one.** Every update shows how many apps were added, removed or changed, with a
+  loud warning for each app that moves to another owner or host, all of them listed. Of the rest it names the first 15
+  added, the first 15 removed and the first 20 other source changes, and counts the others. It asks before replacing
+  anything (the default is no). What you accept is the change you were shown: if another appjail command changed that
+  source while you read the review, nothing is installed and you run the update again. One previous catalog is kept per
+  source for `index rollback`. When the current catalog is missing or damaged on disk there is nothing to compare with:
+  a warning says that the changes, owners included, cannot be shown, and the question stays.
 - **One change at a time, committed at once.** Every change to the index holds one lock. A source's catalogs are kept
   under their sha256 and a small state file names the current and the previous one; writing it is the commit point,
   so a change cut short (a crash, a full disk) leaves the source as it was, and a rollback is one write.

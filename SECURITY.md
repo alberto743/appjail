@@ -7,7 +7,7 @@ It is maintained by one person, unaudited, and handled on a best-effort basis (s
 ## Supported versions
 
 Only the latest release (PyPI and GitHub) receives security fixes, published as a new patch release. There are no
-backports. Supported systems are Debian 13, Ubuntu 26.04 and Fedora 45, with Python 3.12 or later.
+backports. Supported systems are Debian 13, Ubuntu 26.04 and Fedora 45, or later, with Python 3.12 or later.
 
 ## Reporting a vulnerability
 
@@ -15,7 +15,8 @@ Please report privately through GitHub: the repository's **Security** tab, **Rep
 public issue or pull request for a vulnerability.
 
 Useful details: the appjail version (`appjail --version`), kernel, bubblewrap version, compositor, the app's manifest
-(`appjail perms APP`), and steps to reproduce. A reproduction that runs in a virtual machine is preferred.
+(the file `~/.config/appjail/apps/APP.toml`; remove what is private from it, such as folder names and `[env]` values),
+and steps to reproduce. A reproduction that runs in a virtual machine is preferred.
 
 Reports are handled in private and fixed before they are disclosed; reporters are credited in the release notes unless
 they prefer not to be.
@@ -45,8 +46,9 @@ they prefer not to be.
   that owned it at launch is in scope.
 - The host's `/usr`, `/bin`, `/sbin` and `/lib*` being readable, and their programs runnable, inside the jail: a
   documented limit
-  ([the filesystem view](https://alberto743.github.io/appjail/understand/isolation/filesystem/#the-hosts-system-directories)).
-  Reaching a file of the host outside them is in scope.
+  ([the filesystem
+  view](https://alberto743.github.io/appjail/understand/isolation/filesystem/#the-hosts-system-directories)). Reaching a
+  file of the host outside them is in scope.
 - What a granted permission allows, and what a tier means: tiers 3 to 5 prove "unchanged", not "safe".
 - Flaws in the installed apps, or in bubblewrap, the kernel, pasta, `gh` or DwarFS themselves. Report those upstream; if
   appjail's use of them makes the flaw reachable, report that here.

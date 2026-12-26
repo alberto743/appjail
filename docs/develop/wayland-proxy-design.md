@@ -31,8 +31,9 @@ app ── wayland-0 (served by the proxy) ── proxy, in its own jail ── 
 `run` gives the app a socket served by the proxy instead of the compositor's. The proxy:
 
 1. **Hides globals.** It forwards a `wl_registry.global` event only when the interface is allowed by the existing
-   tables in `wayland.py` (`RATIONALE`), and only from version 1 up to a maximum version that was reviewed. It drops
-   `global_remove` for names it never showed. It does the same for globals the compositor adds later.
+   tables in `wayland.py` (`RATIONALE`), and it caps the version of the sensitive ones at the one that was reviewed (the
+   proposal capped every interface; [the decision](../decisions/desktop/wayland-proxy.md) keeps the cap to those). It
+   drops `global_remove` for names it never showed. It does the same for globals the compositor adds later.
 2. **Refuses binds.** A `wl_registry.bind` to a name the proxy did not show, or at a higher version than it showed,
    ends the connection with a protocol error. A client that guesses a name gets nothing.
 3. **Filters requests** on allowed interfaces where a single request is the problem. The first case is
@@ -109,7 +110,7 @@ The benchmark answers the performance question
 
 | Language | For | Against |
 |---|---|---|
-| **Python, standard library** (recommended) | No build, no compiler, no new supply chain. It ships in the same pure wheel and keeps "standard library only". It is memory-safe, so a parser bug is an exception, which closes the connection (fail closed). It can be run by the system interpreter as an embedded script, as `relay.py` and `linger.py` are | Speed: four times the CPU per gibibyte of C++; a sixth of the frame rate of an unthrottled client on a busy machine. Memory per connection is higher than in C |
+| **Python, standard library** (recommended) | No build, no compiler, no new supply chain. It ships in the same pure wheel and keeps "standard library only". It is memory-safe, so a parser bug is an exception, which closes the connection (fail closed). It can be run by the system interpreter as an embedded script, as `relay.py` and `linger.py` are | Speed: four times the CPU per gibibyte of C++; an unthrottled client loses about a sixth of its frame rate on a busy machine. Memory per connection is higher than in C |
 | Rust | Memory-safe parsing at native speed | A toolchain and a supply chain (vendored crates, or none); a binary per architecture. The binary would have to ship either as a platform wheel or as a pinned release asset installed like the pinned tools (`tools.py`). Either way, "standard library only" in the principles changes |
 | C | Small and fast. `xdg-dbus-proxy`, the closest model, is C | A parser of hostile bytes in a memory-unsafe language, maintained here. The jail contains a bug but does not prevent it |
 | C++ with pybind11 | Native speed | **Not a fit.** pybind11 binds C++ into the Python process, but the proxy is a separate jailed process that Python never calls. The bindings would add a build dependency and buy nothing. A native proxy would be a standalone program, which brings back the C and Rust rows |

@@ -75,7 +75,8 @@ With the `accessibility` permission:
   bus for it.
 - The proxy uses Flatpak's rules. The app may register its window with the registry (`Socket.Embed`), learn which
   events assistive tools listen for, send its own events, and pass its key events to a screen reader. Every other call
-  is refused: it cannot see other applications, register a key listener, generate input or monitor the bus.
+  is refused: it cannot read other applications, register a key listener, type into other windows or monitor the bus. It
+  can see that the other connections are there (see Limits).
 - The permission fails closed: without `xdg-dbus-proxy`, `dbus-send` or an accessibility bus, the app does not start
   ([the measurements](../../develop/a11y-evidence.md)).
 
@@ -92,8 +93,9 @@ With the `accessibility` permission:
 ## Limits
 
 - With `accessibility`, an app can tell that an assistive tool is running and which events it listens for, and can send
-  fake key events to a screen reader's key listener (not to other windows). Passing key events is needed: without it a
-  screen reader would not hear the keys typed in that app.
+  fake key events to a screen reader's key listener (not to other windows). It can also list the unique names of the
+  other connections on that bus, and so count the applications and tools that are open, without calling them. Passing
+  key events is needed: without it a screen reader would not hear the keys typed in that app.
 - Only a GTK 3 and a Qt 6 window and a stand-in screen reader were measured with `accessibility` (on Debian 13, Ubuntu
   26.04 and Fedora 45); a real Orca, GTK 4, Electron and X11 apps were not.
 - The owner check runs at start: a name that nobody owns then, or that changes owner while the app runs, is not checked

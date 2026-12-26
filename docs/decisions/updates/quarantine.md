@@ -14,8 +14,9 @@ swapped asset when GitHub gives a digest, starts a new clock. A release publishe
 installed, only reported.
 
 **Tier 4.** Without a digest nothing identifies the content, so the first check that sees a candidate asks to download
-it once, in the download jail, only to hash it. When the quarantine ends, the download that would be installed must hash
-the same; otherwise nothing is installed ("changed during quarantine"), the clock restarts and the new hash is recorded.
+it once, in the download jail, only to hash it. If you accept, the download that would be installed when the quarantine
+ends must hash the same; otherwise nothing is installed ("changed during quarantine"), the clock restarts and the new
+hash is recorded.
 
 **Consequences.** Security fixes also wait; `--quarantine 0` installs at once when the user decides that a fix is worth
 it. Without the tier 4 download, an asset swapped in place without a new publication time is not seen. Apps added from

@@ -5,10 +5,12 @@
 **Context.** A folder grant is the most common way to widen a jail, and the easiest to get wrong: granting `~/.config`
 to share one application's settings also grants every other application's tokens.
 
-**Decision.** A fixed policy refuses credentials and secrets, folders that contain them, over-broad folders, system
+**Decision.** A fixed policy refuses the known places of credentials and secrets, folders that contain those places,
+paths below the home that are named like key files, over-broad folders, system
 trees, shared temporary directories and appjail's own files in every mode, and places where a written file would later
 run or be decoded outside the jail, or change how your other apps look, in read-write mode ([the filesystem
-view](../../understand/isolation/filesystem.md)). There is no option to override it.
+view](../../understand/isolation/filesystem.md)). There is no option to override it. The policy knows places and names,
+not contents: a secret kept in an ordinary folder is not recognized.
 
 One exception is made to the system trees: the mount points of removable media below the user's own `/run/media/USER`,
 where udisks mounts drives on Fedora (Debian and Ubuntu use `/media/USER`, which is not a system tree). The rest of

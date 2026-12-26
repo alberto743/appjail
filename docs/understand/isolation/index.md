@@ -25,7 +25,7 @@ the jail the app itself runs in is the *app jail*.
   </style>
   <rect class="lj-band" x="10" y="10" width="470" height="370" rx="10"/>
   <text class="lj-h" x="26" y="36">Kernel restrictions</text>
-  <text class="lj-s" x="26" y="56">no capabilities · seccomp filter · Landlock scope · no nested namespaces</text>
+  <text class="lj-s" x="26" y="56">no capabilities · seccomp · Landlock (if available) · no nested namespaces*</text>
   <rect class="lj-box" x="30" y="72" width="430" height="290" rx="8"/>
   <text class="lj-h" x="46" y="98">Namespaces (bubblewrap)</text>
   <text class="lj-s" x="46" y="118">own mounts, processes, users, hostname, IPC, cgroup and network</text>
@@ -64,7 +64,9 @@ the jail the app itself runs in is the *app jail*.
   <path class="lj-door" d="M440 324 C 500 324, 500 308, 512 308"/>
   <path class="lj-door" d="M440 328 C 500 328, 500 344, 512 344"/>
 </svg>
-<figcaption>The app jail. The grants on the right exist only when the manifest asks for them.</figcaption>
+<figcaption>The app jail. The grants on the right exist only when the manifest asks for them, or for one run when you name
+a file or folder with <code>run --file</code> or <code>--dir</code>. * The <code>userns</code> permission allows nested
+namespaces. Landlock is not used behind <code>pasta</code>.</figcaption>
 </figure>
 
 Read from the inside out:

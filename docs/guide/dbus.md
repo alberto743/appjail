@@ -56,7 +56,7 @@ A trailing `.*` covers the names below a prefix (`org.mpris.MediaPlayer2.*`), wi
 | control other media players | `--add-dbus 'org.mpris.MediaPlayer2.*'` |
 | store passwords in the keyring | `--allow portals` (secret portal), or `--add-dbus org.freedesktop.secrets` (warns: it reaches every stored secret the keyring unlocks) |
 | show a tray icon | `--add-dbus org.kde.StatusNotifierWatcher`, and an item name to own (see the limits below) |
-| run as a single instance | `--add-dbus-own` the name the app uses for itself, often its application id |
+| run as a single instance | `--add-dbus-own` the name the app uses for itself, often its application id; refused when the id lies in a desktop's own namespace (`org.gnome.*`, `org.kde.*` and [others](../reference/policy.md)), and the app then starts a second instance |
 
 Notifications, the secret service, media players and the tray watcher are *confined*: the proxy lets the app reach only
 the interfaces their specifications define, on their own object. Any other granted name reaches everything the process
