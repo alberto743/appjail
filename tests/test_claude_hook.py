@@ -227,6 +227,7 @@ ASKED = [
     "gh api -XDELETE repos/o/r",
     "gh api -fkey=value repos/o/r",
     "gh api -iXPOST repos/o/r",
+    "gh api -XPOST repos/o/r",
     "git format-patch -1",
     "git bundle create x.bundle HEAD",
 ]
@@ -299,6 +300,9 @@ DENIED = [
     "sed -i 's/a/id/e' file",
     "sed 's/a/id/e' file",
     "sed -n '1w out' file",
+    "sed -n '-ew out' file",  # the script attached to its option
+    "sed -n --expr='w out' file",  # and to an abbreviated one
+    "ls\nsed -n 'w out' file",  # on the second line
     "rg --pre id x",
     "sort -o out file",
     "cat x >> tests/vm/test.sh",

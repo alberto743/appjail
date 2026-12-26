@@ -16,8 +16,9 @@ from appjail.appimage import ExtractError, UnsafeTree, UnsupportedImage
 
 from .helpers import stub, write_image
 
-HAVE_TOOLS = bool(shutil.which("bwrap") and shutil.which("mksquashfs") and appimage.have_unsquashfs())
-needs_tools = pytest.mark.skipif(not HAVE_TOOLS, reason="needs bwrap, mksquashfs and unsquashfs (run in the test guest)")
+HAVE_TOOLS = bool(os.environ.get("APPJAIL_INTEGRATION") == "1" and shutil.which("bwrap") and shutil.which("mksquashfs")
+                  and appimage.have_unsquashfs())
+needs_tools = pytest.mark.skipif(not HAVE_TOOLS, reason="real bwrap: needs APPJAIL_INTEGRATION=1, mksquashfs and unsquashfs (run in the test guest)")
 
 
 # -- offset detection -----------------------------------------------------------------------

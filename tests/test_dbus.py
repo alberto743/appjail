@@ -241,7 +241,8 @@ def test_proxy_failure_is_reported_and_cleaned_up(runtime, monkeypatch):
     s = socket.socket(socket.AF_UNIX)
     s.bind(str(runtime / "bus"))
     s.listen(1)
-    monkeypatch.setattr(dbusproxy, "PROXY", "/bin/false")
+    monkeypatch.setattr(dbusproxy, "PROXY", "/bin/false")  # an executable that is there
+    monkeypatch.setattr(dbusproxy.jail, "find_bwrap", lambda: "/bin/false")  # the whole command ends at once, with or without bwrap
     with (pytest.raises(RunError, match="did not start"),
           dbusproxy.Proxy(Permissions(dbus_filter=NAMES[:1]), {"XDG_RUNTIME_DIR": str(runtime)})):
         pass

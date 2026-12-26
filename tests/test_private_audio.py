@@ -193,10 +193,36 @@ def peak(data):
 
 
 def node_names(proc):
-    try:
-        return sorted(o["info"]["props"]["node.name"] for o in json.loads(proc.stdout) if o.get("type", "").endswith("Node"))
-    except (ValueError, KeyError, TypeError):
-        return []
+    """The node names of a pw-dump run in the jail. A dump that failed or cannot be read fails the test: an empty list would
+    pass every check that something is absent."""
+    assert proc.returncode == 0, proc.stderr
+    return sorted(o["info"]["props"]["node.name"] for o in json.loads(proc.stdout) if o.get("type", "").endswith("Node"))
+
+
+def hears_the_host_source(host, wav, app_records):
+    """app_records() returns what the app recorded from its microphone: it must hold the tone of the host's source. That source
+    is now and then silent on a loaded machine (a plain recording from it, with no appjail involved, shows it), so it is
+    recorded directly all the while; the app fails only when it heard nothing in three tries and the source did play. A try in
+    which the direct recording got no data says nothing about the app; the test fails when that is so every time."""
+    played, compared = False, False
+    for _ in range(3):
+        wav.unlink(missing_ok=True)
+        reference = subprocess.Popen(["pw-record", "--target", "host-mic", str(wav)], env=host.env, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+        try:
+            if not wait_for(lambda: wav.exists() and wav.stat().st_size > 4096, 10):
+                continue
+            heard = peak(app_records())
+        finally:
+            reference.send_signal(signal.SIGINT)
+            reference.wait(10)
+        if heard > 1000:
+            return
+        compared = True
+        played = played or peak(wav.read_bytes()) > 1000
+    assert compared, "the reference recorder captured nothing"
+    assert not played, "the app recorded silence while the host source played"
+    pytest.skip("the test host's own source was silent all the time: nothing to compare the private graph with")
 
 
 def record(sandbox, audio, target="app-mic", seconds=3):
@@ -215,16 +241,7 @@ def test_the_app_sees_only_the_tunnels_and_records_the_host_microphone(sandbox, 
         seen = node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"]))
         assert {"app-speaker", "app-mic"} <= set(seen)
         assert not [n for n in seen if n.startswith("host-") or "v4l2" in n], seen  # no host device, no camera
-        # The host's tone source is now and then silent on a loaded machine (see the whole-launch test below): the same
-        # window is recorded from it directly, and a silent app recording only fails when the source itself was sounding.
-        wav = sandbox / "reference.wav"
-        reference = subprocess.Popen(["timeout", "-s", "INT", "4", "pw-record", "--target", "host-mic", str(wav)], env=host.env,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        recorded = peak(record(sandbox, audio))
-        reference.wait(10)
-        if recorded <= 1000:  # the host microphone's tone
-            assert peak(wav.read_bytes()) <= 1000, "the app recorded silence while the host source played"
-            pytest.skip("the test host's own source was silent in that window: nothing to compare the private graph with")
+        hears_the_host_source(host, sandbox / "reference.wav", lambda: record(sandbox, audio))
 
 
 @integration
@@ -256,16 +273,12 @@ def test_a_pulse_only_app_sees_the_tunnels_too(sandbox, host):
         sources = in_jail(sandbox, audio, ["/usr/bin/pactl", "list", "short", "sources"]).stdout
         assert "app-mic" in sources and "host-" not in sources
         path = sandbox / "home" / "p.wav"
-        # The same window recorded from the host's tone source, which is now and then silent on a loaded machine (see the
-        # whole-launch test below): a silent app recording only fails when the source itself was sounding.
-        wav = sandbox / "reference.wav"
-        reference = subprocess.Popen(["timeout", "-s", "INT", "4", "pw-record", "--target", "host-mic", str(wav)], env=host.env,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        in_jail(sandbox, audio, ["/usr/bin/timeout", "-s", "INT", "4", "/usr/bin/parec", "--device=app-mic", "--file-format=wav", "/home/app/p.wav"])
-        reference.wait(10)
-        if peak(path.read_bytes()) <= 1000:
-            assert peak(wav.read_bytes()) <= 1000, "the app recorded silence while the host source played"
-            pytest.skip("the test host's own source was silent in that window: nothing to compare the private graph with")
+
+        def parec():
+            path.unlink(missing_ok=True)
+            in_jail(sandbox, audio, ["/usr/bin/timeout", "-s", "INT", "4", "/usr/bin/parec", "--device=app-mic", "--file-format=wav", "/home/app/p.wav"])
+            return path.read_bytes()
+        hears_the_host_source(host, sandbox / "reference.wav", parec)
 
 
 @integration
@@ -412,14 +425,15 @@ def test_a_tunnel_on_a_headset_that_is_unplugged_goes_silent_for_good(sandbox, h
         # PipeWire up to 1.6.2: the app is not told, its graph is unchanged. PipeWire 1.6.11: the tunnel nodes go away and the
         # app has no audio device at all. Either way nothing of the host is reachable. The two nodes go one after the other:
         # a look in between (seen under load) finds one of them, so look again until it is one way or the other.
-        mine, seen = {"app-speaker", "app-mic"}, set()
+        # Two nodes still there may also be about to go: only the same answer three times in a row counts.
+        mine, looks = {"app-speaker", "app-mic"}, []
 
         def settled():
-            seen.clear()
-            seen.update(node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"])))
+            seen = set(node_names(in_jail(sandbox, audio, ["/usr/bin/pw-dump"])))
             assert not [n for n in seen if n.startswith(("host-", "headset"))], seen  # at no point, not only at the end
-            return mine <= seen or not seen & mine
-        assert wait_for(settled, SETTLE, interval=0.5), seen
+            looks.append(seen & mine)
+            return looks[-1] in (mine, set()) and looks[-3:] == [looks[-1]] * 3
+        assert wait_for(settled, SETTLE, interval=0.5), looks
         host.pactl("load-module", "module-null-sink", "sink_name=headset")
         time.sleep(3)
         assert host.links() == ([], [])
@@ -462,7 +476,9 @@ def test_launch_runs_the_app_on_its_private_graph(sandbox, host, monkeypatch):
         if wait_for(lambda: (kw["home"] / "recording").exists(), 20):
             wav = sandbox / "reference.wav"
             subprocess.run(["timeout", "-s", "INT", "3", "pw-record", "--target", "host-mic", str(wav)], env=host.env, capture_output=True)
-            reference.append(peak(wav.read_bytes()))
+            data = wav.read_bytes() if wav.exists() else b""
+            assert len(data) > 4096, "the reference recorder captured nothing"  # in this thread: `reference` then stays empty
+            reference.append(peak(data))
 
     watcher = threading.Thread(target=record_reference)
     watcher.start()
@@ -473,7 +489,8 @@ def test_launch_runs_the_app_on_its_private_graph(sandbox, host, monkeypatch):
     assert "app-mic" in (kw["home"] / "nodes.txt").read_text() and "host-" not in (kw["home"] / "nodes.txt").read_text()
     assert not list(host.rt.glob("appjail-audio-*"))  # the graph is gone with the run
     if peak((kw["home"] / "m.wav").read_bytes()) <= 1000:
-        assert reference and reference[0] <= 1000, f"the app recorded silence while the host source played (peak {reference})"
+        assert reference, "nothing was recorded from the host source: the app's silence cannot be explained"
+        assert reference[0] <= 1000, f"the app recorded silence while the host source played (peak {reference})"
         pytest.skip("the test host's own source was silent in that window: nothing to compare the private graph with")
 
 

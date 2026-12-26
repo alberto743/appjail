@@ -73,6 +73,7 @@ def test_first_seen_clock_is_kept_across_runs_and_resets_for_a_different_candida
 
 def test_update_after_quarantine(h):
     path = installed(h)
+    before = manifest.load(path).permissions
     update(h, FakeClient(release_=release2()))
     code, c = update(h, FakeClient(release_=release2()), now=T0 + timedelta(days=7))
     assert code == 0 and "updated app: v1.0 → v2.0" in c.text
@@ -83,14 +84,17 @@ def test_update_after_quarantine(h):
     assert (store.root_path("app") / "AppRun").exists()
     assert updater.load_pending("app") is None
     assert list(store.staging_root().iterdir()) == []
-    assert m.permissions == manifest.load(path).permissions
+    assert m.permissions == before
 
 
 def test_permissions_and_name_survive_an_update(h):
     path = installed(h, extra=("--allow", "network", "--allow", "gpu"))
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, dirs=(outside_dir(),), tasks_max="64")))
+    before = manifest.load(path).permissions
     update(h, FakeClient(release_=release2()), days=0)
     m = manifest.load(path)
-    assert m.permissions.network and m.permissions.gpu and not m.permissions.audio and m.name == "app"
+    assert m.version == "v2.0" and m.name == "app" and m.permissions == before and before.network and before.gpu
 
 
 def test_quarantine_zero_installs_at_once_with_a_warning(h):
@@ -284,6 +288,7 @@ def test_an_archived_repository_is_noted_and_does_not_block(h):
     installed(h)
     code, c = update(h, FakeClient(info_=info(archived=True), release_=release2()), days=0)
     assert "the repository is archived" in c.text and code == 0
+    assert manifest.load(store.manifest_path("app")).version == "v2.0"  # installed, not only allowed
     _code, c = update(h, FakeClient(release_=release2()), days=0)
     assert "archived" not in c.text
 

@@ -152,6 +152,15 @@ print(json.dumps(out))
 """
 
 
+def yama_forbids_tracing():
+    """Yama's ptrace_scope 2 (administrators only) and 3 (nobody) refuse the trace whatever appjail grants."""
+    scope = Path("/proc/sys/kernel/yama/ptrace_scope")
+    return scope.exists() and int(scope.read_text()) >= 2
+
+
+needs_ptrace = pytest.mark.skipif(yama_forbids_tracing(), reason="the host's kernel.yama.ptrace_scope refuses every trace")
+
+
 def probe(sandbox, runtime, **perms):
     proc = run_in_jail(sandbox, runtime, script=PROBE, **perms)
     assert proc.returncode == 0, proc.stderr
@@ -165,6 +174,7 @@ def test_without_devel_nothing_can_be_traced(sandbox, runtime):
 
 
 @integration
+@needs_ptrace
 def test_with_devel_ptrace_and_one_personality_work_and_the_rest_stays_refused(sandbox, runtime):
     r = probe(sandbox, runtime, devel=True)
     assert r["traceme"] == 0 and r["persona_no_aslr"] == 0
@@ -173,6 +183,7 @@ def test_with_devel_ptrace_and_one_personality_work_and_the_rest_stays_refused(s
 
 
 @integration
+@needs_ptrace
 def test_a_tracer_cannot_get_past_the_filter_by_rewriting_a_system_call(sandbox, runtime):
     """The filter runs after the tracer's stop, so a call the tracer swaps in is checked as if the app had made it."""
     r = probe(sandbox, runtime, devel=True)

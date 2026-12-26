@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import array
+import contextlib
 import importlib.util
 import json
 import os
@@ -46,7 +47,8 @@ class FakeCompositor(threading.Thread):
                 conn, _ = self.srv.accept()
             except OSError:
                 return
-            self.serve(conn)
+            with conn, contextlib.suppress(OSError):  # a client may close while its events are written
+                self.serve(conn)
 
     def serve(self, conn):
         buf = b""

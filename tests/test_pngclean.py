@@ -91,8 +91,11 @@ def test_a_non_square_image_is_refused():
 
 def test_image_data_that_is_not_what_the_header_promises_is_refused():
     png = make_png(32)
-    short = png[:8] + b"".join(chunk(k, struct.pack(">IIBBBBB", 32, 33, 8, 6, 0, 0, 0) if k == b"IHDR" else b) for k, b in chunks_of(png))
-    assert pngclean.sanitize(short) is None  # the header claims one more row than the data holds
+    row = 1 + 32 * 4
+    for rows in (31, 33):  # the header stays 32 by 32, RGBA
+        body = zlib.compress(bytes(row * rows))
+        wrong = png[:8] + b"".join(chunk(k, body if k == b"IDAT" else b) for k, b in chunks_of(png))
+        assert pngclean.sanitize(wrong) is None
 
 
 def test_an_inflate_bomb_is_stopped_at_the_expected_size():

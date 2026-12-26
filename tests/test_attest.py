@@ -169,7 +169,9 @@ def runner_returning(rc=0, out="[]", err=""):
     return run
 
 
-def test_verify_runs_gh_in_the_jail_with_the_bundles_and_cleans_up(fake_gh, tmp_path):
+def test_verify_runs_gh_in_the_jail_with_the_bundles_and_cleans_up(fake_gh, tmp_path, monkeypatch):
+    for name in ("GITHUB_TOKEN", "GH_TOKEN"):
+        monkeypatch.setenv(name, "host-secret-token")
     subject = tmp_path / "f"
     subject.write_bytes(b"x")
     run = runner_returning(out=json.dumps([result()]))
@@ -178,7 +180,8 @@ def test_verify_runs_gh_in_the_jail_with_the_bundles_and_cleans_up(fake_gh, tmp_
     args = run.calls[0]
     assert "--share-net" in args and args[args.index("--bundle") + 1] == "/bundle.jsonl"
     assert args[args.index("--repo") + 1] == "o/App" and "--unshare-all" in args
-    assert "GITHUB_TOKEN" not in args and not any("secret" in str(a) for a in args)
+    assert "--clearenv" in args and "GITHUB_TOKEN" not in args and not any("host-secret-token" in str(a) for a in args)
+    assert args[args.index("GH_TOKEN") + 1] == "unused"  # gh wants one to be set
     assert list(store.staging_root().iterdir()) == []
 
 

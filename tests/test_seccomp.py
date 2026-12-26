@@ -34,9 +34,9 @@ def test_every_call_flatpak_blocks_is_denied():
                "get_mempolicy", "set_mempolicy", "migrate_pages", "unshare", "setns", "mount", "umount2",
                "pivot_root", "chroot", "clone", "ioctl", "clone3", "open_tree", "move_mount", "fsopen", "fsconfig",
                "fsmount", "fspick", "mount_setattr", "perf_event_open", "personality", "ptrace"}
-    denied = set(seccomp.ALWAYS) | set(seccomp.NAMESPACE) | {"clone", "clone3", "ioctl", "personality"}
-    assert flatpak <= denied
-    assert flatpak <= set(seccomp.SYSCALLS)
+    # read from the program that is loaded: the numbers it compares the call with, whatever list they come from
+    checked = {k for code, _jt, jf, k in decode(seccomp.program(False)) if code == 0x15 and jf}
+    assert {n for n in flatpak if seccomp.SYSCALLS[n] not in checked} == set()
 
 
 def decode(prog):

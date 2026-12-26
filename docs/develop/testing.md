@@ -186,7 +186,7 @@ sets. Opt-in suites download from the network and are run by hand, one group at 
 | Suite | Environment | File |
 |---|---|---|
 | live GitHub metadata (no downloads) | `APPJAIL_LIVE=1` | `tests/test_github.py -k live` |
-| `add`, run and tamper with a GUI app under weston (the tamper test damages the shared image and must stay last) | `APPJAIL_E2E=1` | `tests/test_e2e.py` |
+| `add`, run and tamper with a GUI app under weston (the tamper test restores the shared image) | `APPJAIL_E2E=1` | `tests/test_e2e.py` |
 | an X11-only app under Xwayland | `APPJAIL_E2E=1` | `tests/test_xwayland_e2e.py` |
 | real `update`, the tier 4 quarantine hash, URL apps | `APPJAIL_E2E=1` | `tests/test_update_e2e.py` |
 | the DwarFS helper | `APPJAIL_E2E=1 APPJAIL_INTEGRATION=1` | `tests/test_tools.py` |

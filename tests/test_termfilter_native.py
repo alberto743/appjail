@@ -143,7 +143,7 @@ def test_the_cpp_prototype_says_whether_it_removed_a_sequence(native_term, tmp_p
 
 def test_the_cpp_prototype_keeps_reading_when_the_terminal_is_gone(native_term, tmp_path):
     path = tmp_path / "in"
-    path.write_bytes(b"x" * 100000 + b"\n")
+    path.write_bytes(b"x" * 5_000_000 + b"\n")  # many reads
     with open(path, "rb") as f:
         proc = subprocess.run([str(native_term)], stdin=f, stdout=subprocess.DEVNULL, capture_output=False, timeout=30)
     assert proc.returncode == 0
@@ -152,6 +152,7 @@ def test_the_cpp_prototype_keeps_reading_when_the_terminal_is_gone(native_term, 
     try:
         with open(path, "rb") as f:
             assert subprocess.run([str(native_term)], stdin=f, stdout=closed_w, timeout=30).returncode == 0
+            assert os.lseek(f.fileno(), 0, os.SEEK_CUR) == 5_000_001  # the shared offset: it took all of it
     finally:
         os.close(closed_w)
 

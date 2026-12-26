@@ -72,12 +72,22 @@ def test_several_files_and_no_files(h, launched, tmp_path):
     assert launched[0][1][2]["extra_files"] == ()
 
 
-@pytest.mark.parametrize("bad", ["file:///nonexistent/file", "file://otherhost/etc/passwd", "file:///a?x=1", "https://example.org/x", "/nonexistent/file"])
+@pytest.mark.parametrize("bad", ["file:///nonexistent/file", "file://otherhost/etc/passwd", "https://example.org/x", "/nonexistent/file"])
 def test_urls_and_missing_files_are_refused_and_notified(h, launched, bad):
     h.add()
     calls, notes = launched
     assert open_(["open", "app", "--", bad]) == 1
     assert calls == [] and len(notes) == 1
+
+
+def test_a_file_url_with_a_query_is_refused_also_when_the_file_exists(h, launched, tmp_path):
+    h.add()
+    (tmp_path / "a").write_text("x")
+    calls, notes = launched
+    for bad in (f"file://{tmp_path}/a?x=1", f"file://{tmp_path}/a#part"):
+        assert open_(["open", "app", "--", bad]) == 1
+    assert calls == [] and len(notes) == 2
+    assert open_(["open", "app", "--", f"file://{tmp_path}/a"]) == 0  # the file itself is fine
 
 
 @pytest.mark.parametrize("sent", ["a%FF.txt", os.fsdecode(b"a\xff.txt")])  # escaped, or the raw byte in the argument
