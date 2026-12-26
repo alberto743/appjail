@@ -2,11 +2,11 @@
 # One extended regular expression per line, matched case-insensitively;
 # lines starting with # are comments. Read by .githooks/commit-msg and
 # .github/scripts/commit_hygiene.py. E-mail addresses are checked separately:
-# only noreply addresses are allowed.
+# only the noreply mailbox and GitHub's no-reply addresses are allowed.
 ^Claude-Session:
 claude\.ai/
 session_01[A-Za-z0-9]{8}
-/home/[A-Za-z]
-/Users/[A-Za-z]
+/home/[A-Za-z0-9_]
+/Users/[A-Za-z0-9_]
 /tmp/claude-
 scratchpad

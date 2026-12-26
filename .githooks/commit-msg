@@ -9,7 +9,9 @@
 
 msg="$1"
 patterns="$(dirname "$0")/forbidden-patterns"
-body=$(grep -v '^#' "$msg")
+# "#" lines too: with -m, -F or --cleanup=verbatim git keeps them, and CI reads them. Only what follows the scissors line
+# of `git commit -v` (the diff, which git always cuts) is left out.
+body=$(sed '/^# -* >8 -*$/,$d' "$msg")
 status=0
 
 list=$(mktemp) || exit 1
@@ -22,7 +24,9 @@ if [ -n "$hits" ]; then
     status=1
 fi
 
-mails=$(printf '%s\n' "$body" | grep -Eio '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' | grep -viF 'noreply')
+# as in commit_hygiene.py: the mailbox "noreply", or GitHub's addresses for users who hide theirs
+mails=$(printf '%s\n' "$body" | grep -Eio '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' |
+    grep -vixE 'noreply@[A-Za-z0-9.-]+|[^@]+@users\.noreply\.github\.com')
 if [ -n "$mails" ]; then
     echo "commit-msg: the message carries an e-mail address that is not a noreply one:" >&2
     printf '%s\n' "$mails" >&2
