@@ -100,10 +100,11 @@ def test_user_env_reaches_the_jail(sandbox, runtime):
 @pytest.mark.parametrize("display", sorted(manifest.DISPLAYS))
 def test_every_name_appjail_sets_is_refused_in_env(sandbox, runtime, display):
     """ENV_REFUSED must name every variable the jail sets, whatever the permissions, or [env] could override one."""
-    kw = build(sandbox, runtime, display=display, portals=True, dbus_filter=("org.example.App",))
+    kw = build(sandbox, runtime, display=display, portals=True, dbus_filter=("org.example.App",), accessibility=True)
     kw["host_env"]["TZ"] = "UTC"
     args = runtimejail.runtime_args(**kw, dbus_socket=sandbox / "bus", portal_docs=sandbox / "doc",
-                                    audio_sockets=(sandbox / "pw", sandbox / "pulse"))
+                                    audio_sockets=(sandbox / "pw", sandbox / "pulse"), a11y_socket=sandbox / "a11y")
+    assert "AT_SPI_BUS_ADDRESS" in setenv(args)
     assert set(setenv(args)) - set(grants.ENV_REFUSED) == set()
 
 

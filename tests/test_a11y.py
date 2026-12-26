@@ -61,8 +61,9 @@ def test_granting_it_says_what_it_gives():
 
 
 def test_the_accessibility_names_stay_refused_and_the_message_points_to_the_permission():
-    with pytest.raises(ManifestError, match="`accessibility` permission"):
-        grants.check_dbus_name("org.freedesktop.a11y.Manager")
+    for name in ("org.freedesktop.a11y.Manager", "org.a11y.Bus"):
+        with pytest.raises(ManifestError, match="`accessibility` permission"):
+            grants.check_dbus_name(name)
     with pytest.raises(ManifestError):
         grants.check_dbus_own("org.a11y.Bus")
 

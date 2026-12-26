@@ -21,7 +21,7 @@ NAMES = ("org.freedesktop.Notifications", "org.mpris.MediaPlayer2.*", "org.kde.S
 # -- name validation ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", NAMES + ("org.a11y.Bus", "org.gnome.Mutterly", "org.cinnamon.Muffinx", "org.Cinnamonx", "org.cinnamon.Example", "org.kde.plasmashellx", "org.kde.JobViewServer","org.freedesktop.a11yx", "org.example.App", "org.example.App.*", "org.gtkmm.Example", "org.freedesktop.FileManager1"))
+@pytest.mark.parametrize("name", NAMES + ("org.a11yx.Bus", "org.gnome.Mutterly", "org.cinnamon.Muffinx", "org.Cinnamonx", "org.cinnamon.Example", "org.kde.plasmashellx", "org.kde.JobViewServer","org.freedesktop.a11yx", "org.example.App", "org.example.App.*", "org.gtkmm.Example", "org.freedesktop.FileManager1"))
 def test_ordinary_names_are_accepted(name):
     assert grants.check_dbus_name(name) == name
 
@@ -34,6 +34,7 @@ def test_ordinary_names_are_accepted(name):
     # the names a compositor's desktop answers to any client (docs/compositor-assessment)
     "org.gnome.Mutter.ScreenCast", "org.gnome.Mutter.RemoteDesktop", "org.gnome.Mutter.InputCapture",
     "org.gnome.Mutter.DisplayConfig", "org.gnome.Mutter.ServiceChannel", "org.gnome.Mutter.*",
+    "org.a11y.Bus", "org.a11y.atspi.Registry", "org.a11y.atspi.*",
     "org.freedesktop.a11y.Manager", "org.freedesktop.a11y.*", "org.gnome.ScreenSaver", "org.kde.kglobalaccel", "org.kde.keyboard",
     "org.cinnamon.Muffin.DisplayConfig", "org.cinnamon.Muffin.IdleMonitor", "org.cinnamon.Muffin.*",
     "org.cinnamon.Screenshot", "org.cinnamon.ScreenSaver", "org.cinnamon.Screenshot.*",

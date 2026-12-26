@@ -27,7 +27,7 @@ Explained in [D-Bus and the filtering proxy](../understand/desktop/dbus.md).
 
 | List | Names |
 |---|---|
-| refused, with every name below them (`grants.DBUS_BLOCKED`) | `org.freedesktop.DBus`, `org.freedesktop.systemd1`, `org.freedesktop.Flatpak`, `org.freedesktop.impl`, `org.gnome.Shell`, `org.gnome.SessionManager`, `org.kde.KWin`, `org.kde.klauncher5`, `org.kde.klauncher6`, `org.freedesktop.portal`, `ca.desrt.dconf`, `org.gtk.vfs`, `org.gnome.Mutter`, `org.freedesktop.a11y`, `org.gnome.ScreenSaver`, `org.kde.kglobalaccel`, `org.kde.keyboard`, `org.cinnamon.Muffin`, `org.Cinnamon`, `org.cinnamon.Screenshot`, `org.cinnamon.ScreenSaver`, `org.kde.plasmashell`, `org.kde.klipper` |
+| refused, with every name below them (`grants.DBUS_BLOCKED`) | `org.freedesktop.DBus`, `org.freedesktop.systemd1`, `org.freedesktop.Flatpak`, `org.freedesktop.impl`, `org.gnome.Shell`, `org.gnome.SessionManager`, `org.kde.KWin`, `org.kde.klauncher5`, `org.kde.klauncher6`, `org.freedesktop.portal`, `ca.desrt.dconf`, `org.gtk.vfs`, `org.gnome.Mutter`, `org.freedesktop.a11y`, `org.gnome.ScreenSaver`, `org.kde.kglobalaccel`, `org.kde.keyboard`, `org.a11y`, `org.cinnamon.Muffin`, `org.Cinnamon`, `org.cinnamon.Screenshot`, `org.cinnamon.ScreenSaver`, `org.kde.plasmashell`, `org.kde.klipper` |
 | allowed with a warning: stored secrets (`grants.DBUS_SENSITIVE`) | `org.freedesktop.secrets`, `org.gnome.keyring`, `org.kde.kwalletd5`, `org.kde.kwalletd6` |
 | cannot be owned (`grants.DBUS_NO_OWN`) | `org.freedesktop.*`, `org.gnome.*`, `org.kde.*`, `org.a11y.*`, `com.canonical.*`, `org.ayatana.*`, `org.gtk.*`, `ca.desrt.*` |
 | may be owned all the same (`grants.DBUS_OWN_OK`) | `org.freedesktop.StatusNotifierItem*`, `org.kde.StatusNotifierItem*` |
@@ -49,7 +49,7 @@ Explained in [the manifest](../understand/acquisition/manifest.md). Names the `[
 
 | List | Names |
 |---|---|
-| set by appjail itself (`grants.ENV_REFUSED`) | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `TZ`, `XDG_RUNTIME_DIR`, `APPDIR`, `APPIMAGE_EXTRACT_AND_RUN`, `TMPDIR`, `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_SESSION_TYPE`, `GDK_BACKEND`, `QT_QPA_PLATFORM`, `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, `SDL_VIDEODRIVER`, `DBUS_SESSION_BUS_ADDRESS`, `PULSE_SERVER`, `GTK_USE_PORTAL` |
+| set by appjail itself (`grants.ENV_REFUSED`) | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `TZ`, `XDG_RUNTIME_DIR`, `APPDIR`, `APPIMAGE_EXTRACT_AND_RUN`, `TMPDIR`, `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_SESSION_TYPE`, `GDK_BACKEND`, `QT_QPA_PLATFORM`, `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, `SDL_VIDEODRIVER`, `DBUS_SESSION_BUS_ADDRESS`, `PULSE_SERVER`, `GTK_USE_PORTAL`, `AT_SPI_BUS_ADDRESS` |
 | loader, interpreter and plugin hooks, not exhaustive (`grants.ENV_REFUSED_HOOKS`) | `BASH_ENV`, `ENV`, `NODE_OPTIONS`, `NODE_PATH`, `ELECTRON_RUN_AS_NODE`, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS`, `GTK_MODULES`, `GTK3_MODULES`, `GTK_PATH`, `GIO_EXTRA_MODULES`, `GIO_MODULE_DIR`, `GDK_PIXBUF_MODULE_FILE`, `GDK_PIXBUF_MODULEDIR`, `QT_PLUGIN_PATH`, `QT_QPA_PLATFORM_PLUGIN_PATH`, `LIBGL_DRIVERS_PATH`, `GBM_BACKENDS_PATH`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `__EGL_VENDOR_LIBRARY_DIRS`, `GCONV_PATH` |
 | any name starting with (`grants.ENV_REFUSED_PREFIXES`) | `LD_*`, `PYTHON*`, `PERL*`, `RUBY*`, `LUA_*`, `GST_PLUGIN*`, `VK_*` |
 | limits | 32 entries, names up to 64 characters, values up to 1024 characters |
