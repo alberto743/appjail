@@ -1098,5 +1098,115 @@
     "status": "limit",
     "ref": "docs/understand/desktop/menu-entries.md",
     "note": "permissions take effect at the next start; accepted by the user"
+  },
+  "PR8:10": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the window stays until the running command ended; its thread is not a daemon"
+  },
+  "PR8:20": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "as PR8:10; a question it still asks is canceled"
+  },
+  "PR8:6": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "a round handles 200 events of a queue at most"
+  },
+  "PR8:11": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the output passes through tee -p, which outlives the window"
+  },
+  "PR31:4": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the element name ends in thumb"
+  },
+  "PR18:3": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "only the space around the name is dropped"
+  },
+  "PR8:9": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "every prompt of the window defaults to No"
+  },
+  "PR17:109": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the page names both defaults"
+  },
+  "PR17:95": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the page names both defaults"
+  },
+  "PR9:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "refused before anything is kept"
+  },
+  "PR11:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the box starts as the entry is"
+  },
+  "PR14:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "an empty limit is the default of the command"
+  },
+  "PR31:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the selected row gets the focus"
+  },
+  "PR31:2": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "opened when idle, outside the polling"
+  },
+  "PR31:7": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "a form stays open while a command runs"
+  },
+  "PR31:3": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the grab goes back to the dialog below"
+  },
+  "PR8:19": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "everything the command said, scrollable"
+  },
+  "PR17:115": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "there is no such limit any more"
+  },
+  "PR31:8": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "one search at a time, the newest next"
+  },
+  "PR31:5": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "start_xvfb waits for a connection"
+  },
+  "PR14:3": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the test goes through search_hits, with a long URL"
+  },
+  "PR31:6": {
+    "status": "fixed",
+    "ref": "the commit 'Let the window finish its commands, and show and send what the user sees'",
+    "note": "the test waits for the older search to end"
   }
 }

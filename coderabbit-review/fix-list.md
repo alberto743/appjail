@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (282 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (260 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -59,7 +59,7 @@ Breaks a security or integrity guarantee, or loses or corrupts state.
 - **Minor** (review-summary note) `PR8:17`: indexstore replaces current.json and state.json in two writes with no lock.
   - indexstore replaces current.json and state.json in two writes with no lock.
 
-## P2: 59 findings
+## P2: 43 findings
 
 Defects in shipped code that do not cross a security boundary, and the commit-hygiene checks.
 
@@ -79,33 +79,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - The issue title includes the project's current target (the project targets X), so a changed target changes the title and the exact-title check no longer matches a closed issue.
 - **Minor** `.github/scripts/check_platforms.py:115` `PR24:1`: Check beyond the latest 200 issues before creating a report.
   - check_platforms lists issues with --limit 200.
-
-### GUI (12)
-
-- **Major** `src/appjail/gui/worker.py:30` `PR8:10`: Preserve foreground commands when the window closes.
-  - App.close destroys the root at once and the command thread is a daemon thread, so a command running when the window closes is cut off in the middle. Also: The same applies to Python being killed during any multi-step write (swap_in has rollback only for exceptions)
-- **Major** `src/appjail/gui/app.py:103` `PR8:6`: Limit the output processed in each poll.
-  - App._drain loops while the queue is not empty with no bound, and _poll calls it for every queue before rescheduling.
-- **Major** `src/appjail/gui/worker.py:41` `PR8:11`: Keep the output reader alive after the GUI closes.
-  - spawn_detached gives the app a pipe to the GUI process; the pump is a daemon thread and the pipe closes with the GUI, so a later write from the app gets SIGPIPE.
-- **Major** `src/appjail/gui/theme.py:248` `PR31:4`: Scrollbar thumbs cannot be dragged.
-  - Tk's ttk::scrollbar::Press (library/ttk/scrollbar.tcl, read from the upstream source) starts a drag only when the identified element matches the case-sensitive glob *thumb or *grip, and gui/theme.py names the layout element Vertic…
-- **Minor** `src/appjail/gui/dialogs.py:274` `PR18:3`: Preserve trailing spaces in environment values.
-  - ListEditor.add strips the whole entry, so trailing spaces in an environment value are lost.
-- **Minor** `src/appjail/gui/console.py:57` `PR8:9`: Default the GUI menu-entry confirmation to No.
-  - GuiConsole.confirm passes the command's default to the dialog, and cmd_desktop asks with default Yes, which contradicts the No default documented in gui/console.py. docs/decisions/project/gui.md and docs/reference/output.md do not… Also: docs/decisions/project/gui.md and docs/reference/output.md (PR17:109 and PR17:95)
-- **Minor** `src/appjail/gui/app.py:380` `PR9:1`: Reject busy submissions before changing pending state.
-  - The Add handler sets names_before_add before self.run, which refuses when busy, so a rejected submission overwrites the pending follow-up.
-- **Minor** `src/appjail/gui/app.py:265` `PR11:1`: Initialize the writable checkbox from the installed entry.
-  - The menu-entry dialog reads the installed state but drops the writable flag (_rw), and the rw checkbox starts unchecked.
-- **Minor** `src/appjail/gui/apps.py:93` `PR14:1`: Empty limit field now shows every catalog match.
-  - search_hits passes 10 ** 9 when the limit field is empty, so an empty field means all matches (the CLI default is 20).
-- **Minor** `src/appjail/gui/app.py:525` `PR31:1`: Set the focused item before moving keyboard focus into the tree.
-  - The filter entry's Down binding only calls self.tree.focus_set(); no item is focused after _fill_list rebuilds the rows.
-- **Minor** `src/appjail/gui/app.py:664` `PR31:2`: Open the portal dialog after the polling callback returns.
-  - The portals dialog is opened from the done callback that _poll runs, so the next poll is not scheduled until the dialog closes.
-- **Minor** `src/appjail/gui/dialogs.py:375` `PR31:3`: Restore the parent dialog's grab after a nested dialog closes.
-  - dialogs has a single grab_set and no restoration of a parent's grab after a nested dialog closes.
 
 ### commands and desktop integration (9)
 
@@ -151,16 +124,12 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Minor** `src/appjail/github.py:180` `PR1:9`: Accept slash-containing release tags.
   - TAG_RE allows no slash, so --tag release/1.0 is rejected; the URL is built with urllib.parse.quote(tag), whose default keeps the slash.
 
-### state, races and rollback (review-summary notes) (24)
+### state, races and rollback (review-summary notes) (20)
 
 - **Major** (review-summary note) `PR5:8`: Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
   - Same defect as PR5:2: cmd_index.add_hint prints the catalog URL unquoted.
 - **Minor** (review-summary note) `PR5:9`: indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them l
   - indexstore.rollback writes current.json, then previous.json, without a journal: an interruption between them leaves both files holding the older catalog.
-- **Minor** (review-summary note) `PR8:19`: gui/console.py passes self.lines[-40:] as the review text of ask, confirm and choose.
-  - gui/console.py passes self.lines[-40:] as the review text of ask, confirm and choose.
-- **Minor** (review-summary note) `PR8:20`: gui/app.py and gui/worker.py run commands in daemon threads, so closing the window can end an approved command
-  - gui/app.py and gui/worker.py run commands in daemon threads, so closing the window can end an approved command.
 - **Minor** (review-summary note) `PR12:3`: desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though 
   - desktop.refresh_cache runs gtk-update-icon-cache on data_home()/icons/hicolor, the effective XDG tree, though only the icons appjail wrote need refreshing.
 - **Minor** (review-summary note) `PR15:2`: XWAYLAND_SCRIPT waits only for the display number and starts openbox in the background without checking it.
@@ -191,10 +160,6 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
   - _use_hit clears only name, tag, sha256 and max_size and the private-redirect box, and keeps the permission fields of the draft.
 - **Trivial** (review-summary note) `PR16:12`: bump_tools treats a remote branch found by ls-remote as an existing proposal.
   - bump_tools treats a remote branch found by ls-remote as an existing proposal.
-- **Trivial** (review-summary note) `PR31:7`: The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy i
-  - The portals dialog is opened from the off_thread completion and run() drops the action with a bell when busy is set, so it is not postponed.
-- **Trivial** (review-summary note) `PR31:8`: gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after th
-  - gui/app.py _search starts a new worker for every request and only drops an older result by search_seq after the work is done.
 - **Trivial** (review-summary note) `PR33:7`: desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catche
   - desktop.install_icon writes the private copy with store.atomic_write outside any handler, and install() catches only DesktopError.
 - **Trivial** (review-summary note) `PR33:8`: install_icon prefers the private copy when it validates as a PNG, with no check of which version made it.
@@ -202,11 +167,11 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
-## P3: 91 findings
+## P3: 89 findings
 
 Documents that promise more than the code, and tests that can pass vacuously.
 
-### documentation (83)
+### documentation (81)
 
 - **Minor** `docs/understand/isolation/filesystem.md:58` `PR30:25`: Folder grants do not refuse key-named files.
   - filesystem.md still lists any folder that contains a key-named file as refused, while its Limits section says a key file in a granted folder stays visible.
@@ -348,8 +313,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - cmd_updateimage blocks a tier 4 URL app with DOWNGRADE at the first sight of a change (line 207) and again at the end of the quarantine (line 236) whenever --sha256 is missing, so the hash must be given on every retry; url-and-fil… Also: docs/guide/updates.md options table and docs/understand/updates/url-and-file.md Evidence bullet
 - **Minor** `docs/understand/isolation/filesystem.md:57` `PR17:36`: Limit the filename protection claim to the home directory.
   - grants.sensitive_reason checks the secret suffixes on the path relative to the home only, and filesystem.md states the filename rule without that limit.
-- **Minor** `docs/reference/output.md:16` `PR17:95`: Document the desktop confirmation's Yes default.
-  - output.md still says prompts default to No while cmd_desktop.py asks Write the menu entry with default=True.
 - **Minor** `docs/decisions/desktop/menu-entries.md:12` `PR17:105`: Qualify the script-type exclusion.
   - desktop._MIME_DENY is a list of named types, so text/javascript passes.
 - **Minor** `docs/understand/principles.md:64` `PR26:0`: The host-network sentence omits the `network_host` grant.
@@ -360,8 +323,6 @@ Documents that promise more than the code, and tests that can pass vacuously.
   - README Install still gives pipx install appjail and pip install --user, and pipx is not in the package lists above it.
 - **Minor** `SECURITY.md:10` `PR17:62`: Include later supported systems.
   - SECURITY.md names Debian 13, Ubuntu 26.04 and Fedora 45 without saying later releases are supported.
-- **Minor** `docs/decisions/project/gui.md:11` `PR17:109`: Document the menu-entry confirmation default.
-  - decisions/project/gui.md says the dialogs default to No, while the menu-entry command asks with default Yes.
 - **Minor** `docs/decisions/project/output.md:10` `PR17:110`: State that pipes also receive warnings.
   - decisions/project/output.md says warnings go to standard output and in the same paragraph that a pipe sees only results.
 - **Minor** `docs/decisions/project/flatpak-comparison.md:31` `PR24:7`: State when quarantine does not apply.
@@ -394,11 +355,11 @@ Documents that promise more than the code, and tests that can pass vacuously.
 - **Major** `tests/test_relay_stress.py:556` `PR30:49`: Signal only the relay owned by this test.
   - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
 
-## P4: 123 findings
+## P4: 119 findings
 
 Test, tooling and development-documentation hygiene.
 
-### documentation (24)
+### documentation (23)
 
 - **Minor** `docs/compositor-assessment/proxy-ubuntu-26.04.json:369` `PR34:24`: The "Passes" column in the assessment table omits what it does not judge.
   - The Passes column header in the ASSESSMENT.md tables is unchanged and the page does not say what it does not judge.
@@ -446,8 +407,6 @@ Test, tooling and development-documentation hygiene.
   - writing-docs.md lists build and serve and has no command that builds the tooling image.
 - **Minor** `docs/compositor-assessment/ASSESSMENT.md:431` `PR17:102`: Wait for SSH before waiting for cloud-init.
   - ASSESSMENT.md runs cloud-init status --wait right after start.sh, with no wait for SSH.
-- **Minor** `docs/guide/gui.md:15` `PR17:115`: Document the limit on dialog review text.
-  - guide/gui.md says the dialog shows the facts printed just before, while gui/console.py passes only the last 40 lines.
 
 ### state, races and rollback (review-summary notes) (2)
 
@@ -456,7 +415,7 @@ Test, tooling and development-documentation hygiene.
 - **Minor** (review-summary note) `PR35:19`: tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the 
   - tests/vm/test-guests.sh uses the per-guest test.started marker as proof of ownership and cleanup resolves the guest and PID again; duplicate guest names are not rejected either (PR35:14).
 
-### tests and test tooling (97)
+### tests and test tooling (94)
 
 - **Major** `tests/bench/bench.py:472` `PR34:31`: Stop the latency benchmark when the peer disconnects.
   - bench.sync_roundtrips loops on s.recv(4096) and appends without checking for b"", so a proxy that exits makes it spin forever.
@@ -592,8 +551,6 @@ Test, tooling and development-documentation hygiene.
   - The flood test asserts only the final delivery, not that any helper launch failed.
 - **Minor** `tests/test_relay.py:182` `PR30:52`: The early-link test relies on timing, not on the marker.
   - The early-link test queues a link right after thread.start() and relies on the relay's one-second settle, not on a marker.
-- **Minor** `tests/test_gui_smoke.py:376` `PR31:5`: Wait for Xvfb readiness instead of sleeping.
-  - The Xvfb fixture sleeps one second and does not poll for readiness.
 - **Minor** `tests/test_cli_update.py:207` `PR33:3`: Assert the installed version in the archived-update test.
   - test_an_archived_repository_is_noted_and_does_not_block checks the notice and exit status, not that the release was installed.
 - **Minor** `tests/test_private_audio.py:421` `PR33:4`: The settled check can pass on a transient two-node graph.
@@ -638,10 +595,6 @@ Test, tooling and development-documentation hygiene.
   - The redirect test replaces _urllib_fetch, so the real transport is not exercised.
 - **Trivial** `tests/test_tools.py:54` `PR1:20`: Test a same-size download with the wrong digest.
   - test_mismatching_download_keeps_nothing uses a body of another size (evil*10), which fails the size check before the hash.
-- **Trivial** `tests/test_gui_smoke.py:240` `PR14:3`: Keep hit preparation in the source-to-form test.
-  - test_gui_smoke patches app.apps.search_hits (line 801), which bypasses the hit cleaning in apps.py.
-- **Trivial** `tests/test_gui_smoke.py:630` `PR31:6`: Observe the older search callback before asserting freshness.
-  - The stale-search test sleeps and polls for the second result only; it does not record that the older callback was delivered.
 - **Trivial** `tests/test_fetcher_url.py:118` `PR4:26`: Make the response omit `Content-Length` in this test.
   - test_download_any_cap_without_content_length only sets HTTP/1.0; Handler still sends Content-Length.
 - **Trivial** `tests/test_manifest.py:90` `PR4:27`: Use URL fixtures for the URL rejection cases.
@@ -658,11 +611,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 136 findings
+## Closed: 158 findings
 
 | Status | Count |
 |---|---|
-| fixed | 127 |
+| fixed | 149 |
 | limit | 4 |
 | wontfix | 5 |
 
@@ -691,6 +644,7 @@ Test, tooling and development-documentation hygiene.
 - `PR1:15` `src/appjail/updater.py:31`: fixed, 6a6f552
 - `PR1:23` `src/appjail/cmd_apps.py:157`: fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR5:5` `src/appjail/indexstore.py:193`: fixed, 1037795
+- `PR8:10` `src/appjail/gui/worker.py:30`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR8:12` `src/appjail/indexstore.py:24`: fixed, 1037795
 - `PR18:8` `tests/test_runner_jail.py:130`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR6:6` `src/appjail/cmd_open.py:22`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
@@ -707,12 +661,15 @@ Test, tooling and development-documentation hygiene.
 - `PR1:10` `src/appjail/jail.py:122`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR1:29` `src/appjail/cmd_update.py:64`: fixed, 6a6f552
 - `PR8:1` `src/appjail/cmd_apps.py:101`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR8:6` `src/appjail/gui/app.py:103`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR8:7` `src/appjail/gui/apps.py:37`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR8:11` `src/appjail/gui/worker.py:41`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR12:2` `src/appjail/linger.py:31`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR16:7` `src/appjail/jail.py:274`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR18:4` `src/appjail/jail.py:31`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR30:29` `src/appjail/cmd_open.py:85`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR30:51` `tests/test_relay.py:93`: fixed, the commit 'Fix the review of wave 4'
+- `PR31:4` `src/appjail/gui/theme.py:248`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR33:1` `src/appjail/gui/drawn.py:44`: fixed, the commit 'Bound the members read from the drawn-image archive'
 - `PR4:16` `src/appjail/cmd_updateimage.py:252`: fixed, 6a6f552
 - `PR4:33` `src/appjail/indexstore.py:58`: fixed, 1037795
@@ -733,6 +690,7 @@ Test, tooling and development-documentation hygiene.
 - `PR30:30` `src/appjail/relay.py:92`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR17:5` `src/appjail/cmd_update.py:145`: fixed, 6a6f552
 - `PR5:7` `tests/test_cmd_index.py:374`: fixed, 1037795
+- `PR18:3` `src/appjail/gui/dialogs.py:274`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR1:26` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR1:27` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR32:14` (review-summary note): limit, docs/develop/testing.md
@@ -753,10 +711,18 @@ Test, tooling and development-documentation hygiene.
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
 - `PR8:3` `src/appjail/dbusproxy.py:73`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
+- `PR8:9` `src/appjail/gui/console.py:57`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR9:1` `src/appjail/gui/app.py:380`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR11:1` `src/appjail/gui/app.py:265`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR11:2` `src/appjail/gui/apps.py:43`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR14:1` `src/appjail/gui/apps.py:93`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR14:2` `src/appjail/gui/apps.py:94`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR30:31` `src/appjail/relay.py:177`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR30:32` `src/appjail/store.py:181`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
+- `PR31:1` `src/appjail/gui/app.py:525`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR31:2` `src/appjail/gui/app.py:664`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR31:3` `src/appjail/gui/dialogs.py:375`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR31:5` `tests/test_gui_smoke.py:376`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR4:14` `src/appjail/cmd_updateimage.py:102`: fixed, 6a6f552
 - `PR4:32` `src/appjail/index.py:49`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR4:2` `src/appjail/catalog.py:119`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
@@ -780,11 +746,16 @@ Test, tooling and development-documentation hygiene.
 - `PR5:3` `src/appjail/cmd_index.py:33`: fixed, the commit 'Print the search add command quoted and whole'
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR4:11` `src/appjail/cmd_open.py:49`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR17:95` `docs/reference/output.md:16`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
 - `PR10:1` `src/appjail/cmd_index.py:226`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR17:109` `docs/decisions/project/gui.md:11`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR17:115` `docs/guide/gui.md:15`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR8:16` (review-summary note): fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR8:18` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
+- `PR8:19` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR8:20` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR14:4` (review-summary note): fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR15:3` (review-summary note): wontfix, docs/decisions/project/compatibility.md
 - `PR16:11` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
@@ -802,4 +773,8 @@ Test, tooling and development-documentation hygiene.
 - `PR18:12` (review-summary note): fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
 - `PR18:13` (review-summary note): fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR18:14` (review-summary note): wontfix, docs/decisions/project/compatibility.md
+- `PR31:7` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR31:8` (review-summary note): fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR14:3` `tests/test_gui_smoke.py:240`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR31:6` `tests/test_gui_smoke.py:630`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 
