@@ -18,7 +18,10 @@ To give an app a file, you can copy it into that folder; the ways below avoid co
 appjail perms NAME --add-dir ~/Documents/notes       # read-only
 appjail perms NAME --add-dir ~/Documents/notes:rw    # read-write
 appjail perms NAME --rm-dir ~/Documents/notes        # take it back
+appjail perms NAME --rm-dir ~/Documents/notes --add-dir ~/Documents/notes   # from read-write back to read-only
 ```
+
+Adding a folder again as read-only does not lower a read-write grant: remove it in the same command, as above.
 
 A folder in your home appears at the same place under the app's home: `~/Documents/notes` becomes
 `/home/app/Documents/notes`. A folder outside your home, such as `/srv/media`, appears at the same path.

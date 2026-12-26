@@ -59,7 +59,8 @@ Two defenses, each built on the assumption that the other can fail.
 the bytes are pinned by their SHA-256 hash and checked before every start (by their metadata, hashed again when it
 changed and every 30 days); the evidence about who built them is
 recorded and never lowered silently; the account that owns the repository is pinned, so a re-registered name is
-noticed; a new version waits for a quarantine period and is shown to you as a difference before it is installed.
+noticed; a new version waits for a quarantine period (not for an app added from a file, nor with `--quarantine 0`) and
+is shown to you as a difference before it is installed.
 Provenance cannot tell you that software is safe. It tells you that it is the software you decided to trust, from the
 place you decided to trust, and it gives the rest of the world time to notice when that place is compromised.
 

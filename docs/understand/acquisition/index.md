@@ -60,7 +60,8 @@ type to the files on your disk.
   <rect class="aq-host" x="250" y="438" width="22" height="14" rx="3"/>
   <text class="aq-s" x="280" y="450">solid: appjail itself, which never runs code from the download</text>
 </svg>
-<figcaption><code>appjail add owner/repo</code>. Any failed check deletes what was downloaded and writes nothing.</figcaption>
+<figcaption><code>appjail add owner/repo</code>. A failed check deletes what was downloaded and writes nothing, except in
+step 6: an attestation that is missing or does not verify lowers the evidence tier, with a warning.</figcaption>
 </figure>
 
 For an app added from a URL the first two steps are replaced by the URL you give, and from a file by the file you
@@ -79,7 +80,7 @@ give; the rest is the same, without the attestation.
    right.
 7. **[The manifest](manifest.md)**: where the decisions end up, and why it is data only.
 
-Every step can stop the install, and none of them is skipped silently: a check that cannot be made is reported, and the
-evidence tier records what was actually verified.
+Every step but the attestation can stop the install, and none of them is skipped silently: a check that cannot be made
+is reported, and the evidence tier records what was actually verified.
 
 The decisions behind this part are in [Decisions: acquisition](../../decisions/acquisition/index.md).

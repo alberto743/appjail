@@ -24,7 +24,7 @@ on Wayland (and X11-only apps through a private Xwayland), and treats the softwa
   <img src="https://raw.githubusercontent.com/alberto743/appjail/main/docs/assets/screenshots/add-light.png" alt="Adding an app: the source, the permissions and the access it gets" width="49%">
   <img src="https://raw.githubusercontent.com/alberto743/appjail/main/docs/assets/screenshots/permissions-dark.png" alt="Editing an app's permissions" width="49%">
 </p>
-<p align="center"><sub>The optional window, <code>appjail-gui</code>: every action runs the same command as the terminal, which reviews and asks before anything changes. The apps shown are examples.</sub></p>
+<p align="center"><sub>The optional window, <code>appjail-gui</code>: every action runs the same command as the terminal, with its review and its questions. The apps shown are examples.</sub></p>
 
 *appjail is young software: read the [limits](#limits) before relying on it.*
 
@@ -52,23 +52,26 @@ Linux on x86-64 (Debian 13, Ubuntu 26.04 or Fedora 45, or later), Python 3.12 or
 Wayland desktop for apps with a window. On Debian or Ubuntu:
 
 ```sh
-sudo apt install bubblewrap squashfs-tools passt xdg-dbus-proxy xwayland openbox git \
+sudo apt install bubblewrap squashfs-tools passt xdg-dbus-proxy xwayland openbox git pipx \
     librsvg2-bin libgtk-3-bin desktop-file-utils dbus-bin libnotify-bin
 ```
 
 On Fedora:
 
 ```sh
-sudo dnf install bubblewrap squashfs-tools passt xdg-dbus-proxy xorg-x11-server-Xwayland openbox git \
+sudo dnf install bubblewrap squashfs-tools passt xdg-dbus-proxy xorg-x11-server-Xwayland openbox git pipx \
     librsvg2-tools gtk-update-icon-cache desktop-file-utils dbus-tools libnotify
 ```
 
-What each package is for: [Getting started](https://alberto743.github.io/appjail/guide/getting-started/).
+Not all of them are always needed: `passt`, for example, gives downloads and apps with `network` a network of their own,
+and `pipx` is for the installation below. What each package is for: [Getting
+started](https://alberto743.github.io/appjail/guide/getting-started/).
 
 ## Install
 
 ```sh
-pipx install appjail        # or: pip install --user appjail
+pipx install appjail
+pipx ensurepath             # once: puts ~/.local/bin on your PATH (open a new terminal afterwards)
 ```
 
 appjail has no Python dependencies and never updates itself: upgrade with `pipx upgrade appjail` after reading what
@@ -100,8 +103,9 @@ appjail remove lagrange          # delete the app and its private home
 - **Not audited.** bubblewrap and the Linux kernel do the isolation; appjail configures them conservatively but has had
   no external review.
 - **Wayland goes through a filter appjail wrote.** A proxy in its own jail hides the privileged interfaces the
-  compositor offers (screen capture, input, other windows) and drops the requests that take the keyboard focus. An app
-  that needs one of them loses that feature unless you accept it per app; an app drawing without vsync is slowed.
+  compositor offers (screen capture, input, other windows). An app that needs one loses that feature unless you accept
+  them for that app (`full_wayland`). The requests that take the keyboard focus are dropped in any case, and an app
+  drawing without vsync is slowed.
 - **Evidence proves "unchanged", not "safe".** A publisher who ships malware from the start passes every check;
   containment is what limits it.
 - **An app sees your system's programs and libraries.** The host's `/usr` and `/lib*` are bound read-only: an app can

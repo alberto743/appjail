@@ -60,16 +60,17 @@ protection than promised: `network` without the `pasta` tool, `network_host` wit
 does not start. When the private audio graph cannot start, an app without the
 `mic` permission gets no sound rather than the host's audio socket, which would also open the microphone. Without
 `pasta` the download, attestation and catalog jails are refused too, since they would share the host network and reach
-services on your own machine; `APPJAIL_ALLOW_HOST_NETWORK=1` accepts that for one command, with a warning, and an app's
-jail is never put on the host network whatever it says. One permission knowingly gives more than its name:
-`audio_mode = pulse` hands the app the host's Pulse socket, which always includes the microphone. You choose that mode,
-and `add` and `perms` say so when you do; the default mode keeps the promise.
+services on your own machine; `APPJAIL_ALLOW_HOST_NETWORK=1` accepts that for one command, with a warning. The variable
+does nothing for an app's jail: only the `network_host` permission puts an app on the host network. One permission
+knowingly gives more than its name: `audio_mode = pulse` hands the app the host's Pulse socket, which always includes
+the microphone. You choose that mode, and `add` and `perms` say so when you do; the default mode keeps the promise.
 
 ## 5. Evidence is explicit and never silently lowered
 
 **Rule.** Every app carries an *evidence tier* that says what is known about who built its bytes, from a verified build
 attestation (tier 1) down to "first seen" (tier 5). An update that would lower it is blocked. A new version is a
-reviewed difference, held in quarantine before it can be installed.
+reviewed difference, held in quarantine before it can be installed, except for an app added from a file and when you
+turn the quarantine off for a run ([exceptions](#where-the-rules-have-exceptions)).
 
 **Answers.** A compromised publisher often removes what would give it away: a release without an attestation, an asset
 without the digest the old ones had. A quarantine gives the publisher, the community and scanners time to notice a
@@ -77,8 +78,8 @@ compromised release before it reaches you.
 
 **In practice.** `update` shows the old and the new hash, tier and release before asking; it refuses an owner change
 or a lower tier whatever you answer; it waits seven days by default after first seeing a candidate. For a release that
-has no publisher digest, `update` offers to hash the candidate when it first sees it, and then refuses to install it
-unless it still hashes the same when the quarantine ends.
+has no publisher digest, `update` offers to hash the candidate when it first sees it; if you accept, it refuses to
+install it unless it still hashes the same when the quarantine ends.
 
 ## 6. Nothing is granted by default
 
@@ -114,6 +115,22 @@ saves the new channel, `update --pattern` the new file pattern (the file it sele
 `desktop --remove` and `--prune` delete appjail's own menu entries, and `index rollback` swaps back a catalog (and can
 be swapped again). `desktop NAME` asks with Yes as the default, since you just asked for the entry. `remove`, `reset`,
 `perms`, `portals` and `desktop` accept `--yes` for scripts.
+
+## Where the rules have exceptions
+
+The rules above are short and leave out the cases below. Other pages link here instead of repeating them.
+
+| Rule | Exception | Explained in |
+|---|---|---|
+| a new version waits in quarantine | `--quarantine 0` turns it off for one run; an app added from a file has none, since you hold the bytes | [quarantine](updates/quarantine.md#limits) |
+| a candidate that changed while it waited is not installed | a GitHub asset without a digest is compared only when you accepted the download that records its hash | [quarantine](updates/quarantine.md#limits) |
+| an app does not share the host's network | the `network_host` permission does exactly that | [network](desktop/network.md) |
+| the microphone needs `mic` | `audio_mode = pulse` always includes it | [audio](desktop/audio.md) |
+| keys and credentials are never granted | they are recognized by place and name: a key kept in an ordinary folder you grant is visible | [the filesystem view](isolation/filesystem.md#limits) |
+| Landlock keeps an app off the host's abstract sockets | it is required only with `network_host`; elsewhere the network namespace does it, and Landlock is a second layer on kernels that have it, except behind `pasta` | [Landlock](isolation/landlock.md) |
+| a changed image or tree is noticed at the next start | the start compares metadata; content alone is hashed again at most 30 days later | [the filesystem view](isolation/filesystem.md#limits) |
+| an app's terminal output is cleaned and its input closed | each only for a stream that is a terminal, and not with `raw_terminal` or `run --raw` | [untrusted text](acquisition/untrusted-text.md) |
+| `remove` takes back the portal grants | only if the portal services answer; it says so when they do not | [commands](../reference/commands.md#remove) |
 
 ## How the principles fit together
 

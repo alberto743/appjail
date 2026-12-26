@@ -1463,5 +1463,505 @@
     "status": "fixed",
     "ref": "the commit 'Fix the review of wave 6'",
     "note": "the server is ended when the wait fails"
+  },
+  "PR30:3": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse the accessibility bus by name and its address in [env]'",
+    "note": "org.a11y and AT_SPI_BUS_ADDRESS are refused, as the pages said"
+  },
+  "PR30:16": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse the accessibility bus by name and its address in [env]'",
+    "note": "org.a11y and AT_SPI_BUS_ADDRESS are refused, as the pages said"
+  },
+  "PR30:20": {
+    "status": "fixed",
+    "ref": "the commit 'Refuse the accessibility bus by name and its address in [env]'",
+    "note": "org.a11y and AT_SPI_BUS_ADDRESS are refused, as the pages said"
+  },
+  "PR30:15": {
+    "status": "fixed",
+    "ref": "the commit 'Close a terminal input also when both outputs are redirected'",
+    "note": "a terminal input is closed in every case, and the pages describe each stream"
+  },
+  "PR30:19": {
+    "status": "fixed",
+    "ref": "the commit 'Close a terminal input also when both outputs are redirected'",
+    "note": "a terminal input is closed in every case, and the pages describe each stream"
+  },
+  "PR30:24": {
+    "status": "fixed",
+    "ref": "the commit 'Close a terminal input also when both outputs are redirected'",
+    "note": "a terminal input is closed in every case, and the pages describe each stream"
+  },
+  "PR17:111": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": "compared with each README; three rows changed"
+  },
+  "PR30:25": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:55": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:56": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:113": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:114": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:3": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:89": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:92": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR34:0": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR34:5": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR34:1": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR36:27": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:2": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:4": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:5": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:14": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:17": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:18": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:21": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:22": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:23": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:26": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:27": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:25": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:26": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:28": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:30": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:31": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:32": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:33": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:34": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:37": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:42": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:44": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:45": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:46": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:52": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:54": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:57": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:60": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:61": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:64": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:73": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:74": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:90": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:97": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:98": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:100": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:103": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:104": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:107": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:108": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:112": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:6": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:2": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:9": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:10": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR25:4": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR3:0": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR7:2": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR18:1": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR4:1": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:36": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:105": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR26:0": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR8:0": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR4:0": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:62": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:110": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:7": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR7:5": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:51": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR24:16": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR34:24": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR35:1": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR35:5": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR36:29": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR36:30": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR37:12": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:8": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:9": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:10": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:12": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR30:13": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:21": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:23": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:77": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:82": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:84": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:85": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:87": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR25:6": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
+  },
+  "PR17:102": {
+    "status": "fixed",
+    "ref": "the commit 'Correct the documentation against the code'",
+    "note": null
   }
 }

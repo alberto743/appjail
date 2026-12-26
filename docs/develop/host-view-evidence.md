@@ -175,6 +175,7 @@ directory; `appjail tools install dwarfs` first), a headless weston on `WAYLAND_
 
 ```
 python3 tests/hostview/matrix.py htop tui strace-key lsof-key --train strace-key
+python3 tests/hostview/matrix.py htop strace-key --train tui       # trained on the text screen only
 python3 tests/hostview/matrix.py galculator start
 python3 tests/hostview/matrix.py lagrange start
 python3 tests/hostview/matrix.py imagemagick version png-jpg text fonts pdf --train text

@@ -19,6 +19,8 @@ DBUS_BLOCKED = ("org.freedesktop.DBus", "org.freedesktop.systemd1", "org.freedes
                 # any client of the bus, so these names are the only thing between an app and the screen or the keyboard
                 "org.gnome.Mutter", "org.freedesktop.a11y", "org.gnome.ScreenSaver",
                 "org.kde.kglobalaccel", "org.kde.keyboard",
+                # org.a11y.Bus gives the address of the accessibility bus, which has no policy of its own
+                "org.a11y",
                 # measured on Muffin 6.4: its DisplayConfig answers any client and can apply a monitor layout, the backlight and
                 # the gamma ramps
                 "org.cinnamon.Muffin",
@@ -120,7 +122,7 @@ def check_dbus_name(name, key="dbus_filter"):
     for blocked in DBUS_BLOCKED:
         hit = base == blocked or base.startswith(blocked + ".") or (wild and blocked.startswith(base + "."))
         if hit:
-            hint = " (an app that needs it for assistive tools takes the `accessibility` permission)" if blocked == "org.freedesktop.a11y" else ""
+            hint = " (an app that needs it for assistive tools takes the `accessibility` permission)" if blocked in ("org.freedesktop.a11y", "org.a11y") else ""
             raise ManifestError(f"{key} entry {name!r} is refused: it reaches {blocked}, which can control the host or the desktop{hint}")
     return name
 
@@ -145,7 +147,8 @@ ENV_MAX_VALUE = 1024
 # change them.
 ENV_REFUSED = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TZ", "XDG_RUNTIME_DIR", "APPDIR", "APPIMAGE_EXTRACT_AND_RUN",
                "TMPDIR", "DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "GDK_BACKEND", "QT_QPA_PLATFORM", "MOZ_ENABLE_WAYLAND",
-               "ELECTRON_OZONE_PLATFORM_HINT", "SDL_VIDEODRIVER", "DBUS_SESSION_BUS_ADDRESS", "PULSE_SERVER", "GTK_USE_PORTAL")
+               "ELECTRON_OZONE_PLATFORM_HINT", "SDL_VIDEODRIVER", "DBUS_SESSION_BUS_ADDRESS", "PULSE_SERVER", "GTK_USE_PORTAL",
+               "AT_SPI_BUS_ADDRESS")
 # Common names that make the dynamic loader, an interpreter, a toolkit or a graphics stack load code from a path of the
 # caller's choosing. Not exhaustive: a guard against a mistake, not a boundary (the app can set them for itself).
 ENV_REFUSED_HOOKS = ("BASH_ENV", "ENV", "NODE_OPTIONS", "NODE_PATH", "ELECTRON_RUN_AS_NODE", "JAVA_TOOL_OPTIONS",

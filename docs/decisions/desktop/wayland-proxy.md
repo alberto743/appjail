@@ -19,9 +19,9 @@ things:
 compositor.
 
 **Decision.** Every app with a window talks to the compositor through `wlproxy.py`, in a jail of its own (no network, no
-home, the seccomp filter, Landlock), started by `wayland.FilteringProxy` as `xdg-dbus-proxy` is started for D-Bus. The
-proxy sits in front of the restricted socket when the compositor makes one, else in front of the compositor's own.
-It:
+home, the seccomp filter, and Landlock where the kernel has it), started by `wayland.FilteringProxy` as `xdg-dbus-proxy`
+is started for D-Bus. The proxy sits in front of the restricted socket when the compositor makes one, else in front of
+the compositor's own. It:
 
 1. **hides** every global that is privileged or unknown (`wayland.privileged`), as it is announced, also later in the
    session, and drops `global_remove` for a name it never showed;
@@ -91,7 +91,8 @@ the Python proxy.
 - Apps with a window run on KWin, Cinnamon 6.8, Wayfire, Cage and Weston without `full_wayland`. A KDE app loses its
   global menu (`org_kde_kwin_appmenu_manager` stays hidden: it would let the app make the shell call another app's
   menu, and an app without a session bus cannot publish one anyway).
-- An app that binds a hidden global loses the feature it gave, not its window.
+- An app that looks for a hidden global does not find it, and loses that feature, not its window. One that binds a name
+  it was never shown ends its own connection (point 3 above).
 - `wp_drm_lease_device_v1` is hidden, and is now classified as privileged (kind "devices").
 - `gtk_shell1` keeps its window hints but loses its focus requests. `set_dbus_properties` and `set_a11y_properties`
   remain an accepted limit ([the allow list](wayland-allowlist.md)).

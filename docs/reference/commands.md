@@ -1,8 +1,8 @@
 # Commands
 
 Every command and option of `appjail`, as `appjail COMMAND --help` lists them. Everything after `--` on the command line
-belongs to the app (`appjail run lagrange -- --help`). Commands that change or delete something ask first; the answer
-defaults to No.
+belongs to the app (`appjail run lagrange -- --help`). Commands that change or delete something ask first, and the
+answer defaults to No; the exceptions are listed in [Output](output.md) under "Confirmations".
 
 ## Installing and removing
 
@@ -30,7 +30,7 @@ appjail add --url URL [options]
 | `--dbus NAME` | let the app talk to this session-bus name through the filtering proxy; repeatable |
 | `--dbus-own NAME` | let the app own this session-bus name; repeatable |
 | `--portal NAME` | also allow this privileged portal interface (needs `--allow portals`); repeatable |
-| `--scheme SCHEME` | offer the app as a handler of this URL scheme (stored in lower case, never `file`); repeatable. The menu entry made by `--desktop` or `desktop` registers it |
+| `--scheme SCHEME` | offer the app as a handler of this URL scheme (stored in lower case, never `file`); repeatable. The menu entry made by `--desktop` or `desktop` registers it if the app's own entry declares it |
 | `--env NAME=VALUE` | set an environment variable of the app, in the manifest's `[env]` (plain text: no secrets); repeatable. The same names are refused as for `perms --set-env` |
 | `--audio-mode pipewire\|pulse` | with `--allow audio`: the private graph (default) or the host's Pulse socket |
 | `--display none\|wayland\|xwayland\|xwayland-rootful` | the display mode (default `wayland`) |
@@ -201,5 +201,6 @@ registers the granted `schemes` that the app's own entry declares.
 ## Exit status
 
 0 on success, 1 on an error, a refusal or a canceled confirmation (and for `update`, when any app was blocked, failed
-or not checked), 2 for a usage error, 130 after Ctrl-C. Once an app has started, `run` and `open` return the app's own
-status.
+or not checked; an update you declined is not an error, so it gives 0), 2 for a usage error, 130 after Ctrl-C. Once an
+app has started, `run` and `open` return the app's own status. Links handed to an app that is already running give 0
+once they are written to its relay, whatever the app does with them.

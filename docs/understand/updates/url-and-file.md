@@ -27,11 +27,13 @@ home that `remove` and `add` would delete.
   server without range support, means one full download in the jail, after asking.
 - **A changed file is a candidate**, keyed by its hash, and goes through the quarantine. It is kept on disk meanwhile;
   at the end, a conditional request confirms the server still serves it, and the stored copy is installed without a
-  second download. `--verify` forces a full download and comparison; it does not end the quarantine sooner.
+  second download. `--verify` downloads the waiting candidate again and compares it; it does not end the quarantine
+  sooner, and it does nothing when no candidate waits or the server is seen to serve the installed file.
 - **File apps.** `update APP --file PATH` replaces the image: the hash difference, a confirmation, extraction in the
   jail, rollback on failure. There is no quarantine: you hold the bytes.
 - **Evidence.** A tier 5 app given a matching `--sha256` becomes tier 4; a tier 4 app stays tier 4 only when each new
-  version comes with its hash.
+  version comes with its hash. The hash is not kept while a URL candidate waits: give `--sha256` again at every run
+  until the new version is installed, or the update is blocked.
 
 ## Connections
 

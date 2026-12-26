@@ -26,11 +26,13 @@ since the apps people want links for (browsers, chat clients, login callbacks) a
 Test apps: Lagrange v2.0.3 (the approved GUI test app, Debian only; a Gemini browser whose own menu entry declares five
 schemes) and a purpose-built Electron probe (below) on all three. The probe's Electron is `v45.4.1`, the official
 `electron-v45.4.1-linux-x64.zip` of github.com/electron/electron (124 MB; its sha256 matched the release's
-`SHASUMS256.txt`, `e1d077c7…560b875`). It needs the system libraries `libnss3` and `libnspr4`, which the guests lacked;
-`libnss3` is now in `tests/vm/packages.txt` (Fedora: `nss`, `nspr`). Every Electron run used `--ozone-platform=headless
---disable-gpu`, so no window or compositor was involved.
+`SHASUMS256.txt`, `e1d077c7…560b875`). It needs the system libraries `libnss3` and `libnspr4`, which the guests
+lacked; `libnss3` is now in `tests/vm/packages.txt` (Fedora: `nss`, `nspr`). Every Electron run used
+`--ozone-platform=headless --disable-gpu`, so no window or compositor was involved.
 
-## What appjail does today
+## What appjail did before the relay
+
+The state this study started from; [URL schemes](../decisions/desktop/url-handlers.md) describes what was built.
 
 | Observation | Result |
 |---|---|
@@ -213,8 +215,8 @@ in Dolphin or Plasma, KDE's own choice of default handler (its `kdeglobals` and 
 Joplin 3.7.24 (`laurent22/joplin`, the official AppImage, 212 MB, Electron; its entry declares
 `x-scheme-handler/joplin`) added with `--scheme joplin --allow userns --allow full_wayland`, on a headless weston, the
 entry made by `appjail desktop`, `xdg-mime default`, links sent with `gio open` and `xdg-open`. Its
-`joplin://x-callback-url/openNote?id=…` links (a note that does not exist, so each handled link leaves "No such note" in
-Joplin's log) were the test.
+`joplin://x-callback-url/openNote?id=…` links (a note that does not exist, so each handled link leaves "No such note"
+in Joplin's log) were the test.
 
 | Grants | Result |
 |---|---|
@@ -262,8 +264,9 @@ download).
 
 ## What the evidence says
 
-- The URL arrives as one argument, unchanged and unlimited, and may carry any scheme case; an app launcher must check it
-  itself (registered scheme compared in lower case, length, control characters, placed after `--`).
+- The URL arrives as one argument and without a length limit. GLib hands it on unchanged, with any scheme case; KDE's
+  launcher decoded `%20` and lower-cased the scheme (table above). An app launcher must check it itself (registered
+  scheme compared in lower case, length, control characters, placed after `--`).
 - Starting a **new jail** per link is wrong for single-instance apps: Lagrange loses the URL and exits silently, and
   Chromium apps start a second instance on the same profile. The same holds today for files opened with `appjail open`.
 - Handing the link to a process **inside the running jail** works for both apps, because their own handover logic then

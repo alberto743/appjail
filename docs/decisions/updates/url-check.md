@@ -16,8 +16,10 @@ recorded one also counts as different, even when the windows match. Anything dif
 answer ranges, means one full download in the jail, after asking; when its hash is the installed one, only the
 validators are recorded. A changed file is a candidate keyed by its hash and goes
 through the quarantine; the candidate is kept on disk and installed from there, after a last conditional request
-confirms the server still serves it. `--verify` forces a full download and comparison.
+confirms the server still serves it. `--verify` downloads a waiting candidate again and compares it, without shortening
+its quarantine; with no candidate waiting, or when the server is seen to serve the installed file, it changes nothing.
 
 **Consequences.** The fingerprint detects a new version; it is not an integrity check. A change confined to bytes it
 does not sample, with the same size and validators, is seen only by a full download. A tier 4 URL app (added with a
-hash) stays tier 4 only when `update` is given the new hash with `--sha256`; otherwise a changed file is blocked.
+hash) stays tier 4 only when `update` is given the new hash with `--sha256`, at every run until the new file is
+installed; otherwise a changed file is blocked, before a download when the cheap tests show the change.

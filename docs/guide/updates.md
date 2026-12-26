@@ -29,9 +29,9 @@ Permissions never change in an update. Why a release waits and what blocks one i
 | `--quarantine DAYS` | the waiting period for this run (default 7; 0 installs at once, for an urgent fix) |
 | `--prerelease` | consider pre-releases this time |
 | `--channel stable\|prerelease\|pinned` | what the app follows from now on |
-| `--sha256 HEX` | for a URL or file app: the publisher's hash of the new version (keeps or earns tier 4) |
+| `--sha256 HEX` | for a URL or file app: the publisher's hash of the new version (keeps or earns tier 4). It is not kept while a new version waits: an app at tier 4 needs it at every run until the version is installed, or the update is blocked |
 | `--file PATH` | for an app added from a file: replace it with this AppImage |
-| `--verify` | for a URL app: download again at the end of the quarantine and compare |
+| `--verify` | for a URL app whose new version waits: download it again in full and compare; it does not shorten the quarantine |
 | `--pattern GLOB` | for a GitHub app: which file of a release it follows, when the publisher renamed its files |
 | `--allow-private-redirects` | for a URL app: let the download be redirected to a machine of your local network |
 

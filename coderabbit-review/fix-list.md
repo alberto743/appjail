@@ -1,6 +1,6 @@
 # Fix list: the findings still relevant at HEAD, in priority order
 
-Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (221 findings, each confirmed by reading HEAD) is listed.
+Generated from `findings-prioritized.json` by `fix-list.jq`; the data come from `priority.jq` and `curation.json`. Only class A (121 findings, each confirmed by reading HEAD) is listed.
 
 ## How a finding gets its priority
 
@@ -70,174 +70,14 @@ Defects in shipped code that do not cross a security boundary, and the commit-hy
 - **Trivial** (review-summary note) `PR25:9`: tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
   - tests/container/run.sh serve mounts the repository read-write, as CLAUDE.md records.
 
-## P3: 89 findings
+## P3: 9 findings
 
 Documents that promise more than the code, and tests that can pass vacuously.
 
-### documentation (81)
+### documentation (1)
 
-- **Minor** `docs/understand/isolation/filesystem.md:58` `PR30:25`: Folder grants do not refuse key-named files.
-  - filesystem.md still lists any folder that contains a key-named file as refused, while its Limits section says a key file in a granted folder stays visible.
 - **Minor** `docs/decisions/project/commit-hygiene.md:11` `PR17:48`: The e-mail rule admits any address that contains "noreply".
   - The hook and commit_hygiene still accept any address that contains noreply (see PR17:17 and PR17:19). Also: docs/decisions/project/commit-hygiene.md
-- **Major** `docs/understand/acquisition/jailed-steps.md:71` `PR17:55`: Document the writable extraction tmpfs.
-  - jail.py base arguments mount --tmpfs /tmp writable in the jail, outside the watched work directory, and jailed-steps.md states the 4 GiB limit without that.
-- **Major** `docs/understand/acquisition/manifest.md:43` `PR17:56`: State the display default separately.
-  - manifest.md says a missing permission key means no, while display defaults to wayland.
-- **Major** `docs/decisions/updates/url-check.md:14` `PR17:113`: Do not promise quarantine for `--verify` updates.
-  - url-check.md describes --verify, while cmd_updateimage installs a verified pending candidate before its quarantine ends.
-- **Major** `docs/decisions/updates/url-check.md:15` `PR17:114`: Correct the `--verify` full-download claim.
-  - url-check.md still says --verify forces a full download and comparison with no condition.
-- **Minor** `docs/decisions/acquisition/private-redirects.md:29` `PR24:3`: The intranet exception skips the connection and redirect checks, so a public connection can reach a LAN address through a redirect
-  - fetcher.any_guard decides refuse_private from one name lookup of the URL host, and the connection resolves again.
-- **Minor** `docs/reference/catalog-format.md:40` `PR17:89`: State which oversized fields are rejected.
-  - catalog.py rejects a name that does not match NAME_RE and cuts source before parse_source, so the sentence that long texts are cut applies only to description and note.
-- **Minor** `docs/reference/commands.md:165` `PR17:92`: Document the exit status of a declined update.
-  - cmd_update returns 1 only for blocked or failed results, so a declined update exits 0.
-- **Minor** `docs/decisions/desktop/wayland-proxy.md:83` `PR34:0`: Distinguish hiding a global from rejecting its bind.
-  - decisions/desktop/wayland-proxy.md line 83 says an app that binds a hidden global loses the feature, not its window, while the proxy ends that connection. Also: docs/understand/desktop/wayland.md Limits
-- **Minor** `README.md:104` `PR34:5`: Separate grantable interfaces from requests that stay blocked.
-  - README Limits still say an app loses a feature unless you accept it per app, while guide/compositors.md says the focus requests stay dropped even with full_wayland.
-- **Minor** `docs/understand/desktop/wayland.md:59` `PR34:1`: Limit the resource guarantee to each connection.
-  - docs/understand/desktop/wayland.md still says an app that floods the proxy can only slow itself down.
-- **Minor** `docs/decisions/desktop/wayland-proxy.md:22` `PR36:27`: State that Landlock is conditional.
-  - decisions/desktop/wayland-proxy.md lists Landlock among the proxy jail's layers without the condition that it is available.
-- **Minor** `docs/decisions/desktop/a11y-bus.md:29` `PR30:2`: Include the other session-bus permissions.
-  - a11y-bus.md still says that without dbus_filter the app has no session bus.
-- **Minor** `docs/decisions/desktop/a11y-bus.md:36` `PR30:3`: Correct the `org.a11y` refusal claim.
-  - The name policy blocks org.freedesktop.a11y but not org.a11y.Bus as a talk name, while the docs say the app gets neither bus nor address.
-- **Minor** `docs/decisions/desktop/url-handlers.md:96` `PR30:4`: Links are dropped after about 15 seconds of refused forks.
-  - url-handlers.md describes the fork retry for about 15 seconds but not that the link is dropped when every fork is refused.
-- **Minor** `docs/decisions/isolation/host-view.md:27` `PR30:5`: Correct the measured-system list.
-  - host-view.md says Ubuntu and Fedora were measured at line 12 and lists them as not measured at line 27.
-- **Minor** `docs/reference/commands.md:33` `PR30:14`: The `--scheme` row says every granted scheme gets registered.
-  - The --scheme row in reference/commands.md says the entry registers the scheme, without the condition that the app's own entry declares it (only the desktop section has it).
-- **Minor** `docs/reference/commands.md:70` `PR30:15`: Distinguish terminal input from piped input.
-  - Piped stdin is kept when the output is a terminal; commands.md says input is closed.
-- **Minor** `docs/reference/output.md:8` `PR30:17`: Describe the status for relayed links.
-  - The exit-status text in output.md and commands.md says only that an app which started returns its own status, with no word on a link relayed to a running app.
-- **Minor** `docs/reference/permissions.md:25` `PR30:18`: Describe the accessibility grant's additional effects.
-  - reference/permissions.md says the app can only register itself and send its own events and key events.
-- **Minor** `docs/understand/acquisition/untrusted-text.md:33` `PR30:19`: Describe filtering per stream.
-  - termfilter.plan filters per stream when stdout or stderr is a terminal and closes only a terminal stdin, which untrusted-text.md does not describe.
-- **Minor** `docs/understand/desktop/dbus.md:54` `PR30:20`: Distinguish the accessibility names that are refused.
-  - dbus.md says without a grant an app gets neither the bus nor its address, while grants.py does not refuse org.a11y.Bus in dbus_filter.
-- **Minor** `docs/understand/desktop/dbus.md:77` `PR30:21`: Document that other connections remain visible.
-  - dbus.md says the proxy refuses calls that see other applications, and does not say the unique names and other connections stay visible (--sloppy-names).
-- **Minor** `docs/understand/desktop/index.md:72` `PR30:22`: Include the accessibility proxy's other permitted effects.
-  - The diagram label in desktop/index.md still reads the app's own window only.
-- **Minor** `docs/understand/desktop/menu-entries.md:35` `PR30:23`: Qualify when links use the relay.
-  - menu-entries.md says an open on a running app writes the link to the FIFO, without the case of a file and a link together.
-- **Minor** `docs/understand/isolation/bubblewrap.md:77` `PR30:24`: State when terminal input is detached.
-  - With both outputs redirected termfilter.plan returns None and the app keeps the terminal stdin; bubblewrap.md says input is detached without that condition.
-- **Minor** `docs/understand/isolation/resource-limits.md:35` `PR30:26`: Do not promise exit status 137 for every OOM kill.
-  - resource-limits.md still says appjail then returns the status 137 for an OOM kill without qualification.
-- **Minor** `docs/understand/principles.md:64` `PR30:27`: Account for the `network_host` permission.
-  - principles.md still says an app's jail is never put on the host network whatever it says, while the same section names the network_host grant. Also: docs/understand/isolation and docs/reference/permissions.md on network_host
-- **Minor** `docs/understand/acquisition/jailed-steps.md:39` `PR17:25`: Separate catalog redirect handling from app handling.
-  - jailed-steps.md describes the plain-http step and --sha256 for catalogs and apps together, while cmd_index only warns for a catalog redirect through http.
-- **Minor** `docs/understand/acquisition/manifest.md:48` `PR17:26`: Document when manifest history is unavailable.
-  - manifest.md Limits do not say that history is best effort and absent when the config directory is inside another repository (history._inside_another_repo).
-- **Minor** `docs/understand/catalog/index.md:35` `PR17:28`: State the limit on displayed source changes.
-  - cmd_index.show_diff prints at most 20 source changes and a count of the rest, and catalog/index.md does not state the limit.
-- **Minor** `docs/understand/desktop/audio.md:42` `PR17:30`: Describe fallback without a usable host socket.
-  - audio.md has the same fallback sentence, no Pulse server to tunnel to.
-- **Minor** `docs/understand/desktop/index.md:30` `PR17:31`: Show the `full_wayland` exception.
-  - The diagram label says no privileged interfaces without the full_wayland exception.
-- **Minor** `docs/understand/desktop/index.md:45` `PR17:32`: Show the Pulse mode microphone exception.
-  - The diagram label says a mic only with mic, without the pulse mode exception.
-- **Minor** `docs/understand/desktop/index.md:50` `PR17:33`: Show the `network_host` path.
-  - The diagram label says outbound only, not your host, with no network_host path.
-- **Minor** `docs/understand/desktop/index.md:72` `PR17:34`: Qualify the diagram's restrictions for opt-in grants.
-  - The diagram labels still show the default paths only.
-- **Minor** `docs/understand/isolation/index.md:65` `PR17:37`: Include one-run grants in the diagram caption.
-  - The caption says the grants exist only when the manifest asks, though run --file and --dir grant for one run.
-- **Minor** `docs/understand/principles.md:70` `PR17:42`: State the quarantine exceptions.
-  - principles.md rule 5 still says a new version is held in quarantine without the exceptions of file sources and --quarantine 0.
-- **Minor** `docs/understand/updates/blocks.md:8` `PR17:44`: Describe a block as preventing installation, not all side effects.
-  - blocks.md says nothing is downloaded or recorded, while its own table has a block after the download and a clock restart.
-- **Minor** `docs/understand/updates/blocks.md:15` `PR17:45`: Limit remove-and-add recovery to owner or evidence changes.
-  - blocks.md still names removing the app and adding it again as the only way forward for every block, including a content change during quarantine.
-- **Minor** `docs/understand/updates/url-and-file.md:29` `PR17:46`: Qualify when `--verify` forces a download.
-  - url-and-file.md still says --verify forces a full download and comparison with no condition.
-- **Minor** `docs/understand/acquisition/index.md:63` `PR17:52`: The figure caption says every failed check stops the install. Attestation failures do not.
-  - acquisition/index.md still says any failed check deletes the download and writes nothing, while attestations.md says a failed verification never aborts an add.
-- **Minor** `docs/understand/acquisition/jailed-steps.md:39` `PR17:54`: Describe the conditional Content-Length check.
-  - principles.md still says the cap comes with an exact Content-Length.
-- **Minor** `docs/understand/acquisition/manifest.md:46` `PR17:57`: Qualify the update failure guarantee.
-  - manifest.md says a failure never leaves a manifest that points at nothing, which a killed process in swap_in can.
-- **Minor** `docs/understand/isolation/filesystem.md:41` `PR17:60`: Limit the symlink guarantee to `AppRun`.
-  - appimage.check_tree skips every symlink without looking at its target, and filesystem.md says no symbolic link leaves the tree; only AppRun is resolved.
-- **Minor** `README.md:55` `PR17:61`: The install step fails on a fresh supported system.
-  - README.md lists pipx install appjail (or pip install --user) while the distribution package lists do not include pipx.
-- **Minor** `SECURITY.md:18` `PR17:64`: Give reporters a way to provide the manifest.
-  - appjail perms prints only the permission lines, so SECURITY.md asking for the manifest with it omits the source, hash and tier.
-- **Minor** `docs/decisions/acquisition/private-redirects.md:7` `PR17:73`: Document the host-network fallback.
-  - private-redirects.md does not mention the APPJAIL_ALLOW_HOST_NETWORK fallback of the download jail, which only jailed-steps.md Limits has.
-- **Minor** `docs/decisions/desktop/audio-graph.md:25` `PR17:74`: Document when microphone fallback is unavailable.
-  - audio-graph.md says an app with mic gets the host's Pulse socket when no Pulse server exists, which cannot be.
-- **Minor** `docs/reference/commands.md:5` `PR17:90`: List the confirmation exceptions.
-  - output.md lists the unconfirmed commands but not the Yes default of desktop NAME.
-- **Minor** `docs/understand/desktop/wayland.md:15` `PR17:97`: The clipboard sentence states a stronger guarantee than the core protocol gives.
-  - wayland.md line 15 still says the clipboard is read only when the user pastes. Also: docs/understand/desktop/clipboard-related pages
-- **Minor** `docs/understand/isolation/index.md:28` `PR17:98`: Qualify the restrictions in the diagram.
-  - The isolation diagram text says no nested namespaces and a Landlock scope for every app.
-- **Minor** `docs/understand/problem.md:60` `PR17:100`: Exclude file updates from the quarantine claim.
-  - problem.md still says a new version waits for a quarantine period with no exception for file apps or --quarantine 0.
-- **Minor** `docs/decisions/catalog/strict-data.md:13` `PR17:103`: Describe the limits on the update review.
-  - strict-data.md says an update shows every changed source, while cmd_index.show_diff prints at most 20 source changes.
-- **Minor** `docs/decisions/desktop/camera.md:10` `PR17:104`: Document the GPU exception to the sysfs limit.
-  - runtimejail binds the whole sysfs trees with gpu (sysfs=not perms.gpu), and camera.md states the narrow bind without that exception.
-- **Minor** `docs/decisions/isolation/default-grants.md:13` `PR17:107`: Qualify the microphone grant for Pulse mode.
-  - default-grants.md says microphone is an explicit grant, with no mention of the pulse mode exception.
-- **Minor** `docs/decisions/isolation/refused-paths.md:9` `PR17:108`: Limit the claim to known secret paths.
-  - refused-paths.md states the refusal without the path-based limit.
-- **Minor** `docs/decisions/updates/quarantine.md:17` `PR17:112`: Qualify the tier 4 hash comparison.
-  - quarantine.md describes the tier 4 hash check without the case where the user declines the first download. Also: docs/understand/acquisition/evidence.md has the condition
-- **Minor** `docs/decisions/project/flatpak-comparison.md:23` `PR24:6`: Include the Pulse audio mode.
-  - The sound row says the capture node exists only with mic, with no pulse-mode exception.
-- **Minor** `CLAUDE.md:9` `PR24:2`: The network rule for the tooling container omits `image`.
-  - CLAUDE.md allows no network for tests/container/run.sh except serve, while the image command builds with podman build.
-- **Minor** `docs/understand/acquisition/jailed-steps.md:84` `PR24:9`: Qualify the DNS-rebinding protection.
-  - jailed-steps.md Limits still states the DNS-rebinding protection unconditionally.
-- **Minor** `docs/understand/desktop/wayland.md:39` `PR24:10`: Distinguish Cinnamon 6.8 from Cinnamon 6.4.
-  - wayland.md line 39 says GNOME and Cinnamon sockets list none of the privileged interfaces while its own table lists Cinnamon 6.8 with privileged kinds.
-- **Minor** `docs/decisions/project/flatpak-comparison.md:26` `PR25:4`: Qualify the key-file protection.
-  - flatpak-comparison.md home row still says key files are refused as a blanket rule, which the filesystem Limits section contradicts.
-- **Minor** `README.md:62` `PR3:0`: The `pip install --user` alternative fails on Debian 13.
-  - README.md still offers `pip install --user appjail`.
-- **Minor** `DESIGN.md:104` `PR7:2`: Limit the rollback guarantee to the swap.
-  - docs/understand/updates/history.md line 8 and manifest.md still say rollback happens when a step fails; install.finish_update calls clear_pending after _swap_in has committed, so a failure there reports an error and keeps the new … Also: docs/understand/acquisition/manifest.md:50 (PR17:57)
-- **Minor** `docs/understand/desktop/wayland.md:39` `PR18:1`: Limit the Cinnamon statement to version 6.4.
-  - Same sentence in wayland.md line 39, not limited to Cinnamon 6.4.
-- **Minor** `docs/reference/files.md:59` `PR30:16`: `AT_SPI_BUS_ADDRESS` is accepted in `[env]`, but the reference says it is reserved.
-  - AT_SPI_BUS_ADDRESS is set by runtimejail but is not in grants.ENV_REFUSED.
-- **Minor** `README.md:172` `PR4:1`: Document when a waiting URL update needs `--sha256` again.
-  - cmd_updateimage blocks a tier 4 URL app with DOWNGRADE at the first sight of a change (line 207) and again at the end of the quarantine (line 236) whenever --sha256 is missing, so the hash must be given on every retry; url-and-fil… Also: docs/guide/updates.md options table and docs/understand/updates/url-and-file.md Evidence bullet
-- **Minor** `docs/understand/isolation/filesystem.md:57` `PR17:36`: Limit the filename protection claim to the home directory.
-  - grants.sensitive_reason checks the secret suffixes on the path relative to the home only, and filesystem.md states the filename rule without that limit.
-- **Minor** `docs/decisions/desktop/menu-entries.md:12` `PR17:105`: Qualify the script-type exclusion.
-  - desktop._MIME_DENY is a list of named types, so text/javascript passes.
-- **Minor** `docs/understand/principles.md:64` `PR26:0`: The host-network sentence omits the `network_host` grant.
-  - Same sentence in principles.md, unchanged.
-- **Minor** `README.md:100` `PR8:0`: Limit the ask-first guarantee to commands that prompt.
-  - The README GUI caption says the commands review and ask before anything changes, while desktop NAME defaults to Yes and desktop --remove, --prune and index rollback do not ask.
-- **Minor** `README.md:104` `PR4:0`: Make the install examples runnable.
-  - README Install still gives pipx install appjail and pip install --user, and pipx is not in the package lists above it.
-- **Minor** `SECURITY.md:10` `PR17:62`: Include later supported systems.
-  - SECURITY.md names Debian 13, Ubuntu 26.04 and Fedora 45 without saying later releases are supported.
-- **Minor** `docs/decisions/project/output.md:10` `PR17:110`: State that pipes also receive warnings.
-  - decisions/project/output.md says warnings go to standard output and in the same paragraph that a pipe sees only results.
-- **Minor** `docs/decisions/project/flatpak-comparison.md:31` `PR24:7`: State when quarantine does not apply.
-  - flatpak-comparison.md still says a new version waits in quarantine with no exception for file apps or --quarantine 0.
-- **Minor** `README.md:46` `PR7:5`: Limit the `passt` requirement to isolated networking.
-  - README Requirements installs passt for everyone without saying it is only needed for network and downloads.
-- **Minor** `docs/understand/acquisition/evidence.md:78` `PR17:51`: Use a primary source for trust on first use.
-  - evidence.md cites Wikipedia for trust on first use, against the primary-sources rule of CLAUDE.md.
-- **Minor** `docs/decisions/project/related-projects.md:49` `PR17:111`: Re-check the feature comparisons for this release.
-  - related-projects.md says the feature claims were not re-read.
-- **Minor** `docs/decisions/project/flatpak-comparison.md:31` `PR24:16`: Qualify the owner-pinning guarantee.
-  - flatpak-comparison.md says the repository owner is pinned without limiting it to pinned GitHub sources.
 
 ### tests and test tooling (8)
 
@@ -258,58 +98,18 @@ Documents that promise more than the code, and tests that can pass vacuously.
 - **Major** `tests/test_relay_stress.py:556` `PR30:49`: Signal only the relay owned by this test.
   - relay_pids scans all of /proc for relay processes, and the kill test uses len(pids) == 1 on that list.
 
-## P4: 119 findings
+## P4: 99 findings
 
 Test, tooling and development-documentation hygiene.
 
-### documentation (23)
+### documentation (3)
 
-- **Minor** `docs/compositor-assessment/proxy-ubuntu-26.04.json:369` `PR34:24`: The "Passes" column in the assessment table omits what it does not judge.
-  - The Passes column header in the ASSESSMENT.md tables is unchanged and the page does not say what it does not judge.
-- **Minor** `docs/develop/wayland-proxy-design.md:32` `PR35:1`: Align the version-cap scope with the decision.
-  - wayland-proxy-design.md line 32 caps every forwarded global while the decision at the end caps only the sensitive interfaces.
-- **Minor** `docs/guide/compositors.md:32` `PR35:5`: Limit the KWin guarantee to the measured version.
-  - guide/compositors.md still says on KWin 6.8 and later the app has no privileged interface, without the measured-version limit.
-- **Minor** `docs/develop/wayland-proxy-design.md:112` `PR36:29`: State the frame-rate loss, not the remaining frame rate.
-  - The language table row in wayland-proxy-design.md still says a sixth of the frame rate while the measurement text says it loses about a sixth.
-- **Minor** `docs/guide/compositors.md:33` `PR36:30`: Qualify when the `full_wayland` warning appears.
-  - guides/compositors.md says a warning at each start, while runner._wayland_socket warns only when the socket lists privileged or unknown globals.
-- **Minor** `docs/develop/performance-evidence.md:126` `PR37:12`: Add the command needed to reproduce the C++ results.
-  - performance-evidence.md mentions --native-term in the table but gives no build or run command for the C++ row.
 - **Minor** `docs/develop/a11y-evidence.md:70` `PR30:6`: Keep the listener active for the raw-bus comparison.
   - tests/a11y/run.sh waits for the keystroke listener to exit before the raw-bus run (section 3), so the raw column has no registered listener.
 - **Minor** `docs/develop/a11y-evidence.md:120` `PR30:7`: Test the deregistration broadcast before reporting its removal.
   - The section 4 drop list in tests/a11y/run.sh has EventListenerRegistered but not EventListenerDeregistered.
-- **Minor** `docs/develop/host-view-evidence.md:177` `PR30:8`: Add the text-screen-trained htop run.
-  - host-view-evidence.md has the htop command trained on strace-key and no command with --train tui for the text-screen result.
-- **Minor** `docs/develop/url-handler-evidence.md:40` `PR30:9`: Label this table as the pre-relay baseline.
-  - url-handler-evidence.md section What appjail does today still says scheme types are dropped and links refused.
-- **Minor** `docs/develop/url-handler-evidence.md:266` `PR30:10`: Qualify the unchanged-URL conclusion.
-  - url-handler-evidence.md concludes the URL arrives unchanged, while its own KDE table shows %20 decoded and the scheme lower-cased.
-- **Minor** `docs/guide/menu-entry.md:37` `PR30:12`: Distinguish local file URLs from refused schemes.
-  - menu-entry.md says file and anything that is not a valid link are refused, though local file URLs are opened as files.
-- **Minor** `docs/guide/permissions.md:39` `PR30:13`: Clarify how to start the debugger.
-  - permissions.md gives perms --allow devel and run --raw -- ... without saying the arguments after -- go to AppRun, not to a debugger.
-- **Minor** `docs/guide/files.md:17` `PR17:21`: Explain how to downgrade a writable grant.
-  - grants.merge_dirs keeps rw when a path has both modes, and guide/files.md does not say how to lower a grant.
-- **Minor** `docs/stylesheets/appjail.css:10` `PR17:23`: Link hover and focus text in the default scheme falls below 4.5:1 contrast.
-  - Computed from the colours in appjail.css: #0284c7 on white is 4.10:1, below 4.5:1. The theme's accent is the link colour on hover and focus. The dark scheme was not computed.
-- **Minor** `docs/develop/source-tour.md:67` `PR17:77`: Describe the file and URL evidence paths separately.
-  - source-tour.md says add --file and add --url follow the same steps with imagesrc.py, but they do not call gather_evidence.
 - **Minor** `docs/develop/testing.md:33` `PR17:79`: Explain recovery from a failed image verification.
   - tests/vm/create.sh and testing.md say nothing about removing a cached image after a failed download or checksum.
-- **Minor** `docs/guide/dbus.md:58` `PR17:82`: Warn that the single-instance name can be refused.
-  - guide/dbus.md recommends --add-dbus-own with the application id, while grants.check_dbus_own refuses names in desktop service namespaces.
-- **Minor** `docs/guide/installing.md:46` `PR17:84`: Correct the helper-tool sentence.
-  - installing.md still says two kinds of AppImage need a helper, though gh verifies attestations.
-- **Minor** `docs/guide/menu-entry.md:14` `PR17:85`: Correct the menu-entry Exec and multi-file statements.
-  - guide/menu-entry.md says the entry always starts the app through appjail run, and that one file is given, while the entry runs open with %F when file types are chosen.
-- **Minor** `docs/guide/updates.md:13` `PR17:87`: Document the hash needed to complete a URL update.
-  - guide/updates.md lists --sha256 but does not say that a tier 4 URL app needs it again on the retry at the end of the quarantine (cmd_updateimage.py lines 207 and 236).
-- **Minor** `docs/develop/writing-docs.md:10` `PR25:6`: Add the tooling-image setup command.
-  - writing-docs.md lists build and serve and has no command that builds the tooling image.
-- **Minor** `docs/compositor-assessment/ASSESSMENT.md:431` `PR17:102`: Wait for SSH before waiting for cloud-init.
-  - ASSESSMENT.md runs cloud-init status --wait right after start.sh, with no wait for SSH.
 
 ### state, races and rollback (review-summary notes) (2)
 
@@ -514,11 +314,11 @@ Test, tooling and development-documentation hygiene.
 - `E1` (open, like `PR17:1`) `src/appjail/linger.py` SUPERVISOR: stat(): The linger supervisor reads /proc/PID/stat in text mode and catches only OSError; a process name that is not UTF-8 raises UnicodeDecodeError and ends the supervisor. tests/test_rules.py lists it in PROC_TEXT_KNOWN.
 - `E2` (fixed, like `PR37:5`) `.claude/hooks/host_exec_guard.py` tokenizer: a backslash-newline outside quotes: Bash removes a backslash-newline before splitting words; the guard ends the command there, so the next line is read as a command of its own and denied ('-e' does not run on the host). Fails closed (a denial, never an allow), so it costs usability only. To fix in the next guard patch. Fixed: a backslash-newline is removed before words are split.
 
-## Closed: 197 findings
+## Closed: 297 findings
 
 | Status | Count |
 |---|---|
-| fixed | 182 |
+| fixed | 282 |
 | limit | 7 |
 | wontfix | 8 |
 
@@ -572,6 +372,7 @@ Test, tooling and development-documentation hygiene.
 - `PR12:2` `src/appjail/linger.py:31`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR16:7` `src/appjail/jail.py:274`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR18:4` `src/appjail/jail.py:31`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR30:25` `docs/understand/isolation/filesystem.md:58`: fixed, the commit 'Correct the documentation against the code'
 - `PR30:29` `src/appjail/cmd_open.py:85`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR30:51` `tests/test_relay.py:93`: fixed, the commit 'Fix the review of wave 4'
 - `PR31:4` `src/appjail/gui/theme.py:248`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
@@ -582,8 +383,13 @@ Test, tooling and development-documentation hygiene.
 - `PR17:8` `src/appjail/grants.py:161`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR17:10` `src/appjail/runner.py:249`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:12` `src/appjail/wayland.py:204`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
+- `PR17:55` `docs/understand/acquisition/jailed-steps.md:71`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:56` `docs/understand/acquisition/manifest.md:43`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:91` `docs/reference/commands.md:45`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR17:106` `docs/decisions/desktop/portal-identity.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:113` `docs/decisions/updates/url-check.md:14`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:114` `docs/decisions/updates/url-check.md:15`: fixed, the commit 'Correct the documentation against the code'
+- `PR24:3` `docs/decisions/acquisition/private-redirects.md:29`: fixed, the commit 'Correct the documentation against the code'
 - `PR3:2` `src/appjail/cmd_portals.py:26`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
 - `PR12:1` `src/appjail/grants.py:91`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR34:3` `native/wlfilter/wlfilter.cpp:687`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
@@ -596,16 +402,24 @@ Test, tooling and development-documentation hygiene.
 - `PR30:30` `src/appjail/relay.py:92`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR4:15` `src/appjail/cmd_updateimage.py:107`: fixed, install.check_unchanged
 - `PR17:5` `src/appjail/cmd_update.py:145`: fixed, 6a6f552
+- `PR17:89` `docs/reference/catalog-format.md:40`: fixed, the commit 'Correct the documentation against the code'
 - `PR5:7` `tests/test_cmd_index.py:374`: fixed, 1037795
 - `PR18:3` `src/appjail/gui/dialogs.py:274`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR17:92` `docs/reference/commands.md:165`: fixed, the commit 'Correct the documentation against the code'
 - `PR1:26` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR1:27` `src/appjail/cmd_index.py:55`: fixed, 1037795
 - `PR5:8` (review-summary note): fixed, the commit 'Print the search add command quoted and whole'
 - `PR32:14` (review-summary note): limit, docs/develop/testing.md
 - `PR32:15` (review-summary note): limit, docs/develop/testing.md
+- `PR34:0` `docs/decisions/desktop/wayland-proxy.md:83`: fixed, the commit 'Correct the documentation against the code'
 - `PR34:2` `native/wlfilter/wlfilter.cpp:640`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR34:5` `README.md:104`: fixed, the commit 'Correct the documentation against the code'
 - `PR34:7` `src/appjail/wayland.py:473`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
+- `PR34:1` `docs/understand/desktop/wayland.md:59`: fixed, the commit 'Correct the documentation against the code'
 - `PR34:23` `.claude/hooks/host_exec_guard.py:900`: fixed, c6f5f92
+- `PR34:24` `docs/compositor-assessment/proxy-ubuntu-26.04.json:369`: fixed, the commit 'Correct the documentation against the code'
+- `PR35:1` `docs/develop/wayland-proxy-design.md:32`: fixed, the commit 'Correct the documentation against the code'
+- `PR35:5` `docs/guide/compositors.md:32`: fixed, the commit 'Correct the documentation against the code'
 - `PR35:7` `src/appjail/cmd_verify.py:29`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR36:0` `native/wlfilter/Makefile:12`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR36:1` `native/wlfilter/wlfilter.cpp:406`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
@@ -613,11 +427,15 @@ Test, tooling and development-documentation hygiene.
 - `PR36:4` `native/wlfilter/wlfilter.cpp:766`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR36:5` `native/wlfilter/wlfilter.cpp:777`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
 - `PR36:7` `native/wlfilter/wlfilter.cpp:852`: fixed, the commit 'Close or refuse in the Wayland proxy what it cannot own'
+- `PR36:27` `docs/decisions/desktop/wayland-proxy.md:22`: fixed, the commit 'Correct the documentation against the code'
+- `PR36:29` `docs/develop/wayland-proxy-design.md:112`: fixed, the commit 'Correct the documentation against the code'
+- `PR36:30` `docs/guide/compositors.md:33`: fixed, the commit 'Correct the documentation against the code'
 - `PR37:0` `.claude/hooks/host_exec_guard.py:303`: fixed, c6f5f92
 - `PR37:1` `.claude/hooks/host_exec_guard.py:372`: fixed, c6f5f92
 - `PR37:4` `.claude/hooks/host_exec_guard.py:699`: fixed, c6f5f92
 - `PR37:7` `.claude/hooks/host_exec_guard.py:882`: fixed, c6f5f92
 - `PR37:8` `.claude/hooks/host_exec_guard.py:906`: fixed, c6f5f92
+- `PR37:12` `docs/develop/performance-evidence.md:126`: fixed, the commit 'Correct the documentation against the code'
 - `PR1:9` `src/appjail/github.py:180`: fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR5:4` `src/appjail/cmd_index.py:146`: fixed, 1037795
 - `PR8:3` `src/appjail/dbusproxy.py:73`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
@@ -627,6 +445,27 @@ Test, tooling and development-documentation hygiene.
 - `PR11:2` `src/appjail/gui/apps.py:43`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
 - `PR14:1` `src/appjail/gui/apps.py:93`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
 - `PR14:2` `src/appjail/gui/apps.py:94`: fixed, the commit 'Refuse catalog text that is not valid, and keep sources whole'
+- `PR30:2` `docs/decisions/desktop/a11y-bus.md:29`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:3` `docs/decisions/desktop/a11y-bus.md:36`: fixed, the commit 'Refuse the accessibility bus by name and its address in [env]'
+- `PR30:4` `docs/decisions/desktop/url-handlers.md:96`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:5` `docs/decisions/isolation/host-view.md:27`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:8` `docs/develop/host-view-evidence.md:177`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:9` `docs/develop/url-handler-evidence.md:40`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:10` `docs/develop/url-handler-evidence.md:266`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:12` `docs/guide/menu-entry.md:37`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:13` `docs/guide/permissions.md:39`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:14` `docs/reference/commands.md:33`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:15` `docs/reference/commands.md:70`: fixed, the commit 'Close a terminal input also when both outputs are redirected'
+- `PR30:17` `docs/reference/output.md:8`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:18` `docs/reference/permissions.md:25`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:19` `docs/understand/acquisition/untrusted-text.md:33`: fixed, the commit 'Close a terminal input also when both outputs are redirected'
+- `PR30:20` `docs/understand/desktop/dbus.md:54`: fixed, the commit 'Refuse the accessibility bus by name and its address in [env]'
+- `PR30:21` `docs/understand/desktop/dbus.md:77`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:22` `docs/understand/desktop/index.md:72`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:23` `docs/understand/desktop/menu-entries.md:35`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:24` `docs/understand/isolation/bubblewrap.md:77`: fixed, the commit 'Close a terminal input also when both outputs are redirected'
+- `PR30:26` `docs/understand/isolation/resource-limits.md:35`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:27` `docs/understand/principles.md:64`: fixed, the commit 'Correct the documentation against the code'
 - `PR30:31` `src/appjail/relay.py:177`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR30:32` `src/appjail/store.py:181`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
 - `PR31:1` `src/appjail/gui/app.py:525`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
@@ -646,31 +485,89 @@ Test, tooling and development-documentation hygiene.
 - `PR17:3` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:4` `src/appjail/cmd_addimage.py:114`: fixed, the commit 'Name the intranet exception in the add summary'
 - `PR17:11` `src/appjail/runtimejail.py:300`: fixed, the commit 'Clean up what a failed start leaves, and launch without a camera unplugged meanwhile'
+- `PR17:21` `docs/guide/files.md:17`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:23` `docs/stylesheets/appjail.css:10`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:25` `docs/understand/acquisition/jailed-steps.md:39`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:26` `docs/understand/acquisition/manifest.md:48`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:28` `docs/understand/catalog/index.md:35`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:30` `docs/understand/desktop/audio.md:42`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:31` `docs/understand/desktop/index.md:30`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:32` `docs/understand/desktop/index.md:45`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:33` `docs/understand/desktop/index.md:50`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:34` `docs/understand/desktop/index.md:72`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:35` `docs/understand/desktop/portals.md:46`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:37` `docs/understand/isolation/index.md:65`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:42` `docs/understand/principles.md:70`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:44` `docs/understand/updates/blocks.md:8`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:45` `docs/understand/updates/blocks.md:15`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:46` `docs/understand/updates/url-and-file.md:29`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:52` `docs/understand/acquisition/index.md:63`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:54` `docs/understand/acquisition/jailed-steps.md:39`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:57` `docs/understand/acquisition/manifest.md:46`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:59` `docs/understand/desktop/portals.md:24`: fixed, the commit 'Clean up the portals of a removed app step by step, and let them be revoked later'
+- `PR17:60` `docs/understand/isolation/filesystem.md:41`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:61` `README.md:55`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:64` `SECURITY.md:18`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:66` `src/appjail/audiojail.py:65`: fixed, the commit 'Fall back or fail promptly when a helper cannot start'
 - `PR17:67` `src/appjail/audiomode.py:108`: fixed, the commit 'Tell every Pulse-mode case and read /proc without strict decoding'
 - `PR17:68` `src/appjail/cmd_update.py:144`: fixed, 6a6f552
+- `PR17:73` `docs/decisions/acquisition/private-redirects.md:7`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:74` `docs/decisions/desktop/audio-graph.md:25`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:77` `docs/develop/source-tour.md:67`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:82` `docs/guide/dbus.md:58`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:84` `docs/guide/installing.md:46`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:85` `docs/guide/menu-entry.md:14`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:87` `docs/guide/updates.md:13`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:90` `docs/reference/commands.md:5`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:97` `docs/understand/desktop/wayland.md:15`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:98` `docs/understand/isolation/index.md:28`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:100` `docs/understand/problem.md:60`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:103` `docs/decisions/catalog/strict-data.md:13`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:104` `docs/decisions/desktop/camera.md:10`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:107` `docs/decisions/isolation/default-grants.md:13`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:108` `docs/decisions/isolation/refused-paths.md:9`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:112` `docs/decisions/updates/quarantine.md:17`: fixed, the commit 'Correct the documentation against the code'
+- `PR24:6` `docs/decisions/project/flatpak-comparison.md:23`: fixed, the commit 'Correct the documentation against the code'
 - `PR24:11` `src/appjail/history.py:57`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
+- `PR24:2` `CLAUDE.md:9`: fixed, the commit 'Correct the documentation against the code'
+- `PR24:9` `docs/understand/acquisition/jailed-steps.md:84`: fixed, the commit 'Correct the documentation against the code'
+- `PR24:10` `docs/understand/desktop/wayland.md:39`: fixed, the commit 'Correct the documentation against the code'
+- `PR25:4` `docs/decisions/project/flatpak-comparison.md:26`: fixed, the commit 'Correct the documentation against the code'
+- `PR25:6` `docs/develop/writing-docs.md:10`: fixed, the commit 'Correct the documentation against the code'
 - `PR26:1` `src/appjail/cmd_updateimage.py:254`: fixed, 6a6f552
 - `PR26:2` `src/appjail/fetcher.py:96`: fixed, ee0f3b7
 - `PR26:4` `src/appjail/runner.py:59`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
 - `PR26:5` `src/appjail/runner.py:60`: fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR1:12` `src/appjail/jail.py:215`: fixed, the commit 'Stop a jail whose launcher died early, and supervise until output ends'
 - `PR1:34` `src/appjail/index.py:147`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR3:0` `README.md:62`: fixed, the commit 'Correct the documentation against the code'
 - `PR5:3` `src/appjail/cmd_index.py:33`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR7:2` `DESIGN.md:104`: fixed, the commit 'Correct the documentation against the code'
 - `PR8:5` `src/appjail/grants.py:151`: fixed, the commit 'Keep a grant refused since it was saved removable'
 - `PR11:0` `src/appjail/cmd_desktop.py:36`: fixed, the commit 'Close the leftovers of the review in the shipped code'
+- `PR18:1` `docs/understand/desktop/wayland.md:39`: fixed, the commit 'Correct the documentation against the code'
+- `PR30:16` `docs/reference/files.md:59`: fixed, the commit 'Refuse the accessibility bus by name and its address in [env]'
 - `PR4:12` `src/appjail/cmd_update.py:107`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR4:18` `src/appjail/desktop.py:147`: wontfix, 
+- `PR4:1` `README.md:172`: fixed, the commit 'Correct the documentation against the code'
 - `PR4:3` `src/appjail/cmd_add.py:191`: fixed, the commit 'Touch only appjail's own entries, icons and history, and go on after a failure'
 - `PR4:7` `src/appjail/cmd_apps.py:69`: fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR4:11` `src/appjail/cmd_open.py:49`: fixed, the commit 'Keep the bytes of names and links that are not UTF-8'
+- `PR17:36` `docs/understand/isolation/filesystem.md:57`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:95` `docs/reference/output.md:16`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR17:105` `docs/decisions/desktop/menu-entries.md:12`: fixed, the commit 'Correct the documentation against the code'
+- `PR26:0` `docs/understand/principles.md:64`: fixed, the commit 'Correct the documentation against the code'
 - `PR1:7` `src/appjail/cmd_update.py:132`: fixed, 6a6f552
+- `PR8:0` `README.md:100`: fixed, the commit 'Correct the documentation against the code'
 - `PR10:1` `src/appjail/cmd_index.py:226`: fixed, the commit 'Print the search add command quoted and whole'
+- `PR4:0` `README.md:104`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:62` `SECURITY.md:10`: fixed, the commit 'Correct the documentation against the code'
+- `PR17:102` `docs/compositor-assessment/ASSESSMENT.md:431`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:109` `docs/decisions/project/gui.md:11`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR17:110` `docs/decisions/project/output.md:10`: fixed, the commit 'Correct the documentation against the code'
 - `PR17:115` `docs/guide/gui.md:15`: fixed, the commit 'Let the window finish its commands, and show and send what the user sees'
+- `PR24:7` `docs/decisions/project/flatpak-comparison.md:31`: fixed, the commit 'Correct the documentation against the code'
+- `PR7:5` `README.md:46`: fixed, the commit 'Correct the documentation against the code'
 - `PR35:16` (review-summary note): fixed, runner.full_check
 - `PR1:58` (review-summary note): fixed, the commit 'Save a reviewed manifest only if no other command changed it'
 - `PR1:59` (review-summary note): limit, docs/understand/updates/history.md
@@ -696,7 +593,10 @@ Test, tooling and development-documentation hygiene.
 - `PR24:15` (review-summary note): fixed, cmd_updateimage.start_quarantine
 - `PR24:14` (review-summary note): fixed, the commit 'Keep the jail and the files of a running app until it ends'
 - `PR18:16` `docs/decisions/isolation/refused-paths.md:14`: fixed, the commit 'Bind only the trust store, grant removable media only while mounted, resolve .. through links'
+- `PR17:51` `docs/understand/acquisition/evidence.md:78`: fixed, the commit 'Correct the documentation against the code'
 - `PR32:12` `docs/develop/testing.md:93`: fixed, c6f5f92
+- `PR17:111` `docs/decisions/project/related-projects.md:49`: fixed, the commit 'Correct the documentation against the code'
+- `PR24:16` `docs/decisions/project/flatpak-comparison.md:31`: fixed, the commit 'Correct the documentation against the code'
 - `PR35:20` (review-summary note): fixed, treecheck.snapshot
 - `PR1:61` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'
 - `PR5:11` (review-summary note): fixed, the commit 'Close the leftovers of the review in the shipped code'

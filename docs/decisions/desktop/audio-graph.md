@@ -23,7 +23,9 @@ withhold the microphone; `add` and `perms` say so.
 
 **Fallback.** When the graph cannot be used (a missing tool or module, no Pulse server, a graph that does not come up),
 an app with `mic` gets the host's Pulse socket with a warning, and an app without `mic` gets no sound, with a warning:
-missing sound is visible and harmless, a silently open microphone is not.
+missing sound is visible and harmless, a silently open microphone is not. The socket can be given only when there is one
+that may be: with no Pulse server, with PulseAudio itself behind it ([why](pulseaudio.md)), or when appjail cannot tell
+what serves it, an app with `mic` gets no sound either.
 
 **Start order.** PipeWire starts first; WirePlumber and `pipewire-pulse` start only once `pw-dump` gets an answer from
 it. WirePlumber connects once: started in parallel, on a loaded machine it could try before the socket existed and stay
