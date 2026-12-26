@@ -27,7 +27,8 @@ same command lines and runs the same CLI.
   a late answer no longer changes the theme once the switch was used.
 - **Nothing slow on the drawing thread.** Commands already ran on a worker thread; searching the catalogs (each search
   reads them) and reading an app's portal grants from the session bus now do too, so a large catalog or a slow bus never
-  freezes the window. A newer search replaces one still running.
+  freezes the window. One search works at a time, and the newest asked for meanwhile runs next: a worker for each
+  request would multiply the memory and processor time of large catalogs.
 - **Its own dialogs.** Tk's stock message box, text prompt and file chooser ignore the theme on X11 (gray, square,
   light in dark mode), so the window has its own: a notice, a one-line prompt and a chooser (`gui/files.py`) with
   places, folders first, a pattern such as AppImages, and hidden files on request. Names are shown cleaned of control

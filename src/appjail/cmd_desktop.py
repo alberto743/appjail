@@ -46,13 +46,13 @@ def show_file_types(name, console):
         console.kv("Icon", desktop.icon_status(name, store.root_path(name)))
         mode = "read-write" if rw else "read-only"
         files = [m for m in registered if not m.startswith(desktop.SCHEME_PREFIX)]
-        console.kv("Registered", f"{', '.join(files)} ({mode})" if files else "none (launcher only)")
-    console.kv("Offered", ", ".join(m + (" *" if m in registered else "") for m in offered) or "none")
+        console.kv("Registered", f"{', '.join(files)} ({mode})" if files else "none (launcher only)", max_len=None)
+    console.kv("Offered", ", ".join(m + (" *" if m in registered else "") for m in offered) or "none", max_len=None)  # 32 at most
     if registered and offered:
         console.kv("", "(* = registered)")
     registrable, missing, linked = scheme_state(name)
     ignored = [i for i in ignored if i not in {desktop.SCHEME_PREFIX + s for s in registrable}]
-    console.kv("Not offered", ", ".join(ignored) or "none")
+    console.kv("Not offered", desktop.some(ignored) or "none")
     if registrable or missing or linked:
         console.kv("Links", ", ".join(s + (" *" if s in linked else "") for s in registrable) or "none")
         if missing:
@@ -101,13 +101,13 @@ def install_entry(name, console, args, yes=False):
     ignored = [i for i in ignored if i not in {desktop.SCHEME_PREFIX + s for s in schemes}]
     shown = desktop.display_fields(fields, name)
     console.kv("Menu entry", f"{shown['Name']} (appjail) {ARROW} {' '.join(desktop.launcher_argv())} {'open' if mimes or schemes else 'run'} {name}")
-    console.kv("File types", ", ".join(mimes) + (" (read-write)" if rw else " (read-only)") if mimes else "none (launcher only)")
+    console.kv("File types", ", ".join(mimes) + (" (read-write)" if rw else " (read-only)") if mimes else "none (launcher only)", max_len=None)
     if schemes:
         console.kv("Links", ", ".join(schemes))
     if missing:
         console.note(f"granted but not declared by the app, so not registered: {', '.join(missing)}")
     if ignored:
-        console.kv("Not offered", ", ".join(ignored))
+        console.kv("Not offered", desktop.some(ignored))
     if rw and mimes:
         console.warn("read-write: the app may change the opened file, but an app that saves by writing a new file and renaming it will fail")
     if not yes and not console.confirm("Write the menu entry?", default=True):
@@ -153,15 +153,15 @@ def cmd_desktop(args, console):
 
 def refresh_after_update(name, console):
     """`update` replaced the tree: regenerate an existing entry, keeping the chosen types the app still offers."""
-    state = desktop.installed_state(name)
-    if state is None:
-        return
-    mimes, rw = state
-    declared = file_type_state(name)[0]
-    kept = [m for m in mimes if m in declared]
     try:
+        state = desktop.installed_state(name)
+        if state is None:
+            return
+        mimes, rw = state
+        declared = file_type_state(name)[0]
+        kept = [m for m in mimes if m in declared]
         _, _, note = desktop.install(name, store.root_path(name), kept, rw, schemes=scheme_state(name)[0])
-    except desktop.DesktopError as e:
+    except (desktop.DesktopError, OSError) as e:  # the app itself is updated: say it, and go on
         console.kv("  menu entry", f"not refreshed: {e}", INDENTED_LABEL)
         return
     if note:

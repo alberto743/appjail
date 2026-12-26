@@ -210,7 +210,8 @@ def _state(name):
                                 and (not data[k].get("commit") or COMMIT_RE.fullmatch(data[k]["commit"])))
         for k in ("current", "previous"))
     if not ok:
-        raise IndexProblem(f"the state of index source '{name}' is malformed")
+        raise IndexProblem(f"the state of index source '{name}' is malformed; to start over, delete {base() / name} "
+                           f"and run `appjail index update {name}`")
     return {"current": data.get("current"), "previous": data.get("previous")}
 
 
@@ -286,7 +287,7 @@ def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY)
     if expect is not ANY and (cur["sha256"] if cur else None) != expect:
         raise IndexProblem(f"index source '{name}' was changed by another appjail command while its review was shown; "
                            "nothing was installed: run the update again to review against the new catalog")
-    present = cur is not None and _path(name, cur).is_file()  # a state can name a file that is gone: fetched again
+    present = cur is not None and _intact(_path(name, cur), cur["sha256"])  # gone or damaged: fetched again
     if present and cur["sha256"] == digest:
         if commit and cur.get("commit") != commit:  # the same catalog at another commit: record where it now is
             _write_state(base() / name, {**cur, "commit": commit}, state["previous"])
@@ -296,7 +297,7 @@ def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY)
     entry = {"sha256": digest, "revision": cat.revision, "updated": (now or datetime.now(UTC)).strftime(manifest.TIME_FMT)}
     if commit:
         entry["commit"] = commit
-    if not _path(name, entry).is_file():
+    if not _intact(_path(name, entry), digest):
         _write(_path(name, entry), text)
     # only a catalog that is there can be rolled back to: with the current one gone, the previous one stays the target
     prev = state["previous"]
@@ -308,6 +309,13 @@ def _install(name, text, now=None, digest=None, cat=None, commit="", expect=ANY)
     _write_state(directory, entry, keep)  # the commit point
     _prune(name, new)
     return True
+
+
+def _intact(path, digest):
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    except OSError:
+        return False
 
 
 def rollback(name):

@@ -61,7 +61,7 @@ def confirm_installed_hash(run, expected):
         return False
     if m.evidence_tier == 5:
         save_manifest(run.name, m, replace(m, evidence_tier=4))
-        history.record(f"tier {run.name} 5 -> 4 (--sha256 matches the installed file)")
+        history.record(f"tier {run.name} 5 -> 4 (--sha256 matches the installed file)", run.name)
         run.console.out("  --sha256 matches the installed file: evidence tier 5 → 4")
     else:
         run.console.out("  --sha256 matches the installed file")
@@ -158,7 +158,7 @@ def refresh_validators(run, res):
     f = run.m.fingerprint
     if (etag or modified) and (etag, modified) != (f.etag, f.last_modified):
         save_manifest(run.name, run.m, replace(run.m, fingerprint=replace(f, etag=etag, last_modified=modified)))
-        history.record(f"validators {run.name}")  # otherwise `run` would report this as an edit made outside appjail
+        history.record(f"validators {run.name}", run.name)  # otherwise `run` would report this as an edit made outside appjail
 
 
 def download_cap(m):
@@ -263,11 +263,12 @@ def start_quarantine(run, stage, staged, digest, info, expected):
     part = stage / "pending.AppImage"  # this run's own copy, removed with its stage if anything fails
     shutil.copyfile(staged, part)
     os.replace(part, pending)  # a crash leaves no half-written pending image under its real name
-    updater.record_url_candidate(run.name, version_of(digest), run.now, digest, fp, info["etag"], info["last_modified"])
+    seen = run.observed()
+    updater.record_url_candidate(run.name, version_of(digest), seen, digest, fp, info["etag"], info["last_modified"])
     days = run.args.quarantine
     if days > 0:
-        due = updater.quarantine_ends(run.now.replace(microsecond=0), days)
-        show_quarantine(run.console, run.now, due, days)
+        due = updater.quarantine_ends(seen.replace(microsecond=0), days)
+        show_quarantine(run.console, seen, due, days)
         return "waiting"
     return conclude(run, stage, staged, digest, info, expected)
 

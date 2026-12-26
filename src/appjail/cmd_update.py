@@ -47,7 +47,7 @@ def apply_channel(name, m, args, console):
         new = replace(m, channel=args.channel)
         save_manifest(name, m, new)
         m = new
-        history.record(f"channel {name} {m.channel}")
+        history.record(f"channel {name} {m.channel}", name)
         console.out(f"  update channel is now {m.channel}")
     return m
 
@@ -60,7 +60,7 @@ def apply_pattern(name, m, args, console):
     new = replace(m, asset_pattern=args.pattern)
     check_record(new, "this pattern")
     save_manifest(name, m, new)
-    history.record(f"pattern {name} {args.pattern}")
+    history.record(f"pattern {name} {args.pattern}", name)
     console.out(f"  asset pattern is now {args.pattern}")
     return new
 
@@ -112,7 +112,7 @@ def install_release(run, client, info, release, asset, key):
         if not asset.sha256 and pending and pending["key"] == key and pending.get("sha256") not in (None, digest):
             console.warn(f"CHANGED DURING QUARANTINE: the asset hashed {pending['sha256']} when first seen but downloads "
                          f"as {digest} now. Nothing was installed; the quarantine starts again for the new content.")
-            updater.restart(name, key, release.tag, run.now, digest)
+            updater.restart(name, key, release.tag, run.observed(), digest)
             return "blocked"
         tier, why = gather_evidence(client, info, staged, digest, asset.base_tier, console, svc.verify)
         if m.evidence_tier == 1 and tier != 1:

@@ -64,7 +64,7 @@ def test_hostile_repo_config_stays_inside_the_jail(h, on, tmp_path):
     (store.config_dir() / ".git" / "config").write_text(
         f"[core]\n\tfsmonitor = touch {marker}\n[filter \"x\"]\n\tclean = touch {marker}\n")
     (store.config_dir() / ".gitattributes").write_text("* filter=x\n")
-    history.record("again")
+    history.record("again", "app")
     history.modified("app")
     assert not marker.exists()
 
@@ -87,6 +87,44 @@ def test_gitignore_is_written_once_not_on_every_record(h, on):
     ignore = store.config_dir() / ".gitignore"
     assert ignore.read_text() == "*.tmp\n.*.tmp\n"
     os.utime(ignore, ns=(10**9, 10**9))  # an old mtime: a rewrite would change it
-    history.record("second")
-    history.record("third")
+    history.record("second", "app")
+    history.record("third", "app")
     assert ignore.stat().st_mtime_ns == 10**9 and ignore.read_text() == "*.tmp\n.*.tmp\n"
+
+
+@needs_git
+def test_a_change_of_one_app_does_not_record_an_outside_edit_of_another(h, on):
+    h.add()
+    other = store.manifest_path("other")
+    other.write_text(store.manifest_path("app").read_text().replace('"app"', '"other"'))
+    history.record("add other", "other")
+    assert history.modified("other") is False
+    other.write_text(other.read_text().replace("network = false", "network = true"))
+    cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--allow", "network", "--yes"]), Script())
+    assert history.modified("app") is False
+    assert history.modified("other") is True  # still told by `run`
+
+
+@needs_git
+def test_what_another_command_staged_stays_out_of_the_commit(h, on):
+    """Two commands at once, or one cut short between staging and committing."""
+    h.add()
+    other = store.manifest_path("other")
+    other.write_text(store.manifest_path("app").read_text().replace('"app"', '"other"'))
+    history.record("add other", "other")
+    other.write_text(other.read_text().replace("network = false", "network = true"))
+    history._git(["add", "-A"], store.config_dir())
+    cli.cmd_perms(cli.build_parser().parse_args(["perms", "app", "--allow", "network", "--yes"]), Script())
+    assert history.modified("app") is False and history.log("app")[0].endswith("permissions app")
+    assert history.modified("other") is True and history.log("other")[0].endswith("add other")
+    cli.cmd_remove(cli.build_parser().parse_args(["remove", "app", "--yes"]), Script())
+    assert history.log("app")[0].endswith("remove app") and history.modified("other") is True
+
+
+@needs_git
+def test_an_ignore_file_that_is_not_text_is_replaced(h, on):
+    h.add()
+    ignore = store.config_dir() / ".gitignore"
+    ignore.write_bytes(b"\xff\xfe")
+    history.record("again", "app")
+    assert ignore.read_text() == history.IGNORE_TEXT

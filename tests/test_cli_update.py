@@ -19,6 +19,7 @@ from appjail import (
     github,
     install,
     manifest,
+    services,
     store,
     treecheck,
     updater,
@@ -928,3 +929,19 @@ def test_add_and_perms_schemes(h):
         perms("--rm-scheme", "gemini")
     with pytest.raises(Abort, match="--add-scheme"):
         perms("--add-scheme", "bad scheme")
+
+
+def test_a_quarantine_that_restarts_counts_from_when_the_change_was_seen(h, monkeypatch):
+    """Not from the start of the command: a question left open for an hour is not an hour of quarantine."""
+    installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    update(h, tier4_client())
+    clock = [100.0]
+    monkeypatch.setattr(services.time, "monotonic", lambda: clock[0])
+
+    def slow(*args, **kw):
+        clock[0] += 3600
+        return h.download(NEW_IMAGE[:-1] + b"X")(*args, **kw)
+    code, c = update(h, tier4_client(), now=T0 + timedelta(days=8), download=slow)
+    assert code == 1 and "CHANGED DURING QUARANTINE" in c.text
+    start = updater.parse_stamp(updater.load_pending("app")["first_seen"])
+    assert start == (T0 + timedelta(days=8, hours=1)).replace(microsecond=0)

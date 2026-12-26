@@ -157,8 +157,8 @@ class Theme:
         self._element("Warn.border", [(None, p["warn_soft"], None)], radius=9, size=(96, 24))
         self._element("Plain.border", [(None, p["side"], None)], radius=9, size=(96, 24))
         thumb = [(None, p["line"], None), ("active", p["muted"], None), ("pressed", p["muted"], None)]
-        self._element("Vertical.Thumb.pill", thumb, radius=4, size=(0, 120))  # as thin as the bar, long along it
-        self._element("Horizontal.Thumb.pill", thumb, radius=4, size=(120, 0))
+        self._element("Vertical.Pill.thumb", thumb, radius=4, size=(0, 120))  # as thin as the bar, long along it
+        self._element("Horizontal.Pill.thumb", thumb, radius=4, size=(120, 0))
         self._indicators()
         pad = (px(12), px(3))
         button_layout = lambda element: [(element, {"sticky": "nsew", "children": [
@@ -248,10 +248,10 @@ class Theme:
         s.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", borderwidth=0,
                     font=self.fonts["small"], padding=(px(6), px(4)), lightcolor=p["bg"], darkcolor=p["bg"], bordercolor=p["border"])
         s.map("Treeview.Heading", background=[("active", p["button_hover"])])
-        # thin scroll bars with a rounded thumb, no arrows
+        # thin scroll bars with a rounded thumb, no arrows; Tk drags only an element whose name ends in "thumb"
         for orient, sticky in (("Vertical", "ns"), ("Horizontal", "ew")):
             s.layout(f"{orient}.TScrollbar", [(f"{orient}.Scrollbar.trough", {"sticky": sticky, "children": [
-                (f"{orient}.Thumb.pill", {"expand": "1", "sticky": "nsew"})]})])
+                (f"{orient}.Pill.thumb", {"expand": "1", "sticky": "nsew"})]})])
             s.configure(f"{orient}.TScrollbar", troughcolor=p["bg"], background=p["bg"], bordercolor=p["bg"],
                         lightcolor=p["bg"], darkcolor=p["bg"], arrowsize=px(9), gripcount=0)
         s.configure("Horizontal.TProgressbar", troughcolor=p["border"], background=p["accent"], bordercolor=p["border"],

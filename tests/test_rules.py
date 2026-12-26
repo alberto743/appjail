@@ -171,12 +171,10 @@ def test_manifest_written_under_the_app_lock():
 DAEMON_ALLOWED = {
     ("gui/app.py", "__init__"): "asks the desktop for its color scheme; nothing to finish",
     ("gui/app.py", "_decode_icons"): "decodes icons for display; nothing to finish",
+    ("gui/app.py", "off_thread"): "reads for display only (a search, the portal grants); nothing to finish",
+    ("gui/worker.py", "spawn_detached"): "shows an app's output; tee goes on reading it when the window is gone",
 }
-DAEMON_KNOWN = {
-    ("gui/app.py", "off_thread"),         # PR8:20, PR31:7
-    ("gui/worker.py", "run_command"),     # PR8:10, PR8:20
-    ("gui/worker.py", "spawn_detached"),  # worker.py:41: the app loses its output pipe when the window closes
-}
+DAEMON_KNOWN = set()
 
 
 def _daemon(call):

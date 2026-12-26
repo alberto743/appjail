@@ -328,3 +328,10 @@ def test_impossible_dates_are_rejected_when_read(value):
     c, _ = client({"/repos/o/r/releases/latest": (200, {}, bad)})
     with pytest.raises(GitHubError, match="timestamp"):
         c.latest_release("o/r")
+
+
+@pytest.mark.parametrize(("tag", "good"), [("v1.0", True), ("release/1.0", True), ("a/b/c", True), ("a" * 128, True),
+                                           ("a" * 129, False), ("a//b", False), ("/a", False), ("a/", False),
+                                           ("a/../b", False), ("a/.b", False), ("a b", False), ("a\n", False), ("", False)])
+def test_release_tags(tag, good):
+    assert bool(github.TAG_RE.fullmatch(tag)) is good

@@ -137,13 +137,15 @@ def review_and_install(source, text, console, now=None, commit=""):
                 + f", sha256 {digest[:16]}")
     try:
         old = indexstore.load(source.name)
+        if old is None:
+            console.out("There is no previous catalog to compare with.")
+        else:
+            show_diff(console, now_entry.get("commit") or now_entry.get("revision") or "the current catalog",
+                      indexstore.diff(old, new))
     except CatalogMissing:  # deleted, or in the layout of an earlier appjail: fetched again, with nothing to compare
-        old = None
-    if old is not None:
-        show_diff(console, now_entry.get("commit") or now_entry.get("revision") or "the current catalog",
-                  indexstore.diff(old, new))
-    else:
-        console.out("There is no previous catalog to compare with.")
+        console.warn("the current catalog is missing, so what the new one changes cannot be shown, owners included")
+    except IndexProblem as e:  # damaged on disk: the new one replaces it
+        console.warn(f"the current catalog cannot be read ({e}), so what the new one changes cannot be shown, owners included")
     if not console.confirm(f"Accept this catalog as the current one for '{source.name}'?"):
         raise Abort("canceled; the index is unchanged")
     # what was reviewed is the change from now_entry: refused if another command changed the source meanwhile

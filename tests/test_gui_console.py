@@ -1,8 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import os
 import queue
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -10,17 +14,24 @@ from appjail.console import Abort
 from appjail.gui import apps, worker
 from appjail.gui.console import GuiConsole
 
+from .helpers import wait_for
 
-def answer_with(events, *values):
-    """Play the Tk thread: answer each ("ask", request) with the next value."""
+
+def answer_with(console, *values):
+    """Play the Tk thread: answer each ("ask", request) with the next value. When it ends, for whatever reason, the
+    window is gone: a prompt nobody answered is then canceled, and the test fails instead of waiting."""
     seen = []
+    console.gone = threading.Event()
 
     def loop():
-        for v in values:
-            kind, req = events.get(timeout=5)
-            assert kind == "ask"
-            seen.append(req)
-            req.reply(v)
+        try:
+            for v in values:
+                kind, req = console.events.get(timeout=5)
+                assert kind == "ask"
+                seen.append(req)
+                req.reply(v)
+        finally:
+            console.gone.set()
     t = threading.Thread(target=loop)
     t.start()
     return t, seen
@@ -39,10 +50,72 @@ def test_confirm_default_no_and_review():
     c = GuiConsole(events)
     c.out("before: a")
     events.get_nowait()
-    t, seen = answer_with(events, False)
+    t, seen = answer_with(c, False)
     assert c.confirm("Save?") is False
-    t.join()
+    t.join(10)
     assert seen[0].default is False and seen[0].review == ("before: a",)
+
+
+def test_a_confirmation_defaults_to_no_even_when_the_command_asks_with_yes():
+    c = GuiConsole(queue.Queue())
+    t, seen = answer_with(c, True)
+    assert c.confirm("Write the menu entry?", default=True) is True
+    t.join(10)
+    assert seen[0].default is False
+
+
+def test_the_review_holds_everything_the_command_said():
+    events = queue.Queue()
+    c = GuiConsole(events)
+    c.warn("the owner changed")
+    for n in range(100):
+        c.out(f"app {n}")
+    while not events.empty():
+        events.get_nowait()
+    t, seen = answer_with(c, False)
+    c.confirm("Install?")
+    t.join(10)
+    assert len(seen[0].review) == 101 and seen[0].review[0] == "! warning: the owner changed"
+
+
+CLOSED_WINDOW = """
+import os, queue, sys, time
+from appjail.gui import worker
+events = queue.Queue()
+worker.spawn_detached([], events)
+assert events.get(timeout=20) == ("out", "started")
+os._exit(0)
+"""
+
+
+def test_an_app_goes_on_printing_after_the_window_is_gone(tmp_path):
+    """The window's process ends with the app's output pipe open; a later write must not kill the app."""
+    fake = tmp_path / "appjail"  # stands in for `python -m appjail`
+    fake.write_text('#!/bin/sh\necho started\n'
+                    'n=0; while [ ! -e "$0.go" ]; do [ $n -lt 1200 ] || exit 1; sleep 0.05; n=$((n+1)); done\n'
+                    'i=0; while [ $i -lt 2000 ]; do echo "line $i"; i=$((i+1)); done\ntouch "$0.end"\n')
+    fake.chmod(0o755)
+    code = f"import sys; sys.executable = {str(fake)!r}\n" + CLOSED_WINDOW
+    src = str(Path(worker.cli.__file__).resolve().parent.parent)
+    try:
+        subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": src}, check=True, timeout=50)
+    finally:
+        (tmp_path / "appjail.go").touch()  # also ends the fake app when the window's process failed
+    assert wait_for((tmp_path / "appjail.end").exists, 10)
+
+
+def test_an_app_that_cannot_start_leaves_no_process(monkeypatch):
+    started, popen = [], subprocess.Popen
+
+    def start(argv, **kw):
+        if argv[0] != "tee":
+            raise OSError("no process can be started")
+        started.append(popen(argv, **kw))
+        return started[-1]
+    monkeypatch.setattr(worker.subprocess, "Popen", start)
+    with pytest.raises(OSError, match="no process"):
+        worker.spawn_detached(["run", "app"], queue.Queue())
+    assert started[0].returncode is not None  # ended and reaped
 
 
 def test_every_prompt_carries_the_review():
@@ -50,29 +123,29 @@ def test_every_prompt_carries_the_review():
     c = GuiConsole(events)
     c.out("1. text/plain")
     events.get_nowait()
-    t, seen = answer_with(events, "text/plain", 0)
+    t, seen = answer_with(c, "text/plain", 0)
     c.ask("Types?")
     c.choose("pick", ["a"])
-    t.join()
+    t.join(10)
     assert all(r.review == ("1. text/plain",) for r in seen)
 
 
 def test_canceled_dialog_aborts():
     events = queue.Queue()
     c = GuiConsole(events)
-    t, _ = answer_with(events, None)
+    t, _ = answer_with(c, None)
     with pytest.raises(Abort):
         c.confirm("Save?")
-    t.join()
+    t.join(10)
 
 
 def test_choose_and_ask():
     events = queue.Queue()
     c = GuiConsole(events)
-    t, seen = answer_with(events, 1, "  text ")
+    t, seen = answer_with(c, 1, "  text ")
     assert c.choose("pick", ["a", "b\x1b[0m"]) == 1
     assert c.ask("name?") == "text"
-    t.join()
+    t.join(10)
     assert seen[0].options == ("a", "b")
 
 

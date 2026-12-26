@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from appjail import appimage, cli, cmd_verify, runner, store, treecheck
+from appjail.errors import JailError
 
 from .helpers import Extractor, Script, install
 
@@ -301,3 +302,15 @@ def test_tree_metadata_digest_sees_the_root_and_follows_no_link(tmp_path):
     assert appimage.tree_metadata_digest(tmp_path / "t")[0] == base
     os.chmod(tmp_path / "t", 0o700)
     assert appimage.tree_metadata_digest(tmp_path / "t")[0] != base
+
+
+def test_verify_goes_on_after_an_extraction_that_times_out(ready, sandbox):
+    install(sandbox, name="other", content=b"other image")
+    shutil.rmtree(store.root_path("app"))
+    seen = []
+
+    def extract(image, dest, fallback=False):
+        seen.append(Path(dest).parent.name)
+        raise JailError("jailed command aborted: timed out")
+    code, console = verify(ex=extract)
+    assert code == 1 and len(seen) == 2 and console.text.count("timed out") == 2

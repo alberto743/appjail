@@ -10,8 +10,9 @@ A hit shows the app's name, description and source, and the `appjail add` comman
 the repository before installing, as `add` will ask you to.
 
 `search` needs a catalog first: `appjail index update` downloads the built-in one (from appjail-db, rebuilt weekly from
-the AM list and the AppImageHub feed), shows what changed since the last one, and asks before replacing it. Apps listed
-on GitLab, Codeberg or Forgejo are shown for information; install them with `--url` if they publish an AppImage file.
+the AM list and the AppImageHub feed), shows what changed since the last one, and asks before replacing it (if the last
+one is missing or damaged, it warns that it cannot show the changes). Apps listed on GitLab, Codeberg or Forgejo are
+shown for information; install them with `--url` if they publish an AppImage file.
 
 ## More catalogs
 

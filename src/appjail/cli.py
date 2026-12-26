@@ -10,7 +10,7 @@ import argparse
 import sys
 from importlib import metadata
 
-from . import github, jail, manifest, runner, tools, updater
+from . import github, index, jail, manifest, runner, tools, updater
 from .appimage import ExtractError
 from .attest import AttestError
 from .catalog import IndexProblem
@@ -113,7 +113,7 @@ def build_parser():
     add.add_argument("--rw", action="store_true", help="with --desktop: opened files are writable (default: read-only)")
     search = sub.add_parser("search", help="search the local index (suggestions only, never installs)")
     search.add_argument("keywords", nargs="+")
-    search.add_argument("--limit", type=positive_int, default=20, help="maximum results (default 20)")
+    search.add_argument("--limit", type=positive_int, default=index.DEFAULT_LIMIT, help=f"maximum results (default {index.DEFAULT_LIMIT})")
     search.add_argument("--all", action="store_true", help="show every match")
     search.add_argument("--json", action="store_true", help="print the result as JSON")
     idx = sub.add_parser("index", help="manage the catalogs `search` reads (the built-in appjail-db list and any you add)")

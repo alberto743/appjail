@@ -3,6 +3,7 @@
 
 """Run a CLI command off the Tk thread, either in-process (commands that prompt) or as a detached child (run, open)."""
 
+import io
 import os
 import subprocess
 import sys
@@ -13,12 +14,14 @@ from .. import cli, textsafe
 from .console import GuiConsole
 
 
-def run_command(argv, events):
-    """Start `appjail ARGV` on a thread. Puts ("out", ...) / ("ask", ...) on events, then ("done", status)."""
+def run_command(argv, events, gone=None):
+    """Start `appjail ARGV` on a thread. Puts ("out", ...) / ("ask", ...) on events, then ("done", status). The thread is
+    not a daemon: Python waits for it at exit, so a command is never cut off between two of its writes. gone: an Event
+    set when the window no longer exists; a prompt is then canceled instead of waiting forever."""
     def work():
         status = 1
         try:
-            status = cli.main(argv, console=GuiConsole(events))
+            status = cli.main(argv, console=GuiConsole(events, gone))
         except SystemExit:  # argparse rejected the arguments (its message went to stderr)
             events.put(("out", "error: invalid arguments"))
             status = 2
@@ -26,22 +29,37 @@ def run_command(argv, events):
             events.put(("out", textsafe.clean(f"error: {type(e).__name__}: {e}")))
         events.put(("done", status))
 
-    t = threading.Thread(target=work, daemon=True)
+    t = threading.Thread(target=work)
     t.start()
     return t
 
 
 def spawn_detached(argv, events):
-    """Start `python -m appjail ARGV` in its own session, so closing the GUI does not end the app. Streams its output."""
+    """Start `python -m appjail ARGV` in its own session, so closing the GUI does not end the app. Streams its output.
+
+    The output passes through a `tee` that outlives the window: writing to a pipe whose reader is gone would kill the
+    app (SIGPIPE), while `tee -p` goes on reading and discards what nobody shows."""
     env = dict(os.environ)
     src = str(Path(cli.__file__).resolve().parent.parent)
     env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    proc = subprocess.Popen([sys.executable, "-m", "appjail", *argv], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, text=True, errors="replace", env=env, start_new_session=True)
+    drain = subprocess.Popen(["tee", "-p", "/dev/null"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        proc = subprocess.Popen([sys.executable, "-m", "appjail", *argv], stdout=drain.stdin, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+    except OSError:
+        drain.stdout.close()
+        drain.kill()
+        drain.wait()
+        raise
+    finally:
+        drain.stdin.close()  # the app holds the only writing end: tee ends with it
 
     def pump():
-        for line in proc.stdout:
-            events.put(("out", textsafe.clean(line.rstrip("\n"))))
+        with io.TextIOWrapper(drain.stdout, errors="replace") as output:
+            for line in output:
+                events.put(("out", textsafe.clean(line.rstrip("\n"))))
+        drain.wait()
         events.put(("done", proc.wait()))
 
     threading.Thread(target=pump, daemon=True).start()

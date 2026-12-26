@@ -240,7 +240,7 @@ def finish_add(console, args, record, entries, size):
     name = record.name
     console.kv("Extracted", f"{entries} entries, {human_size(size)}")
     save_icon(name, console)
-    history.record(f"add {name} {record.version} (tier {record.evidence_tier})")
+    history.record(f"add {name} {record.version} (tier {record.evidence_tier})", name)
     console.out(f"Added '{name}' {record.version}: sha256 {record.sha256}, evidence tier {record.evidence_tier}")
     console.kv("Manifest", store.manifest_path(name))
     if args.desktop:
@@ -255,7 +255,7 @@ def finish_update(run, record, entries, size):
     the new tree, refresh the menu entry."""
     name, m = run.name, run.m
     updater.clear_pending(name)
-    history.record(f"update {name} {m.version} -> {record.version} (tier {record.evidence_tier})")
+    history.record(f"update {name} {m.version} -> {record.version} (tier {record.evidence_tier})", name)
     run.console.out(f"  updated {name}: {m.version} → {record.version}, sha256 {record.sha256}, {entries} entries, {human_size(size)}")
     save_icon(name, run.console)
     refresh_after_update(name, run.console)

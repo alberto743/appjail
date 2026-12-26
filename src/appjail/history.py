@@ -47,20 +47,31 @@ def _ready(create):
 IGNORE_TEXT = "*.tmp\n.*.tmp\n"  # atomic_write's temporary files must not be committed
 
 
-def record(message):
-    """Commit the current state of the config directory. Returns True if a commit was made."""
+def record(message, name):
+    """Commit the manifest of the app `name`, which appjail has just changed or removed. Returns True if a commit was made.
+
+    Only that manifest: an edit of another one, made outside appjail, must stay a difference that `run` warns about. The
+    first commit takes every manifest there is, as the state the later ones are compared with."""
     try:
         if not _ready(create=True):
             return False
         base = store.config_dir()
         ignore = base / ".gitignore"
-        if not ignore.is_file() or ignore.read_text() != IGNORE_TEXT:
+        if not ignore.is_file() or ignore.read_bytes() != IGNORE_TEXT.encode():
             store.atomic_write(ignore, IGNORE_TEXT)
-        _git(["add", "-A"], base)
-        if _git(["diff", "--cached", "--quiet"], base).returncode == 0:
-            return False
-        return _git(["-c", f"user.name={AUTHOR[0]}", "-c", f"user.email={AUTHOR[1]}", "commit", "-q", "-m", message],
-                    base).returncode == 0
+        only = []
+        if _git(["rev-parse", "-q", "--verify", "HEAD"], base).returncode != 0:
+            _git(["add", "-A"], base)
+        else:  # one by one: a manifest removed before it was ever committed matches nothing, which is an error to git
+            for path in (".gitignore", f"apps/{name}.toml"):
+                _git(["add", "-A", "--", path], base)
+                if _git(["diff", "--cached", "--quiet", "--", path], base).returncode != 0:
+                    only.append(path)
+            if not only:
+                return False
+        # named again: what another command (or one cut short) has staged stays out of this commit
+        return _git(["-c", f"user.name={AUTHOR[0]}", "-c", f"user.email={AUTHOR[1]}", "commit", "-q", "-m", message,
+                     "--", *only], base).returncode == 0
     except (JailError, OSError):
         return False
 

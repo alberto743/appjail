@@ -258,7 +258,10 @@ def env_from_args(current, set_specs, unset_names, flag="--set-env"):
         except manifest.ManifestError as e:
             raise Abort(f"{flag} {key}: {e}") from e
         env[key] = value
-    return tuple(sorted(env.items()))
+    try:
+        return grants.check_env_table(tuple(sorted(env.items())))  # the whole table too, before anything is downloaded
+    except manifest.ManifestError as e:
+        raise Abort(f"{flag}: {e}") from e
 
 
 def show_env(console, env):

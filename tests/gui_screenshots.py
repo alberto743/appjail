@@ -97,9 +97,10 @@ def screenshot(path, box):
 
 def main(out, size="1280x800", wanted=None):
     out.mkdir(parents=True, exist_ok=True)
-    xvfb = subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", f"{size}x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sys.path.insert(0, str(HERE.parent))
+    from tests.xvfb import start_xvfb
+    xvfb = start_xvfb(DISPLAY[1:], size)
     atexit.register(xvfb.terminate)
-    time.sleep(1)
     home = Path(tempfile.mkdtemp(prefix="home-", dir=Path.home()))  # not under /tmp: appjail refuses to grant a directory there
     atexit.register(shutil.rmtree, home, ignore_errors=True)
     setup(home)

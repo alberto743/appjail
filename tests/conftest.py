@@ -4,9 +4,7 @@
 import os
 import shutil
 import socket
-import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 import pytest
@@ -15,6 +13,7 @@ from appjail import history, portal, store
 from appjail.errors import RunError
 
 from .helpers import Harness
+from .xvfb import start_xvfb
 
 
 @pytest.fixture(autouse=True)
@@ -39,8 +38,7 @@ def display():
     if not shutil.which("Xvfb"):
         pytest.skip("Xvfb is not installed")
     num = f":{90 + os.getpid() % 500}"
-    proc = subprocess.Popen(["Xvfb", num, "-screen", "0", "1024x768x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1)
+    proc = start_xvfb(num[1:], "1024x768")
     old = os.environ.get("DISPLAY")
     os.environ["DISPLAY"] = num
     yield num

@@ -581,7 +581,7 @@ def test_update_over_an_earlier_layout_installs_with_nothing_to_compare():
     (directory / "current.json").write_text(old)
     new = cat(("a", "b", "github:c/d"), revision=C2)
     console, code = update_db(new, C2)
-    assert code == 0 and "There is no previous catalog to compare with." in console.text
+    assert code == 0 and "current catalog is missing" in console.text
     assert indexstore.load(DB).revision == C2 and not (directory / "current.json").exists()
 
 
@@ -636,3 +636,29 @@ def test_a_catalog_file_swapped_for_a_fifo_after_the_check_is_refused_without_bl
     monkeypatch.setattr(cmd_index, "regular_file", check)
     with unblock_fifo_after(path), pytest.raises(IndexProblem, match="replaced after it was checked"):
         cmd_index.read_catalog_file(path)
+
+
+def test_a_damaged_current_catalog_is_told_and_replaced():
+    indexstore.install(DB, catalog.dumps(BASE), NOW, commit=C1)
+    path = indexstore._path(DB, indexstore.current(DB))
+    path.write_text("{ damaged")
+    new = cat(("a", "b", "github:c/d"), revision=C2)
+    console, code = update_db(new, C2)
+    assert code == 0 and "cannot be read" in console.text and "cannot be shown, owners included" in console.text
+    assert indexstore.load(DB).revision == C2 and indexstore.previous(DB) is None
+
+
+def test_the_same_catalog_repairs_a_damaged_file():
+    text = catalog.dumps(BASE)
+    indexstore.install(DB, text, NOW)
+    path = indexstore._path(DB, indexstore.current(DB))
+    path.write_text("{ damaged")
+    indexstore.install(DB, text, NOW)
+    assert path.read_text() == text
+
+
+def test_a_malformed_state_says_how_to_start_over():
+    indexstore.install(DB, catalog.dumps(BASE), NOW)
+    (indexstore.base() / DB / "state.json").write_text("[]")
+    with pytest.raises(IndexProblem, match=f"delete .*{DB} and run `appjail index update {DB}`"):
+        indexstore.current(DB)
