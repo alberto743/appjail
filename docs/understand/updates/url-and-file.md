@@ -33,7 +33,8 @@ home that `remove` and `add` would delete.
   jail, rollback on failure. There is no quarantine: you hold the bytes.
 - **Evidence.** A tier 5 app given a matching `--sha256` becomes tier 4; a tier 4 app stays tier 4 only when each new
   version comes with its hash. The hash is not kept while a URL candidate waits: give `--sha256` again at every run
-  until the new version is installed, or the update is blocked.
+  until the new version is installed. Without it an update of a tier 4 app is blocked, and one of a tier 5 app stays at
+  tier 5.
 
 ## Connections
 

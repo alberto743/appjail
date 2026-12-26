@@ -15,7 +15,8 @@ Please report privately through GitHub: the repository's **Security** tab, **Rep
 public issue or pull request for a vulnerability.
 
 Useful details: the appjail version (`appjail --version`), kernel, bubblewrap version, compositor, the app's manifest
-(the file `~/.config/appjail/apps/APP.toml`; remove what is private from it, such as folder names and `[env]` values),
+(the file `apps/APP.toml` in `~/.config/appjail`, or in `APPJAIL_CONFIG_DIR` if you set it; remove what is private from
+it, such as folder names and `[env]` values),
 and steps to reproduce. A reproduction that runs in a virtual machine is preferred.
 
 Reports are handled in private and fixed before they are disclosed; reporters are credited in the release notes unless

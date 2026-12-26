@@ -64,8 +64,8 @@ sudo dnf install bubblewrap squashfs-tools passt xdg-dbus-proxy xorg-x11-server-
 ```
 
 Not all of them are always needed: `passt`, for example, gives downloads and apps with `network` a network of their own,
-and `pipx` is for the installation below. What each package is for: [Getting
-started](https://alberto743.github.io/appjail/guide/getting-started/).
+and `pipx` is for the installation below. What each package is for:
+[Getting started](https://alberto743.github.io/appjail/guide/getting-started/).
 
 ## Install
 

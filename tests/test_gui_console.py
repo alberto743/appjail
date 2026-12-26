@@ -230,3 +230,12 @@ def test_portal_grants_reports_unreachable_store(h):
     h.add()
     header, grants = apps.portal_grants("app", {})
     assert "none beyond the defaults" in header[0] and "unavailable" in header[1] and grants == []
+
+
+def test_portal_grants_lists_documents_also_without_a_readable_manifest(h, monkeypatch):
+    from appjail import portal, store
+    h.add()
+    store.manifest_path("app").write_text("not TOML")
+    monkeypatch.setattr(portal, "granted_documents", lambda app, env: {"abc": ["read"]})
+    header, grants = apps.portal_grants("app", {})
+    assert "unreadable manifest" in header[0] and [d for d, _ in grants] == ["abc"]  # they can still be revoked one by one

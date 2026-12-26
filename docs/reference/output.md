@@ -19,4 +19,5 @@ How appjail prints, for scripts and for reading.
 - **Confirmations.** Prompts default to No, except writing a menu entry in the terminal (`desktop NAME`), which defaults
   to Yes; in the window every prompt defaults to No. `remove`, `reset`, `perms`, `portals` and `desktop` accept `--yes`.
   These do not ask: `desktop --remove` and `--prune`, which only delete appjail's own entries; `index rollback`, which
-  can be undone; `update --channel` and `--pattern`, which save what you typed.
+  can be undone; `update --channel` and `--pattern`, which save what you typed (the update that follows
+  still asks before it downloads or installs).

@@ -950,3 +950,20 @@ def test_a_quarantine_that_restarts_counts_from_when_the_change_was_seen(h, monk
     assert code == 1 and "CHANGED DURING QUARANTINE" in c.text
     start = updater.parse_stamp(updater.load_pending("app")["first_seen"])
     assert start == (T0 + timedelta(days=8, hours=1)).replace(microsecond=0)
+
+
+def test_a_variable_refused_by_a_later_appjail_can_be_seen_and_removed(h):
+    """AT_SPI_BUS_ADDRESS and the like: an earlier appjail let `perms --set-env` save them."""
+    path = installed(h)
+    pinned = path.read_text()
+    path.write_text(pinned + '\n[env]\nAT_SPI_BUS_ADDRESS = "unix:path=/x"\nGREETING = "hi"\n')
+    with pytest.raises(manifest.ManifestError, match=r"AT_SPI_BUS_ADDRESS is refused.*perms app --unset-env"):
+        manifest.load(path)
+    shown = perms(h).text
+    assert "the app does not start with it" in shown and "AT_SPI_BUS_ADDRESS" in shown
+    with pytest.raises(manifest.ManifestError, match="AT_SPI_BUS_ADDRESS is refused"):
+        perms(h, "--allow", "gpu")  # nothing else is saved while it is there
+    command = shlex.split(shown.split("this removes them: ")[1].splitlines()[0])
+    assert command == ["appjail", "perms", "app", "--unset-env", "AT_SPI_BUS_ADDRESS"]
+    perms(h, *command[3:])
+    assert manifest.load(path).env == (("GREETING", "hi"),)

@@ -130,11 +130,19 @@ def cmd_desktop(args, console):
     if args.prune and args.show:
         raise Abort("--show cannot be combined with --prune")
     if args.prune:
-        gone = desktop.dangling()
-        for app, path in gone:
-            desktop.remove(app)
+        removed = 0
+        for app, path in desktop.dangling():
+            try:
+                with store.app_lock(app):  # `add` installs under it: an app that came back meanwhile keeps its new entry
+                    if not desktop.app_is_gone(app) or not desktop.remove(app):
+                        continue
+            except store.StoreBusy as e:
+                console.note(f"{path} stays: {e}")
+                continue
+            removed += 1
             console.out(f"Removed the entry of the missing app '{app}': {path}")
-        console.out("" if gone else "No dangling menu entries.")
+        if not removed:
+            console.out("No dangling menu entries.")
         return
     name = args.app
     if not name:

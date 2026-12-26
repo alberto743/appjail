@@ -124,13 +124,15 @@ def updates_seen(names):
 
 def portal_grants(name, host_env=None):
     """What the Portals dialog shows: (header lines, [(document id, line)]). The header has the interfaces granted in
-    the manifest and the count of document grants of the permission store (or why they cannot be read)."""
+    the manifest and the count of document grants of the permission store (or why either cannot be read: the store does
+    not depend on the manifest)."""
     host_env = dict(os.environ if host_env is None else host_env)
     try:
         interfaces = manifest.load(store.manifest_path(name), lenient=True).permissions.portal_interfaces
     except (manifest.ManifestError, OSError) as e:
-        return [textsafe.clean(f"unreadable manifest ({e})", 300)], []
-    header = ["Portal interfaces: " + (", ".join(interfaces) if interfaces else "none beyond the defaults")]
+        header = [textsafe.clean(f"Portal interfaces: unknown, unreadable manifest ({e})", 300)]
+    else:
+        header = ["Portal interfaces: " + (", ".join(interfaces) if interfaces else "none beyond the defaults")]
     app = portal.app_id(name)
     try:
         granted = portal.granted_documents(app, host_env)

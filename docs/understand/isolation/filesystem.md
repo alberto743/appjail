@@ -39,7 +39,8 @@ sandbox. The filesystem view decides both.
 AppImages are normally mounted with FUSE, which does not work well inside user namespaces. appjail instead extracts the
 AppImage once, in a [helper jail](index.md#helper-jails) with no network, validates the result (no device files, no
 set-id bits, an `AppRun` that resolves inside the tree) and records a hash of the whole tree. Other symbolic links may
-point anywhere: appjail never follows them, and in the jail they lead only to what the app may see. The hash covers
+point anywhere: neither the check nor the hash follows them (the search for the menu icon follows a link, but only
+inside the tree), and in the jail they lead only to what the app may see. The hash covers
 every path, type, permission, content and link target. The stored AppImage must still match its pinned hash, or
 appjail refuses to run it; and the tree must still match its recorded digest, or appjail extracts it again from the
 verified image, with a warning. A tree changed on disk is never run.
@@ -148,7 +149,8 @@ reused by another file.
   mounts removable media on Fedora; Debian and Ubuntu use `/media/USER`) and what is inside it, while a volume is
   mounted there: the directory left at that place when the drive is gone is refused at launch. See
   [removable media](../../guide/files.md#removable-media-usb-drives-sd-cards).
-- A secret is recognized by its place and, for a path you name below your home, by its file name; never by its content.
+- A secret is recognized by its place and, below your home, by its file name, never by its content. Both are those of
+  the real file, after symbolic links are resolved.
   A key file kept in an ordinary folder you grant is visible to the app, and outside your home the name is not checked.
 - The private home is persistent and is deleted only by `appjail remove`, or by `appjail reset`, which keeps the app;
   an app can keep state there between runs, as any app does.

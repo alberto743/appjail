@@ -42,6 +42,8 @@ behind appjail's back would make it trust other bytes without you knowing.
 
 - The history detects edits made outside appjail; a process that also rewrites the repository is not detected. It is
   evidence, not prevention.
+- A change that cannot be recorded is not announced: when git fails (a full disk, a damaged repository), the change
+  itself is saved, the history misses it, and the next `run` warns that the manifest differs from the last commit.
 - There is no command to roll back to an earlier version of an app; the previous AppImage is not kept after a
   successful update.
 - The rollback covers the swap alone. A failure after the manifest is written (forgetting the candidate, the history,
