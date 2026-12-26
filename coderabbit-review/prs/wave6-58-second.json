@@ -1,0 +1,70 @@
+{
+  "tag": "wave6-58-second",
+  "pull_request": 58,
+  "url": "https://github.com/alberto743/appjail-test/pull/58",
+  "part": null,
+  "review_status": "reviewed",
+  "review_completed": "2026-12-26T12:55:22Z",
+  "note": "all fixed in the commit 'Close the minor findings of the reviews of the window and the documentation', except the icon finding, a limit: the refusal message already says to delete or move the leftover icon; the test finding is in 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+  "findings": [
+    {
+      "comment_id": null,
+      "file": "src/appjail/cmd_desktop.py",
+      "start_line": null,
+      "line": null,
+      "commit": "fae0a89",
+      "severity": "Minor",
+      "category": null,
+      "title": "Desktop pruning can delete the launcher of an app that has just been restored.",
+      "security_class": null,
+      "cwe": null,
+      "exploitability": null,
+      "justification": null,
+      "kind": "architecture",
+      "url": null,
+      "ai_prompt": null,
+      "suggestion_diff": null
+    },
+    {
+      "comment_id": null,
+      "file": "src/appjail/desktop.py",
+      "start_line": null,
+      "line": null,
+      "commit": "fae0a89",
+      "severity": "Trivial",
+      "category": null,
+      "title": "An interrupted install or removal can leave the GUI icon without a launcher, which a later version refuses.",
+      "security_class": null,
+      "cwe": null,
+      "exploitability": null,
+      "justification": null,
+      "kind": "architecture",
+      "url": null,
+      "ai_prompt": null,
+      "suggestion_diff": null
+    },
+    {
+      "comment_id": null,
+      "file": "tests/test_gui_console.py",
+      "start_line": null,
+      "line": 172,
+      "commit": "fae0a89",
+      "severity": "Minor",
+      "category": null,
+      "title": "Cancel the bridge worker when the test fails.",
+      "security_class": null,
+      "cwe": null,
+      "exploitability": null,
+      "justification": null,
+      "kind": "review_body",
+      "url": null,
+      "ai_prompt": null,
+      "suggestion_diff": null
+    }
+  ],
+  "counts": {
+    "inline": 0,
+    "architecture": 2,
+    "review_body": 1
+  }
+}
