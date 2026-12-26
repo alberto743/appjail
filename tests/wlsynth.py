@@ -596,6 +596,8 @@ class ProxyProcess:
         self.reader.start()
         ok = bool(select.select([ready_r], [], [], 20)[0]) and os.read(ready_r, 1) == b"1"
         self.started_in = time.perf_counter() - start
+        # the proxy closes its end right after the byte: wait for that, or open_fds() can count it in a baseline
+        ok = ok and bool(select.select([ready_r], [], [], 20)[0]) and os.read(ready_r, 1) == b""
         os.close(ready_r)
         if not ok:
             self.stop()  # __exit__ does not run for what __enter__ raises
