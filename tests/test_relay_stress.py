@@ -7,6 +7,8 @@ test_relay.py."""
 
 import argparse
 import ast
+import contextlib
+import errno
 import itertools
 import json
 import os
@@ -53,6 +55,47 @@ def data(tmp_path, monkeypatch):
     return tmp_path
 
 
+STARTED = []  # what start() and workers() run: ended by the fixture below, however the test ends
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_running():
+    yield
+    for proc in STARTED:  # each leads a group of its own, which its helpers share, those that outlived it included
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(10)
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe:
+                pipe.close()
+    STARTED.clear()
+
+
+def write_links(fifo, links, timeout=60, each=None):
+    """Write the links into a FIFO as a sender does, with a deadline for the open and the writes: a supervisor that died
+    or stopped reading fails the test instead of holding it. each(i) runs after every line."""
+    end = time.monotonic() + timeout
+    fd = None
+    while fd is None:
+        try:
+            fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+        except OSError as e:
+            assert e.errno == errno.ENXIO and time.monotonic() < end, f"nobody reads the FIFO: {e}"
+            time.sleep(0.02)
+    try:
+        for i, link in enumerate(links):
+            line = link.encode() + b"\n"  # below PIPE_BUF: written whole or not at all
+            while line:
+                assert select.select([], [fd], [], max(0.0, end - time.monotonic()))[1], "the FIFO stayed full"
+                with contextlib.suppress(BlockingIOError):
+                    os.write(fd, line)
+                    line = b""
+            if each:
+                each(i)
+    finally:
+        os.close(fd)
+
+
 HELPER = "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$LOG\"\n"
 
 
@@ -67,7 +110,9 @@ def start(tmp_path, schemes, command, helper=None, fifo=None):
         if not fifo.exists():
             os.mkfifo(fifo)
     argv = [sys.executable, "-I", "-c", relay.RELAY, str(fifo), str(helper), ",".join(schemes), *command]
-    proc = subprocess.Popen(argv, env={"LOG": str(tmp_path / "log"), "PATH": "/usr/bin:/bin"}, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(argv, env={"LOG": str(tmp_path / "log"), "PATH": "/usr/bin:/bin"}, stderr=subprocess.PIPE,
+                            start_new_session=True)
+    STARTED.append(proc)
     return proc, fifo
 
 
@@ -115,11 +160,9 @@ def test_the_host_check_and_the_supervisors_check_agree_on_every_link():
             wire = link.encode("utf-8", "surrogateescape")
         except UnicodeEncodeError:
             continue
-        line = wire.decode("utf-8", "replace")
-        if len(wire) > grants.MAX_LINK_BYTES:
-            sup = False
-        else:
-            sup = bool(_call(good, line, schemes))
+        line = wire.decode("utf-8", "surrogateescape")
+        assert line.encode("utf-8", "surrogateescape") == wire  # what the helper gets are the bytes that were sent
+        sup = bool(_call(good, line, schemes))  # its own length limit included
         if host != sup:
             disagreements.append((link[:40], host, sup))
     assert not disagreements, disagreements[:10]
@@ -144,11 +187,12 @@ def test_no_accepted_link_can_read_as_an_option_or_carry_a_control_character():
 # -- concurrency: real processes started together ------------------------------------------------
 #
 # Each worker is a separate python process (no fork of a multi-threaded test run). They import appjail, then wait on a
-# pipe whose write end the test closes once every worker is started, so they all begin in the same instant.
+# pipe whose write end the test closes once every worker has said it waits, so they all begin in the same instant.
 
 WORKER = r'''
 import contextlib, os, sys, time
-mode, data_dir, app, gate = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+mode, data_dir, app = sys.argv[1:4]
+gate, ready = map(int, sys.argv[4].split(","))
 os.environ["APPJAIL_DATA_DIR"] = data_dir
 from appjail import relay
 from appjail.errors import RunError
@@ -189,6 +233,7 @@ if mode in ("serve", "old"):
             real(*a, **k)
             time.sleep(slow)
         os.mkfifo = slow_mkfifo
+    os.write(ready, b"1")
     os.read(gate, 1)
     time.sleep(after)
     with (relay.serving if mode == "serve" else old_serving)(app) as path:
@@ -199,6 +244,7 @@ if mode in ("serve", "old"):
             print(since, time.monotonic(), file=sys.stderr)
 elif mode == "send":
     count, seed = int(sys.argv[5]), int(sys.argv[6])
+    os.write(ready, b"1")
     os.read(gate, 1)
     retries = 0
     for i in range(count):
@@ -220,16 +266,26 @@ def workers(mode, n, data_dir, app, *args, apps=None, each=None):
     """Start n worker processes at the same instant; returns them. `apps` gives one app name for each instead of `app`,
     `each(i)` more arguments for the i-th."""
     r, w = os.pipe()
+    ready_r, ready_w = os.pipe()
     env = dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(relay.__file__)))
     procs = []
     try:
         for i in range(n):
             name = apps[i] if apps else app
-            procs.append(subprocess.Popen([sys.executable, "-c", WORKER, mode, str(data_dir), name, str(r), *map(str, args), *map(str, each(i) if each else ())],
-                                          env=env, pass_fds=(r,), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
-        time.sleep(0.4)  # every worker has imported appjail and waits at the gate
+            procs.append(subprocess.Popen([sys.executable, "-c", WORKER, mode, str(data_dir), name, f"{r},{ready_w}", *map(str, args), *map(str, each(i) if each else ())],
+                                          env=env, pass_fds=(r, ready_w), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                          start_new_session=True))
+            STARTED.append(procs[-1])
+        os.close(ready_w)
+        end, waiting = time.monotonic() + 60, 0
+        while waiting < n:
+            assert select.select([ready_r], [], [], max(0.0, end - time.monotonic()))[0], "the workers did not start"
+            came = len(os.read(ready_r, n))
+            assert came, "every worker ended before it began"
+            waiting += came
     finally:
         os.close(r)
+        os.close(ready_r)
         os.close(w)  # closing the write end releases them all together
     return procs
 
@@ -257,32 +313,35 @@ def test_many_writers_never_interleave_a_line(data):
     seen, buf = [], b""
     with relay.serving("app") as path:
         rd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-        procs = workers("send", writers, data / "data", "app", count, each=lambda i: (i,))
-        deadline = time.monotonic() + 120
-        while True:
-            assert time.monotonic() < deadline, "the writers did not finish"
-            if select.select([rd], [], [], 0.05)[0]:
-                buf += os.read(rd, 65536)
-                *lines, buf = buf.split(b"\n")
-                seen.extend(lines)
-            elif all(p.poll() is not None for p in procs):
-                break
-        os.close(rd)
+        try:
+            procs = workers("send", writers, data / "data", "app", count, each=lambda i: (i,))
+            deadline = time.monotonic() + 120
+            while True:
+                assert time.monotonic() < deadline, "the writers did not finish"
+                if select.select([rd], [], [], 0.05)[0]:
+                    buf += os.read(rd, 65536)
+                    *lines, buf = buf.split(b"\n")
+                    seen.extend(lines)
+                elif all(p.poll() is not None for p in procs):
+                    break
+        finally:
+            os.close(rd)
         out = finish(procs, 10)
     assert [rc for _, rc, _ in out] == [0] * writers, out
-    assert len(seen) == writers * count and len(set(seen)) == len(seen)
-    for line in seen:
-        head, _, tail = line.decode().rpartition("/")
-        assert head.startswith("gemini://w") and set(tail) == {"z"}, line[:60]  # one writer's line, whole
+    sent = [f"gemini://w{seed}/{i}/" + "z" * (1 + (seed * 131 + i * 17) % 3900) for seed in range(writers) for i in range(count)]
+    assert sorted(line.decode() for line in seen) == sorted(sent)  # each as WORKER made it, whole and once
 
 
 def test_of_many_launches_started_together_exactly_one_holds_the_fifo(data):
+    refused = 0
     for rnd in range(20):
         procs = workers("serve", 10, data / "data", "app", 0.5, 0, 0)
         out = finish(procs)
         assert [rc for _, rc, _ in out] == [0] * 10, out
         assert one_at_a_time(out), (rnd, out)
+        refused += [line for line, _, _ in out].count("NONE")
         assert not relay.fifo_path("app").exists()
+    assert refused, "no launch met another one that held the FIFO: nothing was contended"
 
 
 def test_first_launches_of_different_apps_on_a_fresh_data_directory_all_succeed(data):
@@ -451,6 +510,17 @@ def test_a_launcher_killed_hard_leaves_a_fifo_the_next_launch_replaces(data):
 # -- a flood -------------------------------------------------------------------------------------
 
 
+def test_a_link_that_came_first_waits_for_the_app_to_settle(tmp_path):
+    """An app needs a moment to be the instance that takes links: until then a helper would start as a second app."""
+    started = time.monotonic()
+    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "60"])
+    write_links(fifo, ["gemini://x/early"])
+    log = tmp_path / "log"
+    assert wait_for(log.exists, 30)
+    assert time.monotonic() - started >= 1.0  # SETTLE in relay.RELAY
+    assert log.read_text() == "gemini://x/early\n" and proc.poll() is None
+
+
 def children(pid):
     """The children of every thread of `pid` (the supervisor starts its helpers from a thread)."""
     out = []
@@ -485,13 +555,13 @@ def test_a_flood_of_links_is_delivered_and_leaves_no_zombie_or_growth(tmp_path):
     log = tmp_path / "log"
     time.sleep(1.3)
     before = rss_kb(proc.pid)
-    fd = os.open(fifo, os.O_WRONLY)
     peak = 0
-    for i in range(total):
-        os.write(fd, f"gemini://x/{i}\n".encode())
+
+    def look(i):
+        nonlocal peak
         if i % 25 == 0:
             peak = max(peak, len(children(proc.pid)))
-    os.close(fd)
+    write_links(fifo, [f"gemini://x/{i}" for i in range(total)], 120, look)
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         peak = max(peak, len(children(proc.pid)))
@@ -516,9 +586,7 @@ def test_helpers_that_never_exit_do_not_stop_later_links(tmp_path):
     proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "300"], helper=stayer)
     time.sleep(1.3)
     total = relay.HELPERS_BURST + 30
-    out = os.open(fifo, os.O_WRONLY)
-    os.write(out, "".join(f"gemini://x/{i}\n" for i in range(total)).encode())
-    os.close(out)
+    write_links(fifo, [f"gemini://x/{i}" for i in range(total)])
     log = tmp_path / "log"
     assert wait_for(lambda: log.exists() and len(log.read_text().splitlines()) == total, 30)
     assert len(children(proc.pid)) >= total
@@ -529,18 +597,23 @@ def test_helpers_that_never_exit_do_not_stop_later_links(tmp_path):
 # -- a relay that is gone ------------------------------------------------------------------------
 
 
+def descendants(pid):
+    found = children(pid)
+    return found + [d for c in found for d in descendants(c)]
+
+
 def relay_pids():
-    """The relay supervisors running now (the host sees the jail's processes): python started with the relay's FIFO path."""
+    """The relay supervisors this test run started (the host sees the jail's processes): python with the relay's FIFO path
+    among our own descendants. Another run, or an app the user has open, has its own."""
     out = []
-    for entry in os.listdir("/proc"):
-        if entry.isdigit():
-            try:
-                with open(f"/proc/{entry}/cmdline", "rb") as f:
-                    argv = f.read().split(b"\0")
-            except OSError:
-                continue
-            if argv[0] == relay.PYTHON.encode() and relay.JAIL_FIFO.encode() in argv:
-                out.append(int(entry))
+    for pid in descendants(os.getpid()):
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = f.read().split(b"\0")
+        except OSError:
+            continue
+        if argv[0] == relay.PYTHON.encode() and relay.JAIL_FIFO.encode() in argv:
+            out.append(pid)
     return out
 
 
@@ -705,8 +778,6 @@ COMBINATIONS = {
 @integration
 @pytest.mark.parametrize("perms,marks", [pytest.param(p, m, id=i, marks=list(m)) for i, (p, m) in COMBINATIONS.items()])
 def test_links_reach_the_running_app_in_every_combination(sandbox, runtime, tmp_path, monkeypatch, perms, marks):
-    import contextlib
-
     from .helpers import install
     perms = {"display": "none", **perms}
     install(sandbox, schemes=("gemini",), **perms)
@@ -802,8 +873,6 @@ exit 0
 @pytest.mark.parametrize("display", ["none", pytest.param("xwayland", marks=XWAYLAND)])
 def test_linger_still_waits_for_a_detached_child_under_the_relay(sandbox, runtime, tmp_path, display):
     """Counting everything that ran before `linger` as infrastructure must not hide what the app leaves behind."""
-    import contextlib
-
     from .helpers import install
     install(sandbox, schemes=("gemini",), linger=True, display=display, **({"full_wayland": True} if display != "none" else {}))
     home = store.home_path("app")
@@ -885,15 +954,19 @@ def test_links_reach_an_app_behind_the_filtered_bus_and_the_helper_gets_the_same
 
 
 def user_scope_properties(description):
-    """MemoryMax, TasksMax and CPUQuotaPerSecUSec of the running user scope with this description."""
+    """MemoryMax, TasksMax and CPUQuotaPerSecUSec of the running user scope with this description, and as "refused" how often
+    its task limit has refused a new task."""
     units = subprocess.run(["systemctl", "--user", "list-units", "--type=scope", "--no-legend", "--plain", "--no-pager"],
-                           capture_output=True, text=True, timeout=30).stdout
+                           capture_output=True, text=True, timeout=30, check=True).stdout
     unit = next((line.split()[0] for line in units.splitlines() if description in line), None)
     if unit is None:
         return None
-    shown = subprocess.run(["systemctl", "--user", "show", unit, "-p", "MemoryMax", "-p", "TasksMax", "-p", "CPUQuotaPerSecUSec"],
-                           capture_output=True, text=True, timeout=30).stdout
-    return dict(line.split("=", 1) for line in shown.splitlines() if "=" in line)
+    shown = subprocess.run(["systemctl", "--user", "show", unit, "-p", "MemoryMax", "-p", "TasksMax", "-p", "CPUQuotaPerSecUSec", "-p", "ControlGroup"],
+                           capture_output=True, text=True, timeout=30, check=True).stdout
+    found = dict(line.split("=", 1) for line in shown.splitlines() if "=" in line)
+    events = Path("/sys/fs/cgroup" + found["ControlGroup"], "pids.events").read_text().split()
+    found["refused"] = int(events[events.index("max") + 1])
+    return found
 
 
 needs_user_manager = pytest.mark.skipif(
@@ -945,6 +1018,7 @@ def test_the_relay_survives_a_flood_that_exhausts_the_task_limit(sandbox):
     def flood_then_one_more():
         for batch in range(6):
             relay.send("app", [f"gemini://flood/{batch}/{i}" for i in range(20)])
+        assert wait_for(lambda: user_scope_properties("appjail app")["refused"] > 0, 20), "the flood never met the task limit"
         time.sleep(8)  # the helpers that could start have finished
         assert relay.send("app", ["gemini://after/the/flood"]) is True
         assert wait_for(lambda: any(link == "gemini://after/the/flood" for link, _ in logged(home)), 30), \

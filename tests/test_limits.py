@@ -226,7 +226,7 @@ needs_session = pytest.mark.skipif(not shutil.which("systemd-run") or not user_s
 
 HOG = '''#!/usr/bin/python3
 buf = []
-while True:
+for _ in range(64):  # 512 MiB: far above the limit, and bounded where the limit does not hold
     buf.append(bytearray(8 << 20))
 '''
 BUSY = '''#!/usr/bin/python3
@@ -264,7 +264,7 @@ def run_app(sandbox, script, **perms):
 
 @integration
 @needs_session
-def test_an_app_that_allocates_without_end_is_stopped_at_its_memory_limit(sandbox):
+def test_an_app_that_allocates_too_much_is_stopped_at_its_memory_limit(sandbox):
     assert run_app(sandbox, HOG, memory_max="96M") in (-9, 137)
 
 
@@ -292,6 +292,6 @@ def test_a_limit_leaves_no_scope_behind(sandbox):
     """`--collect` removes even a scope that failed with an out-of-memory kill (once systemd has finished tearing it down)."""
     def scopes():
         return subprocess.run(["systemctl", "--user", "list-units", "--type=scope", "--all", "--no-legend"],
-                              capture_output=True, text=True, timeout=30).stdout
+                              capture_output=True, text=True, timeout=30, check=True).stdout
     run_app(sandbox, HOG, memory_max="96M")
     assert wait_for(lambda: "appjail app" not in scopes(), 10), scopes()
