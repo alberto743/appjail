@@ -70,6 +70,18 @@ def trial(thief, thief_out, victim_out, line):
             "thief_events": lines(thief_out)[before:]}
 
 
+def verdict(steps):
+    """{"status", "steps", and "steals_focus" when the trials allow one}: a theft seen once is a theft, but "kept" needs
+    every request to have been tried."""
+    requests = [s for s in steps if s["command"] != "nothing"]
+    tried = [s for s in requests if "thief_focused" in s]
+    if any(s["thief_focused"] for s in tried):
+        return {"status": "ok", "steps": steps, "steals_focus": True}
+    if len(tried) < len(requests):
+        return {"status": f"untestable: {len(requests) - len(tried)} of {len(requests)} requests could not be tried", "steps": steps}
+    return {"status": "ok", "steps": steps, "steals_focus": False}
+
+
 def evaluate(key):
     packages, argv_for, extra = probe.COMPOSITORS[key]
     result = {"version": probe.package_version(*packages)}
@@ -120,8 +132,7 @@ def evaluate(key):
                 probe.stop(victim)
                 time.sleep(1.0)
             result["gtk_shell1"] = [line for line in lines(thief_out) if line.startswith("gtk_shell1")]
-            result["steps"] = steps
-            result["steals_focus"] = any(s.get("thief_focused") for s in steps if s["command"] != "nothing")
+            result.update(verdict(steps))
         except Exception as e:  # noqa: BLE001
             result["status"] = f"error: {type(e).__name__}: {e}"
         finally:

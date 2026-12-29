@@ -8,8 +8,10 @@ Usage: at.py tree NAME       the applications on the bus, and the accessible tre
        at.py keys SECONDS    registers a keystroke listener and prints the key events it receives
 """
 
+import os
 import sys
 
+import dbus
 import gi
 
 gi.require_version("Atspi", "2.0")
@@ -35,6 +37,14 @@ def tree(name):
             dump(app)
 
 
+def keystroke_listeners():
+    """Those the registry lists; ended ones stay in the list."""
+    bus = dbus.bus.BusConnection(f"unix:path=/run/user/{os.getuid()}/at-spi/bus")
+    controller = bus.get_object("org.a11y.atspi.Registry", "/org/a11y/atspi/registry/deviceeventcontroller")
+    found = controller.GetKeystrokeListeners(dbus_interface="org.a11y.atspi.DeviceEventController")
+    return {(str(entry[0]), str(entry[1])) for entry in found}
+
+
 def listen(kind, seconds):
     got = []
     if kind == "events":
@@ -43,11 +53,15 @@ def listen(kind, seconds):
         listener.register("object:property-change")
     else:
         listener = Atspi.DeviceListener.new(lambda event, *_: got.append((event.id, event.event_string)) or False, None)
+        before = keystroke_listeners()
         Atspi.register_keystroke_listener(listener, None, 0, 3, Atspi.KeyListenerSyncType.NOSYNC)
+        if not keystroke_listeners() - before:  # the call answers false also when the listener was added
+            sys.exit("the keystroke listener was not registered")
 
     def done():
         print(f"{kind} received:", sorted(set(map(str, got))) if kind == "events" else got, flush=True)
         sys.exit(0)
+    print("listening", flush=True)
     GLib.timeout_add_seconds(seconds, done)
     GLib.MainLoop().run()
 

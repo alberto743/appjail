@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -277,7 +279,9 @@ def test_opt_in_interface_reaches_the_portal(sandbox, runtime, portal_stack, mon
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     assert runner.launch("app", host_env=env | {"WAYLAND_DISPLAY": "wayland-test"}, **COMPOSITOR) == 0
     r = json.loads(capfd.readouterr().out.strip().splitlines()[-1])
-    assert "AccessDenied" not in r["OpenURI"]  # allowed through; the fake desktop has no OpenURI backend
+    # The answer is the portal's own: this desktop has no backend for OpenURI, so the portal does not offer the interface. The
+    # proxy would have answered AccessDenied.
+    assert "UnknownMethod" in r["OpenURI"] and "No such interface" in r["OpenURI"], r["OpenURI"]
 
 
 @integration
@@ -297,6 +301,16 @@ def test_portals_work_for_an_app_in_the_pasta_namespace(sandbox, runtime, portal
     r = json.loads(out.out.strip().splitlines()[-1])
     assert log.read_text().split() == ["app.appjail.app"] and r["response"] == 0
     assert [p for p in runtime.iterdir() if p.name.startswith("appjail-")] == []
+
+
+def end_clients_of(bus):
+    """End what this private bus started (the portals, their backends): processes whose environment names its address. The
+    user's own portals have another one."""
+    for entry in Path("/proc").iterdir():
+        with contextlib.suppress(OSError):  # gone meanwhile, or another user's
+            if entry.name.isdigit() and int(entry.name) != os.getpid() and entry.stat().st_uid == os.getuid() \
+                    and f"DBUS_SESSION_BUS_ADDRESS={bus}".encode() in (entry / "environ").read_bytes().split(b"\0"):
+                os.kill(int(entry.name), signal.SIGTERM)
 
 
 @pytest.fixture
@@ -323,7 +337,7 @@ def gtk_portal_stack(sandbox, runtime):
     weston.terminate()
     weston.wait()
     subprocess.run(["fusermount3", "-u", "-z", str(runtime / "doc")], capture_output=True)
-    subprocess.run(["pkill", "-u", str(os.getuid()), "-f", "xdg-desktop-portal-gtk"], capture_output=True)
+    end_clients_of(env["DBUS_SESSION_BUS_ADDRESS"])
 
 
 @integration

@@ -17,6 +17,9 @@ Obsidian 1.15.1 (132 MB, 340 MB) and Joplin 3.7.24 (198 MB, 622 MB).
 
 **Sections** of the script, each with median and 95th percentile over 3 to 5 repetitions:
 
+The competing cases of a section run in a random order, which the script prints (since 2026-12-26; the figures below
+were taken in a fixed one, the plain case first).
+
 | Section | What it times |
 |---|---|
 | `prepare` | the two checks `run` makes before every launch (`runner._prepare`): the SHA-256 of the stored AppImage (`store.sha256_file`) and the digest of the extracted tree (`appimage.tree_digest`), compared with `sha256sum` and with reading the files only; warm page cache, and cold (`--cold`, the cache dropped before each repetition) |
@@ -72,10 +75,11 @@ few files.
 
 ### Until the first frame
 
-`window` starts `run` as a user would and stops the clock at the app's first frame. That is the first
+`window` starts `run` as a user would and stops the clock at the app's first frame. In these figures that is the first
 `wl_surface.attach` of a buffer, seen by a tracking proxy between the app and a headless weston. The proxy follows the
 registry, the `wl_compositor` bound from it and the surfaces it creates, the same tracking a filter needs. In `skip`
 the two hashes are replaced by their recorded values, which stands for a check by metadata (about 1 ms).
+The script now waits for the `wl_surface.commit` that submits the buffer, a moment later.
 
 | Obsidian | Today | `skip` | Saved |
 |---|---|---|---|

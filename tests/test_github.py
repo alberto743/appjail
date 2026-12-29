@@ -335,3 +335,30 @@ def test_impossible_dates_are_rejected_when_read(value):
                                            ("a/../b", False), ("a/.b", False), ("a b", False), ("a\n", False), ("", False)])
 def test_release_tags(tag, good):
     assert bool(github.TAG_RE.fullmatch(tag)) is good
+
+
+def test_the_real_transport_returns_a_redirect_instead_of_following_it():
+    import http.server
+    import threading
+    asked = []
+
+    class Redirecting(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(301)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Redirecting) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            status, headers, _ = github._urllib_fetch(f"http://127.0.0.1:{server.server_port}/start", {"Authorization": "Bearer x"}, 10, 1000)
+        finally:
+            server.shutdown()
+            thread.join(10)
+    assert (status, headers["location"], asked) == (301, "/elsewhere", ["/start"])

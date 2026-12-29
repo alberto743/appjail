@@ -550,3 +550,22 @@ def test_long_lists_of_types_are_shown_whole_or_counted(h, xdg):
     h.add(extract=extractor(f"[Desktop Entry]\nName=A\nMimeType={';'.join(offered + refused)};\n"))
     text = "".join(run(["desktop", "app", "--show"]).text.split())
     assert all(m in text for m in offered) and "(+80)" in text
+
+
+def test_prune_keeps_the_entry_of_an_app_that_came_back_after_the_list_was_made(h, xdg, monkeypatch):
+    added(h)
+    run(["desktop", "app", "--yes"])
+    monkeypatch.setattr(desktop, "dangling", lambda: [("app", desktop.entry_path("app"))])  # as seen before it was restored
+    out = run(["desktop", "--prune"]).text
+    assert "No dangling" in out and desktop.entry_path("app").exists()
+
+
+def test_prune_leaves_an_entry_whose_app_another_command_is_working_on(h, xdg, monkeypatch):
+    desktop.applications_dir().mkdir(parents=True, exist_ok=True)
+    for name in ("busy", "gone"):
+        desktop.entry_path(name).write_text(f"[Desktop Entry]\nName=X\nX-Appjail-App={name}\n")
+    monkeypatch.setattr(store, "LOCK_TIMEOUT", 0.2)
+    with store.app_lock("busy"):
+        out = run(["desktop", "--prune"]).text
+    assert "stays" in out and "No dangling" not in out
+    assert desktop.entry_path("busy").exists() and not desktop.entry_path("gone").exists()

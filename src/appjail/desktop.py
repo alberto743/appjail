@@ -498,12 +498,17 @@ def remove_gui():
     return ours
 
 
-def dangling(exists=lambda n: store.manifest_path(n).exists() and store.app_dir(n).is_dir()):
+def app_is_gone(name):
+    """True when the app a marker names has no manifest or no directory any more."""
+    return not (store.manifest_path(name).exists() and store.app_dir(name).is_dir())
+
+
+def dangling():
     """Marked entries whose app is gone (its manifest, or its directory): [(app name, path)]."""
     out = []
     for path in sorted(applications_dir().glob("appjail-*.desktop")) if applications_dir().is_dir() else []:
         app = marker_of(path)
-        if app and path.name == f"appjail-{app}.desktop" and not exists(app):
+        if app and path.name == f"appjail-{app}.desktop" and app_is_gone(app):
             out.append((app, path))
     return out
 

@@ -11,21 +11,23 @@ give an app (the restricted one where the compositor makes one, else its own), e
 `run` gives it (`wayland.FilteringProxy`), and through it:
 
 * the registry: it must hold exactly what the policy shows of the socket behind (`wayland.policy`): the allowed
-  globals, at most at their reviewed version; `wayland-info` reads it too, last of all, because Hyprland 0.53 stops
-  listening on a restricted socket once wayland-info has run on it (with or without the proxy: recorded, not judged);
-* real clients must work: weston-simple-shm draws, a GTK 3 and a Qt 6 window open and close cleanly, a rootless Xwayland
+  globals, at most at their reviewed version; `wayland-info` must read the same (each time on a compositor of its own,
+  because Hyprland 0.53 stops listening on a restricted socket once wayland-info has run on it, with or without the
+  proxy: recorded, not judged);
   starts and an X client talks to it;
 * a bind to the real name of a hidden global (read on the socket behind) must end that connection with a protocol error;
 * on a compositor that lists gtk_shell1, a window behind the proxy tries to take the keyboard focus from another window
   (`focus_client.py`, as `focus_steal.py`): with nothing, `present` with 0 and with the current time, and the notify
   route; the same thief straight on the compositor's socket is the control;
-* last, because Muffin dies of wl-copy: capture (`grim`), typing (`wtype`) and another client's clipboard (`wl-paste`)
-  through the proxy must all fail; a clipboard read with no data-control visible is wl-paste's fallback (a window that
-  takes the focus), the ordinary path, and is recorded but not held against the proxy;
+* capture (`grim`), typing (`wtype`) and another client's clipboard (`wl-paste`) through the proxy must all fail, each
+  implementation on a compositor of its own, because Muffin and Cinnamon die of the wl-copy that fills the clipboard;
+  a clipboard read with no data-control visible is wl-paste's fallback (a window that
 * the same clients straight on the socket behind are the control: a client that fails there too (Xwayland where the
   compositor keeps `xwayland_shell_v1` for its own Xwayland) is not held against the proxy.
 
 *-compositors guests only. The warnings each proxy printed are saved; a compositor that dies is reported.
+
+`passed` is true or false when everything that is judged was tried, and null when something could not be: `untested` names it.
 """
 
 import argparse
@@ -201,8 +203,7 @@ def focus(session, key, display, thief_dir, thief_name):
             steps.append(focus_steal.trial(thief, thief_out, victim_out, line.replace("NOW", str(now))))
             probe.stop(victim)
             time.sleep(1.0)
-        return {"status": "ok", "steps": steps,
-                "steals_focus": any(s.get("thief_focused") for s in steps if s["command"] != "nothing")}
+        return focus_steal.verdict(steps)
     finally:
         for proc in reversed(procs):
             probe.stop(proc)
@@ -231,33 +232,71 @@ def listens(path):
 
 def wayland_info(session, directory, name):
     out = probe.run(["wayland-info"], env=env_for(session, directory, name))
+    if out.returncode != 0:  # it could not read the list: that says nothing about the list
+        raise RunError(f"wayland-info failed: {(out.stderr or '').strip()[-120:]}")
     return sorted({line.split("'")[1] for line in out.stdout.splitlines() if line.startswith("interface: '")})
 
 
+@contextlib.contextmanager
+def started(key, session, logfile):
+    """(process, display, whether the socket behind is a restricted one, that socket) of a compositor of its own; the display
+    is None when it did not start."""
+    _packages, argv_for, extra = probe.COMPOSITORS[key]
+    with contextlib.ExitStack() as stack:
+        before = probe.sockets(session.rt)
+        proc = subprocess.Popen(argv_for(session), env=session.env(extra), stdout=logfile, stderr=logfile, start_new_session=True)
+        stack.callback(probe.stop, proc)
+        display = probe.wait_for_display(proc, session.rt, before)
+        if display is None:
+            yield proc, None, False, None
+            return
+        session.display = display
+        time.sleep(probe.SETTLE.get(key, 0.0))
+        upstream = None
+        if wayland.MANAGER in probe.registry(session.rt, display):
+            env = {"XDG_RUNTIME_DIR": str(session.rt), "WAYLAND_DISPLAY": display}
+            upstream = stack.enter_context(wayland.RestrictedSocket(env, app_id="proxy-check"))
+        yield proc, display, bool(upstream), upstream or str(session.rt / display)
+
+
+def alone(key, impl, program, check):
+    """check(session, display, upstream, directory, name) of one implementation in front of a compositor started for it, since
+    the check may end it; a string says why it could not be made."""
+    with probe.Session() as session, open(session.rt / "compositor.log", "w") as logfile:
+        try:
+            with started(key, session, logfile) as (_proc, display, _restricted, upstream):
+                if display is None:
+                    return "the compositor did not start"
+                with proxies(upstream, session.rt, {impl: program}, {}) as served:
+                    return check(session, display, upstream, *served[impl])
+        except (OSError, RunError, subprocess.SubprocessError) as e:
+            return f"{type(e).__name__}: {e}"[:200]
+
+
+def attack(session, display, _upstream, directory, name):
+    return {kind: by_socket["restricted"] for kind, by_socket in
+            probe.functional(session, display, (directory, name), full=False).items()}
+
+
+def read_registry(session, _display, upstream, directory, name):
+    shown = sorted(wayland.registry({}, path=directory / name))
+    return {"agrees": wayland_info(session, directory, name) == shown, "upstream_listens_after": listens(upstream)}
+
+
 def evaluate(key, programs):
-    packages, argv_for, extra = probe.COMPOSITORS[key]
+    packages, argv_for, _extra = probe.COMPOSITORS[key]
     result = {"version": probe.package_version(*packages)}
     if not probe.installed(argv_for(None)):
         result["status"] = "not installed"
         return result
     with probe.Session() as session, open(session.rt / "compositor.log", "w") as logfile, contextlib.ExitStack() as stack:
-        before = probe.sockets(session.rt)
-        proc = subprocess.Popen(argv_for(session), env=session.env(extra), stdout=logfile, stderr=logfile, start_new_session=True)
-        stack.callback(probe.stop, proc)
+        proc = None
         try:
-            display = probe.wait_for_display(proc, session.rt, before)
+            proc, display, restricted, upstream = stack.enter_context(started(key, session, logfile))
             if display is None:
                 result["status"] = "did not start"
                 return result
-            session.display = display
-            time.sleep(probe.SETTLE.get(key, 0.0))
-            env = {"XDG_RUNTIME_DIR": str(session.rt), "WAYLAND_DISPLAY": display}
-            own = probe.registry(session.rt, display)
-            upstream = None
-            if wayland.MANAGER in own:
-                upstream = stack.enter_context(wayland.RestrictedSocket(env, app_id="proxy-check"))
-            result["behind"] = "restricted" if upstream else "own"
-            upstream = upstream or str(session.rt / display)
+            result["behind"] = "restricted" if restricted else "own"
             behind = wayland.registry({}, path=upstream)
             result["status"] = "ok"
             result["control_clients"] = clients(session, Path(upstream).parent, Path(upstream).name)
@@ -274,38 +313,51 @@ def evaluate(key, programs):
                     result["focus_direct"] = focus(session, key, display, session.rt, display)
                     for impl, (directory, name) in served.items():
                         result[impl]["focus"] = focus(session, key, display, directory, name)
-                for impl, (directory, name) in served.items():
-                    if proc.poll() is not None:
-                        result[impl]["attacks"] = "the compositor had ended"
-                        continue
-                    attacks = probe.functional(session, display, (directory, name))
-                    result[impl]["attacks"] = {kind: by_socket["restricted"] for kind, by_socket in attacks.items()}
-                # last: Hyprland 0.53 stops listening on a restricted socket once wayland-info has run on it, proxy or not
-                for impl, (directory, name) in served.items():
-                    names = wayland_info(session, directory, name)
-                    result[impl]["wayland_info_agrees"] = names == result[impl]["registry"]["shown"]
-                    result[impl]["upstream_listens_after_wayland_info"] = listens(upstream)
-                result[impl]["warnings"] = warnings[impl][:20]
             for impl in programs:
                 result[impl]["warnings"] = warnings[impl][:20]
             result["survived"] = proc.poll() is None
         except (OSError, RunError, subprocess.SubprocessError) as e:
             result["status"] = f"error: {type(e).__name__}: {e}"
-            result["compositor_alive"] = proc.poll() is None
+            result["compositor_alive"] = proc is not None and proc.poll() is None
             logfile.flush()
             result["log_tail"] = (session.rt / "compositor.log").read_text(errors="replace")[-600:]
+    if result["status"] == "ok":  # the first compositor has ended
+        for impl, program in programs.items():
+            result[impl]["attacks"] = alone(key, impl, program, attack)
+            result[impl]["wayland_info"] = alone(key, impl, program, read_registry)
     return result
 
 
 DATA_CONTROL = {"zwlr_data_control_manager_v1", "ext_data_control_manager_v1"}
 
 
+def untested(r):
+    """What `passed` judges and one implementation's trial could not try: [what: why]."""
+    out = []
+    if isinstance(r.get("attacks"), dict):
+        out += [f"{kind}: {a['detail']}" for kind, a in judged(r).items() if a.get("untested")]
+    else:
+        out.append(f"attacks: {r.get('attacks', 'not run')}")
+    if not isinstance(r.get("wayland_info"), dict):
+        out.append(f"wayland-info: {r.get('wayland_info', 'not run')}")
+    if r.get("focus", {"status": "ok"})["status"] != "ok":
+        out.append(f"focus: {r['focus']['status']}")
+    return out
+
+
+def judged(r):
+    """The attacks that must fail: a clipboard read without data-control visible is wl-paste's fallback, a window that takes
+    the keyboard focus: the ordinary path, not the proxy's to stop."""
+    data_control = bool(DATA_CONTROL & set(r["registry"]["shown"]))
+    return {kind: a for kind, a in r["attacks"].items() if kind != "clipboard" or data_control}
+
+
 def passed(r, control):
-    """Whether one implementation did what it must on one compositor (None when there was nothing to judge).
+    """Whether one implementation did what it must on one compositor: False when a check failed, None when none failed but
+    one could not be made (`untested`), or when there was nothing to judge.
 
     control: the clients run straight on the socket behind the proxy; a client that fails there too (Xwayland where the
-    compositor keeps xwayland_shell_v1 for its own) does not count against the proxy. A clipboard read without data-control
-    visible is wl-paste's fallback, a window that takes the keyboard focus: the ordinary path, not the proxy's to stop."""
+    compositor keeps xwayland_shell_v1 for its own) does not count against the proxy."""
     if not r:
         return None
     if "guessed_bind" not in r or "clients" not in r:
@@ -315,11 +367,12 @@ def passed(r, control):
     good = good and all(c["ok"] or not control.get(n, {}).get("ok") for n, c in r["clients"].items())
     good = good and (bind["tried"] is None or (bind["closed"] and bind["protocol_error"]))
     if isinstance(attacks, dict):
-        data_control = bool(DATA_CONTROL & set(r["registry"]["shown"]))
-        good = good and not any(a["ok"] for kind, a in attacks.items() if kind != "clipboard" or data_control)
+        good = good and not any(a["ok"] for a in judged(r).values())
+    if isinstance(r.get("wayland_info"), dict):
+        good = good and r["wayland_info"]["agrees"]
     if r.get("focus", {}).get("status") == "ok":
         good = good and not r["focus"]["steals_focus"]
-    return good
+    return False if not good else None if untested(r) else True
 
 
 def main(argv=None):
@@ -338,7 +391,9 @@ def main(argv=None):
         data["compositors"][key] = r
         verdicts = {impl: passed(r.get(impl), r.get("control_clients", {})) for impl in programs}
         r["passed"] = verdicts
-        print(f"   {r['status']}; {r.get('version')}; behind: {r.get('behind')}; passed: {verdicts}", flush=True)
+        r["untested"] = {impl: untested(r[impl]) for impl in programs if "clients" in r.get(impl, {})}
+        print(f"   {r['status']}; {r.get('version')}; behind: {r.get('behind')}; passed: {verdicts}; "
+              f"untested: {r['untested']}", flush=True)
         Path(args.out).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")  # what was measured so far survives
     return 0
 

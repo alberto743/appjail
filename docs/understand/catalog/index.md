@@ -31,8 +31,9 @@ lookalike repository would be a typosquat delivered by your own tool. And every 
 - **Pinned to a commit.** `index update` asks GitHub which commit of appjail-db is current, downloads `catalog.json` at
   exactly that commit in the download jail, and records the commit, so the catalog in use can be traced to an exact
   state and fetched again (`--commit`).
-- **Reviewed before it replaces the old one.** Every update shows how many apps were added, removed or changed, with a
-  loud warning for each app that moves to another owner or host, all of them listed. Of the rest it names the first 15
+- **Reviewed before it replaces the old one.** Every update shows how many apps were added, removed or given another
+  source (a changed description is not counted), with a loud warning for each app that moves to another owner or host,
+  all of them listed. Of the rest it names the first 15
   added, the first 15 removed and the first 20 other source changes, and counts the others. It asks before replacing
   anything (the default is no). What you accept is the change you were shown: if another appjail command changed that
   source while you read the review, nothing is installed and you run the update again. One previous catalog is kept per

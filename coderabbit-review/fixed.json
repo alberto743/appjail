@@ -1963,5 +1963,610 @@
     "status": "fixed",
     "ref": "the commit 'Correct the documentation against the code'",
     "note": null
+  },
+  "PR16:0": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR16:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR16:12": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR17:18": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR17:19": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR17:20": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR24:0": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR24:1": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR30:0": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR4:31": {
+    "status": "fixed",
+    "ref": "the commit 'Let the automation scripts recover from a failed run'",
+    "note": null
+  },
+  "PR17:79": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR35:18": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR35:19": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR35:14": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR34:48": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR34:49": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR33:5": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR33:6": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR17:121": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR25:7": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR25:9": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR30:6": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR30:7": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR30:33": {
+    "status": "fixed",
+    "ref": "the commit 'Guest and container scripts: nothing unverified, truncated or not ours'",
+    "note": null
+  },
+  "PR36:22": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:43": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:23": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:24": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:25": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:26": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:14": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:42": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR36:16": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:11": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:12": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:13": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:14": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:15": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:16": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:17": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:18": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR34:19": {
+    "status": "fixed",
+    "ref": "the commit 'Proxy tests: the synthetic peers fail alone, and the checks see what they claim'",
+    "note": null
+  },
+  "PR30:37": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:38": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:42": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:43": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:44": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:45": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:46": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:47": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:48": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:49": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:50": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR30:52": {
+    "status": "fixed",
+    "ref": "the commit 'Relay and limits tests: bounded, cleaned up, and only about their own processes'",
+    "note": null
+  },
+  "PR1:16": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:38": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR30:39": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:18": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR33:3": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR13:0": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR30:36": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR34:47": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR34:46": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:17": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:19": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:20": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR4:26": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR24:13": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR4:27": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR17:13": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR32:13": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR34:45": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:46": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR16:9": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR30:40": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR30:41": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR17:15": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR17:16": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR18:7": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR33:4": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:39": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:40": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:48": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR16:10": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:42": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:43": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR1:47": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR18:6": {
+    "status": "fixed",
+    "ref": "the commit 'Tests: check the real effect, restore what they change, and fail instead of passing on nothing'",
+    "note": null
+  },
+  "PR17:17": {
+    "status": "fixed",
+    "ref": "the commit 'Commit hook: check \"#\" lines too, and accept only real no-reply addresses'",
+    "note": null
+  },
+  "PR17:47": {
+    "status": "fixed",
+    "ref": "the commit 'Commit hook: check \"#\" lines too, and accept only real no-reply addresses'",
+    "note": null
+  },
+  "PR17:48": {
+    "status": "fixed",
+    "ref": "the commit 'Commit hook: check \"#\" lines too, and accept only real no-reply addresses'",
+    "note": null
+  },
+  "PR34:31": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:28": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:32": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:29": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:30": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:33": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:34": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR35:12": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR36:39": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:38": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR36:38": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR36:40": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR36:35": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:35": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:36": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:10": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR36:41": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:39": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:40": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:41": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:42": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR34:43": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR18:5": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR30:34": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR30:35": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR17:117": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR17:118": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR17:119": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR17:120": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
+  },
+  "PR18:15": {
+    "status": "fixed",
+    "ref": "the commit 'Measuring tools: no verdict without a trial, no wait without an end'",
+    "note": null
   }
 }

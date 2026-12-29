@@ -48,7 +48,8 @@ def test_real_update_from_an_older_pin(tmp_path, monkeypatch):
     now = manifest.load(path)
     assert now.sha256 == store.sha256_file(store.appimage_path("tool")) != "0" * 64
     assert now.published_at != "2020-01-01T00:00:00Z" and now.owner_id == real.owner_id
-    runner.prepare("tool", say=lambda *_: None)  # pin matches, tree matches
+    # pin matches, tree matches: an extraction here would be a repair of what the update left
+    runner.prepare("tool", say=lambda *_: None, extract=lambda *a, **k: pytest.fail("the updated app was extracted again"))
 
     c = Answers([])
     assert cli.main(["update", "tool"], console=c) == 0

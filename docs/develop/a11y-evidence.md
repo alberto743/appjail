@@ -67,7 +67,8 @@ destination, receive every message and own any name, and only the user may conne
 whole bus.
 
 The same hostile client (`tests/a11y/probe.py`: it tries what an app could try) ran in the jail twice, with a second app
-open and a stand-in screen reader that had registered a keystroke listener:
+open and a stand-in screen reader that had registered a keystroke listener. Both were running until the client had
+ended, in both runs (`run.sh` checks it; last measured on 2026-12-26, on the three systems):
 
 | Attempt | Raw bus socket | Behind the proxy (Flatpak's rules) |
 |---|---|---|
@@ -80,14 +81,15 @@ open and a stand-in screen reader that had registered a keystroke listener:
 | `Cache.GetItems` | answered | `AccessDenied` |
 | `eavesdrop=true` match | accepted | `AccessDenied` |
 | `BecomeMonitor` (a monitor sees every message of the bus) | accepted | `AccessDenied` |
-| `GetChildren` on every unique name on the bus | 1 of 3 answered (the registry) | 0 of 2 answered |
-| signals that reached the client | all broadcasts | the registry's `EventListenerRegistered` and `EventListenerDeregistered` only |
+| `GetChildren` on every unique name on the bus | 2 of 4 answered (the registry and the other app) | 0 of 2 answered |
+| signals that reached the client | all broadcasts | `NameOwnerChanged` (a connection comes or goes) and, when a listener registers or leaves, the registry's two `EventListener*` broadcasts |
 
 On the raw bus the client registered a keystroke listener, read the desktop's application list and the other app's tree
 (names of windows and controls), and became a monitor of every message. This is the reason the grant is refused today.
 
 Through the proxy none of those worked, and the app still did what a toolkit needs: the stand-in screen reader read the
-tree of the jailed app and received its `state-changed` and `property-change` events, for GTK 3 and for Qt 6.
+tree of the jailed app, for GTK 3 and for Qt 6, and received events: `state-changed` and `property-change` from GTK 3;
+from Qt 6 only the `state-changed` of the window closing, the one event that window sent.
 
 ## What still passes, and why (measured)
 
@@ -117,7 +119,7 @@ The tree seen by the stand-in with one of Flatpak's rules removed, for each tool
 | `--sloppy-names` | unchanged | unchanged |
 | `GetRegisteredEvents`, `GetKeystrokeListeners`, `GetDeviceEventListeners` | unchanged | unchanged |
 | `NotifyListenersSync` and `Async` | unchanged | unchanged |
-| `Socket.Unembed`, the two `EventListener*` broadcasts | unchanged | unchanged |
+| `Socket.Unembed`, `EventListenerRegistered`, `EventListenerDeregistered` (each alone) | unchanged | unchanged |
 | **`Socket.Embed`** | **tree empty** | **tree empty** |
 
 Only the app's registration, `Socket.Embed`, is needed for the window to appear. The other rules support what
@@ -145,7 +147,8 @@ Every section gave the same result as on Debian: both windows complete in the st
 the proxy the same calls answered and the same ones refused, and the fake key reached the stand-in's listener twice; on
 the raw bus every attempt succeeded; only `Socket.Embed` was needed; and the toolkits registered with `IsEnabled` false.
 One difference, on the raw bus only: `dbus-broker` refuses an `eavesdrop` match (`MatchRuleInvalid`) but accepts
-`BecomeMonitor`, so the bus can still be monitored whole there.
+`BecomeMonitor`, so the bus can still be monitored whole there. On Fedora the stand-in itself once crashed, in its own
+`libatspi`, when the Qt window closed; three repeats of that section ended normally.
 
 ## What is not known
 

@@ -30,7 +30,7 @@ from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path.home() / "appjail" / "src"))
-from appjail import jail, runner, runtimejail
+from appjail import jail, runner, runtimejail, seccomp
 
 RT = Path(f"/run/user/{os.getuid()}")
 SEEN = ("/usr/", "/lib/", "/lib64/", "/lib32/", "/bin/", "/sbin/", "/etc/", "/opt/", "/var/", "/srv/")
@@ -177,15 +177,15 @@ def parse_trace(path):
     execs, found, missing = set(), set(), set()
     global FAILED_EXECS, ALL_EXECS
     FAILED_EXECS, ALL_EXECS = set(), set()
-    pat = re.compile(r'^(?:\d+\s+)?(execve|execveat|openat|open|stat|newfstatat|statx|access|readlink)\((?:AT_FDCWD(?:<[^>]*>)?, |(\d+)<([^>]*)>, )?"([^"]+)".*\) = (-?\d+)(?: (\w+))?')
-    unfinished = re.compile(r'^(\d+)\s+(execve|execveat|openat|open|stat|newfstatat|statx|access|readlink)\((?:AT_FDCWD(?:<[^>]*>)?, |(\d+)<([^>]*)>, )?"([^"]+)".*<unfinished \.\.\.>')
+    pat = re.compile(r'^(?:\d+\s+)?(execve|execveat|openat|open|stat|newfstatat|statx|access|readlink)\((?:(?:AT_FDCWD|\d+)(?:<([^>]*)>)?, )?"([^"]+)".*\) = (-?\d+)(?: (\w+))?')
+    unfinished = re.compile(r'^(\d+)\s+(execve|execveat|openat|open|stat|newfstatat|statx|access|readlink)\((?:(?:AT_FDCWD|\d+)(?:<([^>]*)>)?, )?"([^"]+)".*<unfinished \.\.\.>')
     resumed = re.compile(r'^(\d+)\s+<\.\.\. (\w+) resumed>.*\) = (-?\d+)')
     pending = {}  # pid -> (call, path) of a call that strace printed in two halves (threads)
 
     outer = []  # the first exec is the harness's own bwrap, on the host; a bwrap the app runs later is the app's
 
     def record(call, name, rc, fd_dir=None):
-        p = os.path.join(fd_dir, name) if fd_dir and not name.startswith("/") else name  # -y names the directory fd
+        p = os.path.join(fd_dir, name) if fd_dir and not name.startswith("/") else name  # -y names the directory, the current one too
         if call.startswith("exec") and not outer:
             outer.append(p)
             return
@@ -203,12 +203,12 @@ def parse_trace(path):
                 FAILED_EXECS.add(p)
     for line in Path(path).read_text(errors="replace").splitlines():
         if (m := unfinished.match(line)):
-            pending[m.group(1)] = (m.group(2), m.group(5), m.group(4))
+            pending[m.group(1)] = (m.group(2), m.group(4), m.group(3))
         elif (m := resumed.match(line)):
             if (call := pending.pop(m.group(1), None)):
                 record(call[0], call[1], int(m.group(3)), call[2])
         elif (m := pat.match(line)):
-            record(m.group(1), m.group(4), int(m.group(5)), m.group(3))
+            record(m.group(1), m.group(3), int(m.group(4)), m.group(2))
     return execs, found, missing
 
 
@@ -242,33 +242,38 @@ def run_once(app, scenario, variant, workdir, allow=(), files=None):
     if app == "htop":
         env["TERM"] = "xterm"
     inner = [IMG, *args] if scenario != "probe" else args
-    argv = [jail.find_bwrap(), *runtimejail.runtime_args(root=root, home=home, etc_dir=etc, perms=perms,
-                                                          uid=os.getuid(), host_env=env, command=inner)]
-    trace = Path(workdir) / f"{app}-{scenario}-{variant}.trace"
-    strace = ["strace", "-f", "-y", "-qq", "-s", "120", "-o", str(trace), "-e",
-              "trace=execve,execveat,openat,open,stat,newfstatat,statx,access,readlink"]
-    t0 = time.time()
-    shown = ""
-    if mode and mode[0] == "pty":
-        master, slave = pty.openpty()
-        proc = subprocess.Popen([*strace, *argv], stdin=slave, stdout=slave, stderr=slave, close_fds=True, start_new_session=True)
-        os.close(slave)
-        shown = drive(master, mode[1], 8).decode("utf-8", "replace")
-        proc.kill()
-        proc.wait()
-        os.close(master)
-        rc = proc.returncode
-    else:
-        limit = mode[1] if mode else 40
-        proc = subprocess.Popen([*strace, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, start_new_session=True)
-        try:
-            shown, _ = proc.communicate(timeout=limit)
+    filter_fd = seccomp.open_fd(perms.userns, perms.devel)  # as `run` does: only the view may differ
+    try:
+        argv = [jail.find_bwrap(), *runtimejail.runtime_args(root=root, home=home, etc_dir=etc, perms=perms,
+                                                              uid=os.getuid(), host_env=env, command=inner,
+                                                              seccomp_fd=filter_fd)]
+        trace = Path(workdir) / f"{app}-{scenario}-{variant}.trace"
+        strace = ["strace", "-f", "-y", "-qq", "-s", "120", "-o", str(trace), "-e",
+                  "trace=execve,execveat,openat,open,stat,newfstatat,statx,access,readlink"]
+        t0 = time.time()
+        shown = ""
+        if mode and mode[0] == "pty":
+            master, slave = pty.openpty()
+            proc = subprocess.Popen([*strace, *argv], stdin=slave, stdout=slave, stderr=slave, pass_fds=(filter_fd,), start_new_session=True)
+            os.close(slave)
+            shown = drive(master, mode[1], 8).decode("utf-8", "replace")
+            proc.kill()
+            proc.wait()
+            os.close(master)
             rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, 9)
-            shown, _ = proc.communicate()
-            rc = "up" if mode else "hang"  # a window app still running when the time is up is a start that worked
+        else:
+            limit = mode[1] if mode else 40
+            proc = subprocess.Popen([*strace, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, pass_fds=(filter_fd,), start_new_session=True)
+            try:
+                shown, _ = proc.communicate(timeout=limit)
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, 9)
+                shown, _ = proc.communicate()
+                rc = "up" if mode else "hang"  # a window app still running when the time is up is a start that worked
+    finally:
+        os.close(filter_fd)
     execs, found, missing = parse_trace(trace)
     return {"app": app, "scenario": scenario, "variant": variant, "rc": rc, "seconds": round(time.time() - t0, 1),
             "text": ANSI.sub("", shown)[-1200:], "execs": sorted(execs), "failed_execs": sorted(FAILED_EXECS),

@@ -12,7 +12,6 @@ is `ok` (the text arrived), `failed` (it did not) or `untestable` (a window neve
 """
 
 import argparse
-import contextlib
 import json
 import signal
 import subprocess
@@ -187,7 +186,7 @@ def evaluate(key):
             restricted = None
             if probe.SECURITY_CONTEXT in full:
                 restricted = wayland.RestrictedSocket({"XDG_RUNTIME_DIR": str(session.rt), "WAYLAND_DISPLAY": display}, app_id="clipboard")
-                with contextlib.suppress(OSError, RunError), restricted as path:
+                with restricted as path:  # `run` does not start the app when this fails: neither does the trial (an error, below)
                     if path is not None:
                         app, result["app_socket"] = (Path(path).parent, Path(path).name), "restricted"
                     kproc, session.press = wtype_keyboard(session, session.rt, display)

@@ -46,7 +46,8 @@ def native(tmp_path_factory):
 
 
 @pytest.fixture(params=["python", "cpp"])
-def impl(request, native):
+def impl(request):
+    native = request.getfixturevalue("native") if request.param == "cpp" else None  # a failed build is not the Python proxy's
     if request.param == "cpp" and native is None:
         pytest.skip("no C++ compiler: the prototype is not built")
     return ws.command(request.param, native)
@@ -95,15 +96,19 @@ def registered(proxy, registry=2):
     return c, got
 
 
-def fds_of(n):
-    """n descriptors with distinct inodes (pipe ends): [(fd, inode)], the caller closes them."""
-    out = []
-    for _ in range(n // 2 + 1):
-        r, w = os.pipe()
-        out += [(r, os.fstat(r).st_ino), (w, os.fstat(w).st_ino)]
-    for fd, _ in out[n:]:
+@pytest.fixture
+def fds_of():
+    """fds_of(n): n descriptors, each of a file of its own (the two ends of a pipe have one inode, so a swapped pair would
+    not show): [(fd, inode)]. They are closed when the test ends, however it ends."""
+    opened = []
+
+    def make(n):
+        fds = [os.memfd_create("appjail-test") for _ in range(n)]
+        opened.extend(fds)
+        return [(fd, os.fstat(fd).st_ino) for fd in fds]
+    yield make
+    for fd in opened:
         os.close(fd)
-    return out[:n]
 
 
 def logged(proxy, text, timeout=3.0):
@@ -131,11 +136,10 @@ def latency(proxy, rounds=20):
 
 
 @pytest.mark.parametrize("seed", range(4))
-def test_requests_pass_byte_for_byte_cut_anywhere_with_their_fds_in_order(proxy, server, seed):
+def test_requests_pass_byte_for_byte_cut_anywhere_with_their_fds_in_order(proxy, server, fds_of, seed):
     rng = random.Random(seed)
     c = ws.Peer(proxy.path)
     sent = bytearray()
-    opened = []
     marks = []  # (end of the message in the stream, [inodes])
     preamble = ws.get_registry(2)
     c.send(preamble)
@@ -144,7 +148,6 @@ def test_requests_pass_byte_for_byte_cut_anywhere_with_their_fds_in_order(proxy,
         body = rng.randbytes(rng.randrange(0, 2048) // 4 * 4)
         data = wlproxy.message(SINK + rng.randrange(1000), rng.randrange(64), body)
         fds = fds_of(rng.choice((0, 0, 0, 1, 2, 3)))
-        opened += fds
         chunks = None if rng.random() < 0.5 else [rng.choice((1, 3, 7, 64, 500)) for _ in range(len(data))]
         c.send(data, [fd for fd, _ in fds], chunks)
         sent += data
@@ -163,21 +166,18 @@ def test_requests_pass_byte_for_byte_cut_anywhere_with_their_fds_in_order(proxy,
     # the read that brought each descriptor began before the end of its message (libwayland needs no more)
     assert all(pos < end for (pos, _), (end, _) in zip(arrived, expected, strict=True)), "a descriptor came after its message"
     c.close()
-    for fd, _ in opened:
-        os.close(fd)
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_events_pass_byte_for_byte_with_their_fds_in_order(proxy, server, seed):
+def test_events_pass_byte_for_byte_with_their_fds_in_order(proxy, server, fds_of, seed):
     rng = random.Random(seed)
     c, _ = registered(proxy)
-    expected, inodes, opened = [], [], []
+    expected, inodes = [], []
     for i in range(120):
         obj = CMD + rng.randrange(50)
         if rng.random() < 0.7:
             payload = rng.randbytes(rng.randrange(0, 1024) // 4 * 4)
             fds = fds_of(rng.choice((0, 1, 2, 4)))
-            opened += fds
             c.send(ws.echo(obj, len(fds), payload), [fd for fd, _ in fds])
             expected.append(wlproxy.message(obj, ws.ECHO, ws.u32(len(fds)) + payload))
             inodes += [ino for _, ino in fds]
@@ -202,11 +202,9 @@ def test_events_pass_byte_for_byte_with_their_fds_in_order(proxy, server, seed):
         ends += [pos] * n
     assert all(at < end for (at, _), end in zip(c.fds, ends, strict=True))
     c.close()
-    for fd, _ in opened:
-        os.close(fd)
 
 
-def test_a_message_of_the_largest_size_passes_whole_both_ways_with_the_most_fds(proxy, server):
+def test_a_message_of_the_largest_size_passes_whole_both_ways_with_the_most_fds(proxy, server, fds_of):
     c, _ = registered(proxy)
     fds = fds_of(wlproxy.MAX_FDS)
     payload = bytes(range(256)) * ((wlproxy.MAX_SIZE - 12) // 256) + bytes((wlproxy.MAX_SIZE - 12) % 256)
@@ -218,33 +216,27 @@ def test_a_message_of_the_largest_size_passes_whole_both_ways_with_the_most_fds(
     assert [wlproxy.message(o, op, b) for o, op, b in got if o == CMD] == [request]
     assert [os.fstat(fd).st_ino for _, fd in c.fds] == [ino for _, ino in fds]
     assert server.conn().received.endswith(request)
-    for fd, _ in fds:
-        os.close(fd)
     c.close()
 
 
-def test_one_descriptor_more_than_the_protocol_sends_at_once_closes_only_that_client(proxy):
+def test_one_descriptor_more_than_the_protocol_sends_at_once_closes_only_that_client(proxy, fds_of):
     bad, _ = registered(proxy)
     fds = fds_of(wlproxy.MAX_FDS + 1)
     bad.send(wlproxy.message(SINK, 0, b""), [fd for fd, _ in fds])
     _, ended = bad.closed(5)
     assert ended
     assert latency(proxy, 3) < 1.0
-    for fd, _ in fds:
-        os.close(fd)
     assert logged(proxy, "more file descriptors in one batch")
 
 
 @pytest.mark.parametrize("batches,closes", [(4, False), (5, True)])
-def test_descriptors_waiting_for_their_message_are_bounded(proxy, server, batches, closes):
+def test_descriptors_waiting_for_their_message_are_bounded(proxy, server, fds_of, batches, closes):
     """Each batch of 28 fds comes with a piece of one large message: the proxy holds them until the message is whole,
     up to 112; one batch more means no message carries them."""
     c, _ = registered(proxy)
     data = wlproxy.message(SINK, 1, bytes(4096))
-    opened = []
     for i in range(batches):
         fds = fds_of(wlproxy.MAX_FDS)
-        opened += fds
         c.send(data[i * 16:(i + 1) * 16], [fd for fd, _ in fds])
         time.sleep(0.05)  # one read per batch
     with contextlib.suppress(OSError):
@@ -256,8 +248,6 @@ def test_descriptors_waiting_for_their_message_are_bounded(proxy, server, batche
         assert c.roundtrip() is not None
         assert sum(len(inos) for _pos, inos in server.conn().fd_marks) == batches * wlproxy.MAX_FDS
         assert server.conn().received.endswith(data + ws.sync(0x00FFFF00))
-    for fd, _ in opened:
-        os.close(fd)
     c.close()
 
 
@@ -406,19 +396,19 @@ def test_a_compositor_that_does_not_read_holds_back_only_its_own_pair_with_bound
     c.close()
 
 
-def test_descriptors_waiting_for_a_compositor_that_does_not_read_are_bounded(proxy, server):
+def test_descriptors_waiting_for_a_compositor_that_does_not_read_are_bounded(proxy, server, fds_of):
     """Each is open in the proxy until it is sent: without a bound a client could use up the proxy's descriptors."""
     c, _ = registered(proxy)
     c.send(ws.pause(CMD, 3000))
     base = proxy.open_fds()
     count = 3000
-    r, w = os.pipe()
+    fd = fds_of(1)[0][0]
     c.sock.settimeout(30)
 
     def send_all():
         with contextlib.suppress(OSError):
             for _ in range(count):
-                c.send(wlproxy.message(SINK, 0), (r,))
+                c.send(wlproxy.message(SINK, 0), (fd,))
     sender = threading.Thread(target=send_all, daemon=True)
     sender.start()
     time.sleep(1.5)
@@ -429,15 +419,13 @@ def test_descriptors_waiting_for_a_compositor_that_does_not_read_are_bounded(pro
     conn = server.conn(0)
     assert server.wait(lambda: sum(len(inodes) for _pos, inodes in conn.fd_marks) >= count, timeout=30)
     assert proxy.open_fds() - base <= 8
-    os.close(r)
-    os.close(w)
     c.close()
 
 
 def test_a_client_that_writes_a_message_at_a_time_to_a_stalled_compositor_costs_little_memory(proxy, server):
     c, _ = registered(proxy)
     c.send(ws.pause(CMD, 6000))
-    base = proxy.status("VmRSS")
+    base = proxy.status("VmHWM")
     message = wlproxy.message(SINK, 0)  # 8 bytes: the least a message is
     count = 300000
     c.sock.settimeout(60)
@@ -449,7 +437,7 @@ def test_a_client_that_writes_a_message_at_a_time_to_a_stalled_compositor_costs_
     sender = threading.Thread(target=send_all, daemon=True)
     sender.start()
     sender.join(60)
-    grown = proxy.status("VmRSS") - base
+    grown = proxy.status("VmHWM") - base  # the peak: the queue may have drained by now
     assert grown < 16 * 1024, f"the proxy grew by {grown} KiB to queue {count * 8 // 1024} KiB"
     conn = server.conn(0)
     assert server.wait(lambda: conn.count >= count * 8 + len(ws.pause(CMD, 0)) + 12, timeout=30)
@@ -482,8 +470,10 @@ def test_a_proxy_out_of_descriptors_refuses_connections_and_serves_again_when_so
 @pytest.mark.parametrize("how", ["hang up", "post an error"])
 def test_a_compositor_ending_a_pair_whose_client_does_not_read_stalls_no_one(proxy, how):
     slow, _ = registered(proxy)
-    slow.send(ws.flood(CMD, 4096, 4096) + (ws.hangup(CMD) if how == "hang up" else ws.post_error(CMD)))
-    time.sleep(0.5)
+    slow.send(ws.flood(CMD, 4096, 4096))
+    time.sleep(0.5)  # the events wait in the proxy: a server that hangs up drops what it has not sent
+    slow.send(ws.hangup(CMD) if how == "hang up" else ws.post_error(CMD))
+    time.sleep(0.2)
     assert latency(proxy, 30) < 0.5, "the proxy waited for a client that does not read"
     _, ended = slow.closed(20)
     assert ended, "the client of a closed pair was never closed"
@@ -513,7 +503,7 @@ def test_a_client_refused_while_its_events_wait_unread_stalls_no_one(proxy):
     time.sleep(0.5)
     slow.send(ws.bind(2, 4, "zwlr_screencopy_manager_v1", 1, 40))
     time.sleep(0.2)
-    assert latency(proxy, 30) < 0.5, "the proxy waited for a refused client that does not read"
+    assert latency(proxy, 3) < 0.5, "the proxy waited for a refused client that does not read"  # three: all of them within CLOSE_GRACE
     got, ended = slow.closed(20)  # read within the grace: the events queued before, then the error, then the end
     assert ended
     assert got[-1][:2] == (1, wlproxy.DISPLAY_ERROR)
@@ -600,7 +590,7 @@ def test_many_clients_at_once_each_get_exactly_their_own_bytes_and_a_bad_one_end
         with ws.Peer(proxy.path, timeout=10) as c:
             c.send(ws.get_registry(2))
             c.roundtrip()
-            kind = i % 4
+            kind = i // 6 % 4  # i is a multiple of 6: each kind twice
             if kind == 0:
                 c.send(struct.pack("=II", 5, 6 << 16))  # a size below 8
             elif kind == 1:
@@ -699,8 +689,9 @@ def outcome(command, short_dir, sessions):
                     c.send(ws.sync(0x00FFFF00))
                 got = c.until(lambda m: any(o == 0x00FFFF00 for o, _op, _b in m), timeout=2)
                 if got is None:  # closed, or waiting for the rest of a message that never comes
+                    first = c.last  # closed() starts it again
                     rest, _ = c.closed(0.5)
-                    got = c.last + rest
+                    got = first + rest
                 ended = c.eof
                 events = [(o, op, b) for o, op, b in got if o != 0x00FFFF00]
                 conn = server.conn(i)
@@ -734,7 +725,7 @@ def test_both_implementations_end_fuzzed_sessions_over_sockets_alike(native, sho
 
 
 @integration
-def test_in_its_jail_each_implementation_filters_passes_and_refuses_alike(impl, short_dir):
+def test_in_its_jail_each_implementation_filters_passes_and_refuses_alike(impl, short_dir, fds_of):
     program = None if impl[0] == ws.command("python")[0] else impl[0]
     rt = short_dir / "rt"
     rt.mkdir(mode=0o700)
@@ -754,7 +745,35 @@ def test_in_its_jail_each_implementation_filters_passes_and_refuses_alike(impl, 
         c.send(ws.bind(2, 4, "zwlr_screencopy_manager_v1", 1, 40))
         got, ended = c.closed(5)
         assert ended and ws.display_error(got) == (2, 0, "appjail: invalid global 4")
-        for fd, _ in fds:
-            os.close(fd)
         c.close()
     assert any("did not show it" in w for w in warnings)
+
+
+# -- the synthetic server itself ---------------------------------------------------------------------------------------------
+
+
+def test_the_server_outlives_a_request_it_cannot_read_and_closes_only_that_client(server):
+    with ws.Peer(server.path) as bad, ws.Peer(server.path) as good:
+        bad.send(wlproxy.message(1, wlproxy.DISPLAY_SYNC, b""))  # no callback id
+        assert bad.closed(5)[1]
+        assert good.roundtrip() is not None
+
+
+def test_a_pause_holds_what_came_with_it_and_always_ends(server):
+    for _ in range(20):  # one of 0 ms is over before the server waits: it once slept for good
+        with ws.Peer(server.path, timeout=5) as c:
+            c.send(ws.pause(CMD, 0))
+            assert c.roundtrip() is not None
+    with ws.Peer(server.path, timeout=5) as c:
+        c.send(ws.pause(CMD, 400) + ws.echo(CMD, 0, b"held"))  # one read
+        assert not c.read(0.2)
+        assert c.until(lambda m: any(o == CMD for o, _op, _b in m)) is not None
+
+
+def test_a_proxy_that_does_not_start_leaves_nothing_behind(server, short_dir):
+    before = len(os.listdir("/proc/self/fd"))
+    proxy = ws.ProxyProcess(["/bin/false"], server.path, short_dir)
+    with pytest.raises(RuntimeError, match="did not start"):
+        proxy.__enter__()
+    assert proxy.proc.returncode == 1 and not proxy.path.exists()
+    assert len(os.listdir("/proc/self/fd")) == before

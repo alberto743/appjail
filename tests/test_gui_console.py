@@ -169,13 +169,18 @@ def test_run_command_invalid_arguments_do_not_kill_the_thread(h, capsys):
 def test_prompting_command_through_the_bridge(h):
     h.add()
     events = queue.Queue()
-    t = worker.run_command(["remove", "app"], events)
-    kind, req = events.get(timeout=10)  # the first "out" lines come first
-    while kind == "out":
-        kind, req = events.get(timeout=10)
-    assert kind == "ask" and req.kind == "confirm" and req.default is False
-    req.reply(False)
-    t.join(timeout=10)
+    gone = threading.Event()
+    t = worker.run_command(["remove", "app"], events, gone)
+    try:
+        kind, req = events.get(timeout=10)  # the first "out" lines come first
+        while kind == "out":
+            kind, req = events.get(timeout=10)
+        assert kind == "ask" and req.kind == "confirm" and req.default is False
+        req.reply(False)
+    finally:
+        gone.set()  # a failed check above must not leave the worker, which is no daemon, waiting for an answer
+        t.join(timeout=10)
+    assert not t.is_alive()
     assert events.get(timeout=5)[0] == "out"  # "canceled"
     assert apps.rows()[0][0] == "app"
 
@@ -225,3 +230,12 @@ def test_portal_grants_reports_unreachable_store(h):
     h.add()
     header, grants = apps.portal_grants("app", {})
     assert "none beyond the defaults" in header[0] and "unavailable" in header[1] and grants == []
+
+
+def test_portal_grants_lists_documents_also_without_a_readable_manifest(h, monkeypatch):
+    from appjail import portal, store
+    h.add()
+    store.manifest_path("app").write_text("not TOML")
+    monkeypatch.setattr(portal, "granted_documents", lambda app, env: {"abc": ["read"]})
+    header, grants = apps.portal_grants("app", {})
+    assert "unreadable manifest" in header[0] and [d for d, _ in grants] == ["abc"]  # they can still be revoked one by one

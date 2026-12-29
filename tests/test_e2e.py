@@ -27,13 +27,15 @@ pytestmark = pytest.mark.skipif(
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory):
     base = tmp_path_factory.mktemp("e2e")
-    os.environ["APPJAIL_DATA_DIR"] = str(base / "data")
-    os.environ["APPJAIL_CONFIG_DIR"] = str(base / "config")
-    console = Answers(["2", "y"])  # the second AppImage of the release is the GUI one; confirm the download
-    assert cli.main(["add", "skyjake/lagrange", "--name", "lagrange", "--allow", "full_wayland"], console=console) == 0, console.lines
-    yield console
-    shutil.rmtree(base, ignore_errors=True)
-    del os.environ["APPJAIL_DATA_DIR"], os.environ["APPJAIL_CONFIG_DIR"]
+    with pytest.MonkeyPatch.context() as env:  # undone also when the installation fails
+        env.setenv("APPJAIL_DATA_DIR", str(base / "data"))
+        env.setenv("APPJAIL_CONFIG_DIR", str(base / "config"))
+        try:
+            console = Answers(["2", "y"])  # the second AppImage of the release is the GUI one; confirm the download
+            assert cli.main(["add", "skyjake/lagrange", "--name", "lagrange", "--allow", "full_wayland"], console=console) == 0, console.lines
+            yield console
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
 
 
 def test_add_pins_digest_and_extracts(installed):
@@ -202,9 +204,14 @@ def test_a_file_opened_through_the_menu_entry_reaches_the_jail(installed, tmp_pa
                     pass
     
 
-# keep last: it damages the stored image
 def test_tampered_image_is_refused(installed):
-    with open(store.appimage_path("lagrange"), "ab") as f:
+    image = store.appimage_path("lagrange")
+    size = image.stat().st_size
+    with open(image, "ab") as f:
         f.write(b"x")
-    with pytest.raises(runner.RunError, match="pinned sha256"):
-        runner.prepare("lagrange", say=lambda *_: None)
+    try:
+        with pytest.raises(runner.RunError, match="pinned sha256"):
+            runner.prepare("lagrange", say=lambda *_: None)
+    finally:
+        os.truncate(image, size)  # the image is shared by the tests of this module
+    runner.prepare("lagrange", say=lambda *_: None)

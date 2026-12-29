@@ -75,12 +75,13 @@ def findings(target, latest):
         if rel is None or have is None or key(rel["name"]) <= key(have):
             continue
         name = clean(rel["name"])
-        title = f"platforms: {label} {name} is out (the project targets {clean(have)})"
+        title = f"platforms: {label} {name} is out"  # what a later run recognizes: nothing in it may change meanwhile
         text = (f"endoflife.date lists {label} {name} (released {clean(rel.get('releaseDate'))}); "
                 f"the project targets {clean(have)}.\n\n"
-                "Moving is a decision, not automatic. If you take it: the guest image in `tests/vm/guest.sh`, the runner "
-                "image (`ubuntu-latest` moves on its own; pin `ubuntu-NN.04` until the project is ready) and the supported systems in `docs/`, `README.md`, `SECURITY.md` and `CLAUDE.md`, then the suite "
-                "on every guest.\n"
+                "Moving is a decision, not automatic. If you take it: the guest image in `tests/vm/guest.sh` and the "
+                "supported systems in `docs/`, `README.md`, `SECURITY.md` and `CLAUDE.md`, then the suite on every guest. "
+                "The workflows keep `ubuntu-latest`, which moves on its own: a failure after it moves is a change to "
+                "handle, not a reason to pin the runner.\n"
                 "Close this issue to decline; it is not opened again for the same release.")
         out.append((title, text))
     return out
@@ -99,6 +100,12 @@ def gh(*cmd):
     return subprocess.run(("gh",) + cmd, check=True, text=True, capture_output=True).stdout
 
 
+def reported(title):
+    """The titles of the issues, open and closed, that GitHub finds for this one: however many issues came after it."""
+    return {i["title"] for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "100", "--json", "title",
+                                              "--search", f'in:title "{title}"'))}
+
+
 def main():
     today = datetime.date.today().isoformat()
     root = Path(__file__).resolve().parents[2]
@@ -111,10 +118,9 @@ def main():
     if not found:
         print("up to date")
         return
-    known = {i["title"] for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "200", "--json", "title"))}
     gh("label", "create", LABEL, "--description", "A supported system has a new release", "--force")
     for title, text in found:
-        if title in known:
+        if title in reported(title):
             print(f"already reported: {title}")
             continue
         gh("issue", "create", "--label", LABEL, "--title", title, "--body", text)

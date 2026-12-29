@@ -972,7 +972,8 @@ sys.exit(runner._run_app(argv))
 
 
 def _alive(marker):
-    return subprocess.run(["pgrep", "-f", f"sleep {marker}$"], capture_output=True).returncode == 0
+    # the app itself, not bwrap or pasta, whose command lines end the same way
+    return subprocess.run(["pgrep", "-f", f"^sleep {marker}$"], capture_output=True).returncode == 0
 
 
 @integration
@@ -1151,13 +1152,16 @@ CLIPBOARD = QUIET | {"ext_data_control_manager_v1"}  # what KWin's restricted so
 
 def launch_windowed(sandbox, runtime, restricted, offered, verbose=False, unfiltered=False, **perms):
     """(exit code, argvs run, lines said, proxies started as (upstream, full))."""
+    proxied = f"{runtime}/proxied"  # not the compositor's own socket: a launch that passed that one on would show
+    if not os.path.exists(proxied):
+        socket.socket(socket.AF_UNIX).bind(proxied)
     install(sandbox, **perms)
     ran, says, proxies = [], [], []
 
     @contextlib.contextmanager
     def proxy(upstream, runtime_dir, full=False, warn=None, debug=None):
         proxies.append((upstream, full))
-        yield upstream
+        yield proxied
 
     code = None
     try:
@@ -1179,6 +1183,7 @@ def test_every_windowed_app_runs_through_the_proxy_which_hides_what_it_may_not_h
         code, ran, says, proxies = launch_windowed(sandbox, runtime, restricted, offered)
         assert code == 0 and len(ran) == 1 and not any("Wayland" in s or "full_wayland" in s for s in says)
         assert proxies == [(str(upstream), False)]
+        assert (f"{runtime}/proxied", f"/run/user/{os.getuid()}/wayland-0") in pairs(ran[0], "--ro-bind")  # the app gets the proxy's
 
 
 def test_verbose_names_the_hidden_globals(sandbox, runtime):

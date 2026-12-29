@@ -30,7 +30,8 @@ def test_atomic_write_leaves_the_old_file_and_no_temp_on_failure(tmp_path, monke
 
 
 def test_make_private_gives_every_new_directory_mode_0700(tmp_path):
-    (tmp_path / "keep").mkdir(mode=0o755)
+    (tmp_path / "keep").mkdir()
+    (tmp_path / "keep").chmod(0o755)  # mkdir's mode is cut by the umask
     store.make_private(tmp_path / "keep" / "a" / "b")
     store.make_private(tmp_path / "keep" / "a" / "b")  # already there: nothing to do
     assert oct((tmp_path / "keep").stat().st_mode & 0o777) == "0o755"

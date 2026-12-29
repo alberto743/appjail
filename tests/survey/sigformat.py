@@ -4,9 +4,10 @@
 """Say which format the signature assets of the repositories found by signatures.py are in.
 
 Not a test: run it by hand in a test guest, never on the host (it uses the network). Give it the JSON files that
-`signatures.py --json` wrote; for each repository with a signature asset it asks the API for the latest releases (one
-request each, from the 60 an hour) and downloads the signature files only when they are small (at most 4 KiB), never
-an AppImage. A file is read as data and classified by its first bytes, never run or parsed further:
+`signatures.py --json` wrote; for each repository with a signature asset it asks the API for the release that survey
+looked at (one request each, from the 60 an hour, or the 5000 of a token in GITHUB_TOKEN) and downloads the signature
+files only when they are small (at most 4 KiB), never an AppImage. A file is read as data and classified by its first
+bytes, never run or parsed further:
 
     armored GPG     starts with `-----BEGIN PGP SIGNATURE-----`
     minisign        starts with `untrusted comment:`, or is its base64 (what the Tauri updater publishes)
@@ -19,19 +20,16 @@ an AppImage. A file is read as data and classified by its first bytes, never run
 import base64
 import binascii
 import json
-import re
 import sys
 import urllib.request
 
-API = "https://api.github.com"
-SIG = re.compile(r"\.(asc|sig|minisig|gpg|sign)$", re.IGNORECASE)
+from signatures import API, SIG, UNSAFE, request
+
 MAX_SIZE = 4096
-UNSAFE = re.compile(r"[^\x20-\x7e]")
 
 
 def get(url, raw=False):
-    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "survey"})
-    with urllib.request.urlopen(request, timeout=30) as reply:
+    with urllib.request.urlopen(request(url), timeout=30) as reply:
         return reply.read(MAX_SIZE + 1) if raw else json.load(reply)
 
 
@@ -58,34 +56,34 @@ def classify(data):
 
 
 def main():
-    repos = set()
+    repos = {}
     for path in sys.argv[1:]:
         with open(path) as f:
-            repos |= {repo for repo, row in json.load(f).items() if row.get("sig_any")}
+            repos |= {repo: row.get("release_id") for repo, row in json.load(f).items() if row.get("sig_any")}
     counts = {}
-    for repo in sorted(repos):
-        try:
-            releases = [r for r in get(f"{API}/repos/{repo}/releases?per_page=5") if not r.get("draft")]
-        except OSError as e:
-            print(f"{repo}: {e}")
+    for repo, release in sorted(repos.items()):
+        if not release:
+            print(f"{repo}: the survey names no release: run signatures.py again")
             continue
-        found = False
-        for release in releases:
-            assets = [a for a in release.get("assets", []) if SIG.search(a.get("name", "")) and a.get("size", 0) <= MAX_SIZE]
-            if not assets:
-                continue
-            for asset in assets[:2]:
+        try:
+            assets = get(f"{API}/repos/{repo}/releases/{release}").get("assets", [])
+        except (OSError, ValueError, AttributeError) as e:
+            print(f"{repo}: {UNSAFE.sub('?', str(e))}")
+            continue
+        signatures = [a for a in assets if SIG.search(a.get("name", ""))]
+        for asset in signatures:
+            if asset.get("size", 0) > MAX_SIZE:
+                kind = "too large to read"
+            else:
                 try:
                     kind = classify(get(asset["browser_download_url"], raw=True))
                 except OSError as e:
                     kind = f"error {e}"
-                print(f"{repo}: {UNSAFE.sub('?', asset['name'])}: {kind}")
-                key = kind.split(":")[0]
-                counts[key] = counts.get(key, 0) + 1
-            found = True
-            break
-        if not found:
-            print(f"{repo}: no small signature asset in the latest releases")
+            print(f"{repo}: {UNSAFE.sub('?', asset['name'])}: {kind}")
+            key = kind.split(":")[0]
+            counts[key] = counts.get(key, 0) + 1
+        if not signatures:
+            print(f"{repo}: the release has no signature asset any more")
     print(counts)
 
 

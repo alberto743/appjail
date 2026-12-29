@@ -39,11 +39,11 @@ version control.
 - **Strict schema.** An unknown key, a wrong type, a control character, a malformed hash, URL or date, or a name that
   does not match the file name makes the manifest invalid; appjail refuses to use it rather than guess. Keys that do not
   belong to the source's kind (an owner id on a URL app) are refused too.
-- **A grant refused later stays removable.** A folder, a D-Bus name, a portal interface or a URL scheme that an
-  earlier appjail accepted may be refused by a later one. The manifest still loads for the commands that show or
-  remove grants (`perms`, `list`, `remove`, the window): `perms` names each such grant and the `--rm-...`
-  option that removes it. A launch, an update and any other save refuse it, so the app does not start until it is
-  removed.
+- **A grant refused later stays removable.** A folder, a D-Bus name, a portal interface, a URL scheme or a variable of
+  `[env]` that an earlier appjail accepted may be refused by a later one. The manifest still loads for the commands that
+  show or remove grants (`perms`, `list`, `remove`, the window): `perms` names each such entry and the option that
+  removes it (`--rm-...`, `--unset-env`). A launch, an update and any other save refuse it, so the app does not start
+  until it is removed.
 - **Permissions default to denied.** A missing switch or list in `[permissions]` means no; the writer always records the
   main switches explicitly, so a manifest shows what was decided. The other keys have defaults of their own: a missing
   `display` means `wayland` (the window every app gets), a missing `audio_mode` `pipewire`, a missing limit no limit.
@@ -71,8 +71,8 @@ You may edit a manifest by hand; the next command reads it with the same checks,
 
 - The manifest sits where any process of yours can write. The history detects a change appjail did not make; it does
   not prevent it, and a process that also rewrites the history repository is not detected.
-- The history is best effort: without `git`, or when the configuration directory is inside another repository, there is
-  none, and `run` cannot tell that a manifest changed.
+- The history is best effort: without `git`, or when the configuration directory has no repository of its own and is
+  inside another one, there is none, and `run` cannot tell that a manifest changed.
 
 ## References
 

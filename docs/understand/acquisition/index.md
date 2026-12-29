@@ -61,7 +61,8 @@ type to the files on your disk.
   <text class="aq-s" x="280" y="450">solid: appjail itself, which never runs code from the download</text>
 </svg>
 <figcaption><code>appjail add owner/repo</code>. A failed check deletes what was downloaded and writes nothing, except in
-step 6: an attestation that is missing or does not verify lowers the evidence tier, with a warning.</figcaption>
+step 6: an attestation that is missing or does not verify lowers the evidence tier; one that does not verify also gives a
+warning.</figcaption>
 </figure>
 
 For an app added from a URL the first two steps are replaced by the URL you give, and from a file by the file you

@@ -75,7 +75,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("ETag", etag)
         self.send_header("Last-Modified", MODIFIED)
-        self.send_header("Content-Length", str(self.lie_length if self.lie_length is not None else len(body)))
+        if self.lie_length is not False:  # False: no such header
+            self.send_header("Content-Length", str(self.lie_length if self.lie_length is not None else len(body)))
         for k, v in extra.items():
             self.send_header(k, v)
         self.end_headers()
@@ -125,8 +126,9 @@ def test_download_any_cap_is_enforced(server, tmp_path):
 
 def test_download_any_cap_without_content_length(server, tmp_path):
     Handler.protocol_version = "HTTP/1.0"
+    Handler.lie_length = False
     try:
-        with pytest.raises(ValueError, match="limit"):
+        with pytest.raises(ValueError, match="exceeds the limit"):
             fetcher.download_any(server + "/file", str(tmp_path / "f"), 1000)
     finally:
         Handler.protocol_version = "HTTP/1.1"
@@ -360,6 +362,23 @@ def test_a_name_that_does_not_resolve_cannot_connect(monkeypatch):
     conn = fetcher.pinned_connection(fetcher.http.client.HTTPConnection, refuse_private=True)("nowhere.invalid", 80)
     with pytest.raises(OSError, match="resolve"):
         conn.connect()
+
+
+@pytest.mark.parametrize("use", [lambda url, tmp: fetcher.check(url), lambda url, tmp: fetcher.download_any(url, str(tmp / "f"), 10 ** 7)],
+                         ids=["check", "download_any"])
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_check_and_download_connect_only_through_the_pinned_handlers(monkeypatch, tmp_path, use, scheme):
+    """Public when the URL is judged, private when the connection is made: only the pinned connection can see the second."""
+    import ipaddress
+    answers = []
+
+    def rebinding(host):
+        answers.append(host)
+        return {ipaddress.ip_address("93.184.215.14" if len(answers) == 1 else "192.168.1.5")}
+    monkeypatch.setattr(fetcher, "_addresses", rebinding)
+    monkeypatch.setattr(fetcher.socket, "create_connection", lambda address, *a, **k: pytest.fail(f"connected to {address}"))
+    with pytest.raises(OSError, match=fetcher.PRIVATE_REFUSED):
+        use(f"{scheme}://rebind.example/app", tmp_path)
 
 
 def test_the_openers_of_check_and_download_use_the_pinned_handlers():

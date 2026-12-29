@@ -332,7 +332,8 @@ and is unaffected by hiding data-control. What the KWin refusal prevents is an a
 
 ## Results: the filtering proxy on these compositors
 
-*(2026-12-05 and 06; raw data `proxy-*.json` from `tests/compositors/proxy.py` and `proxy-synth-*.json` from
+*(2026-12-05 and 06, `proxy.py` on Debian 13 again on 2026-12-29; raw data `proxy-*.json` from
+`tests/compositors/proxy.py` and `proxy-synth-*.json` from
 `tests/compositors/synth.py`; the tables come from `tests/compositors/proxy_report.py`.)*
 
 The [filtering proxy](../decisions/desktop/wayland-proxy.md) sits in front of the socket an app would get (the
@@ -348,8 +349,11 @@ What each column says:
 - **Passes:** the registry matches, and weston-simple-shm, a GTK 3 window, a Qt 6 window and a rootless Xwayland work
   through it (a client that fails straight on the same socket is not held against the proxy: Cage and Wayfire keep
   `xwayland_shell_v1` for their own Xwayland); a bind to the real name of a hidden global ends only that connection with
-  a protocol error; capture (`grim`) and typing (`wtype`) fail. It does not judge the columns after it: focus, the
-  clipboard fallback, the synthetic clients and the round trips are reported on their own.
+  a protocol error; capture (`grim`) and typing (`wtype`) fail. Where focus was tried, no window may steal it. The
+  clipboard fallback, the synthetic clients and the round trips are not judged here: they are reported on their own.
+  Each risky check has a compositor of its own, and "–" means that one could not be made. The Debian 13 rows were
+  measured that way on 2026-12-29. In the older runs on Ubuntu, Muffin and Cinnamon had ended before `wayland-info` and,
+  for C++, before the attacks: they say nothing there.
 - **Guessed bind:** that error, where the compositor has a hidden global to guess.
 - **Focus:** two windows of one client on `gtk_shell1`'s compositors, one of them trying to take the keyboard focus
   from the other with `present` (timestamp 0 and the current time) and with `notify_launch` plus `request_focus`.
@@ -357,7 +361,7 @@ What each column says:
   the proxy it **keeps** it on both implementations. This closes the accepted limit of the earlier tables.
 - **Attacks that worked:** `clipboard` on Cage, KWin and Plasma (and Cinnamon on Fedora) is `wl-paste`'s fallback, a
   window that takes the keyboard focus, the ordinary path to the clipboard, not the proxy's to stop: data-control is not
-  visible there.
+  visible there. "Untested": no other client could fill the clipboard, for instance on a seat without a keyboard.
 - **Synthetic clients as straight:** four clients at once draw 40 frames each into shm buffers of a memfd pool (file
   descriptors), a `gtk_surface1` id released and reused for a `wl_surface` (its `frame` has the opcode of `present`)
   still gets frames, the compositor's own protocol error arrives unchanged, 4 KiB messages pass, 24 connections open
@@ -368,18 +372,18 @@ What each column says:
 
 | Compositor | Hidden | Capped | Passes (Python / C++) | Guessed bind | Focus: straight → proxied | Attacks that worked | Synthetic clients as straight | Sync round trip µs: straight / Python / C++ |
 |---|---:|---:|---|---|---|---|---|---|
-| weston | 3 | 0 | yes / yes | yes | – | none | yes | 19.1 / 42.8 / 33.1 |
+| weston | 3 | 0 | yes / yes | yes | – | clipboard untested | yes | 19.1 / 42.8 / 33.1 |
 | sway | 0 | 0 | yes / yes | – | – | none | yes | 19.0 / 43.1 / 32.3 |
 | labwc | 0 | 0 | yes / yes | – | – | none | yes | 18.7 / 42.3 / 32.2 |
 | wayfire | 11 | 0 | yes / yes | yes | taken → kept | none | yes (no frames even straight) | 19.2 / 42.8 / 32.5 |
-| cage | 6 | 0 | yes / yes | yes | – | clipboard | yes | 18.9 / 42.4 / 32.2 |
+| cage | 6 | 0 | yes / yes | yes | – | clipboard untested | yes | 18.9 / 42.4 / 32.2 |
 | hyprland | 0 | 0 | yes / yes | – | – | none | yes (no frames even straight) | 18.7 / 43.3 / 32.3 |
-| kwin | 9 | 0 | yes / yes | yes | – | clipboard | yes | 20.7 / 44.7 / 34.6 |
-| mutter | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 21.3 / 45.8 / 35.0 |
-| gnome-shell | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 24.5 / 48.1 / 38.3 |
-| muffin | 0 | 0 | yes / yes | – | taken → kept | none | yes | 21.5 / 45.8 / 35.1 |
+| kwin | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.7 / 44.7 / 34.6 |
+| mutter | 1 | 0 | yes / yes | yes | taken → kept | clipboard untested | yes | 21.3 / 45.8 / 35.0 |
+| gnome-shell | 1 | 0 | yes / yes | yes | taken → kept | clipboard untested | yes | 24.5 / 48.1 / 38.3 |
+| muffin | 0 | 0 | yes / yes | – | taken → kept | clipboard untested | yes | 21.5 / 45.8 / 35.1 |
 | cinnamon | 0 | 0 | yes / yes | – | taken → kept | none | yes | 23.7 / 48.5 / 38.8 |
-| plasmashell | 9 | 0 | yes / yes | yes | – | clipboard | yes | 20.9 / 44.2 / 34.2 |
+| plasmashell | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.9 / 44.2 / 34.2 |
 
 **Ubuntu 26.04**
 
@@ -390,12 +394,12 @@ What each column says:
 | labwc | 0 | 0 | yes / yes | – | – | none | yes | 18.8 / 42.4 / 31.9 |
 | wayfire | 12 | 0 | yes / yes | yes | taken → kept | none | yes | 18.6 / 41.9 / 32.2 |
 | cage | 6 | 0 | yes / yes | yes | – | clipboard | yes | 24.3 / 42.2 / 32.1 |
-| hyprland | 3 | 0 | yes / yes | yes | – | none | compositor broken even straight | 18.7 / 42.5 / – |
+| hyprland | 3 | 0 | yes / – | yes | – | none | yes (no frames even straight); C++: the session ended early | 18.7 / 42.5 / – |
 | kwin | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.2 / 43.9 / 34.5 |
 | mutter | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 21.2 / 45.3 / 34.8 |
 | gnome-shell | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 24.3 / 48.9 / 37.9 |
-| muffin | 0 | 0 | yes / yes | – | taken → kept | none | yes | 21.6 / 45.5 / 35.3 |
-| cinnamon | 0 | 0 | yes / yes | – | taken → kept | none | yes | 23.7 / 49.1 / 38.6 |
+| muffin | 0 | 0 | – / – | – | taken → kept | none | yes | 21.6 / 45.5 / 35.3 |
+| cinnamon | 0 | 0 | – / – | – | taken → kept | none | yes | 23.7 / 49.1 / 38.6 |
 | plasmashell | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.3 / 44.6 / 33.6 |
 
 **Fedora 45** (Hyprland and Muffin are not packaged there)
@@ -424,7 +428,7 @@ What the runs found besides:
   run on it. Hyprland 0.55.2 (Debian 13) does neither of those; its headless frame callbacks do not come either, as on
   Wayfire 0.9, to any client.
 - **Muffin and Cinnamon end when `wl-copy` or `wl-paste` connects** (a floating-point exception in Muffin 6.4, as
-  measured before), which is why `proxy.py` runs that check last.
+  measured before), which is why `proxy.py` runs that check on a compositor of its own.
 - **The proxy adds about 13 µs (C++) or 24 µs (Python) to a round trip** on Debian and Ubuntu, from 19–25 µs
   straight. The proxy's CPU for a whole session of the synthetic clients (1050 round trips, 160 frames, 400 regions, 24
   connections) was 0.02–0.08 s in C++ and 0.05–0.16 s in Python.
@@ -676,7 +680,7 @@ On a machine with qemu/KVM (see `CLAUDE.md`, Testing environment), for each of `
 ```sh
 GUEST=<distro>-compositors tests/vm/create.sh      # reuses the base image; the first creation of that image downloads it
 GUEST=<distro>-compositors tests/vm/start.sh
-until GUEST=<distro>-compositors tests/vm/ssh.sh true; do sleep 2; done     # the guest takes a while to answer
+GUEST=<distro>-compositors timeout 600 sh -c 'until tests/vm/ssh.sh true; do sleep 2; done' || echo 'no answer: stop here'  # it takes a while
 GUEST=<distro>-compositors tests/vm/ssh.sh 'sudo cloud-init status --wait'
 GUEST=<distro>-compositors tests/vm/provision.sh   # installs the compositors (several hundred packages) and reboots
 GUEST=<distro>-compositors tests/vm/sync.sh

@@ -159,13 +159,22 @@ ENV_REFUSED_HOOKS = ("BASH_ENV", "ENV", "NODE_OPTIONS", "NODE_PATH", "ELECTRON_R
 ENV_REFUSED_PREFIXES = ("LD_", "PYTHON", "PERL", "RUBY", "LUA_", "GST_PLUGIN", "VK_")
 
 
-def check_env(key, value):
-    """One entry of [env]: a plain name that appjail does not set, and a short text value."""
+def check_env_name(key):
+    """A plain name that appjail does not set and that makes no program load code."""
     match(key, ENV_NAME_RE, "env name")
     if key in ENV_REFUSED:
         raise ManifestError(f"env name {key} is refused: appjail sets it from the permissions")
     if key in ENV_REFUSED_HOOKS or key.startswith(ENV_REFUSED_PREFIXES):
         raise ManifestError(f"env name {key} is refused: it makes a program load code of the caller's choosing")
+    return key
+
+
+def check_env(key, value, lenient=False):
+    """One entry of [env]: a name `check_env_name` accepts (`lenient`: any plain name), and a short text value."""
+    if lenient:
+        match(key, ENV_NAME_RE, "env name")
+    else:
+        check_env_name(key)
     if not isinstance(value, str):
         raise ManifestError(f"env {key} must be a string")
     if value:
@@ -173,11 +182,12 @@ def check_env(key, value):
     return key, value
 
 
-def check_env_table(pairs):
-    """The whole [env] table, as (name, value) pairs: valid, without duplicates, at most ENV_MAX_ENTRIES."""
+def check_env_table(pairs, lenient=False):
+    """The whole [env] table, as (name, value) pairs: valid, without duplicates, at most ENV_MAX_ENTRIES. `lenient` accepts
+    the names that the policy refuses."""
     if len(pairs) > ENV_MAX_ENTRIES:
         raise ManifestError(f"env has more than {ENV_MAX_ENTRIES} entries")
-    names = [check_env(k, v)[0] for k, v in pairs]
+    names = [check_env(k, v, lenient)[0] for k, v in pairs]
     if len(set(names)) != len(names):
         raise ManifestError("env names must be unique")
     return pairs

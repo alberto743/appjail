@@ -73,6 +73,7 @@ def test_first_seen_clock_is_kept_across_runs_and_resets_for_a_different_candida
 
 def test_update_after_quarantine(h):
     path = installed(h)
+    before = manifest.load(path).permissions
     update(h, FakeClient(release_=release2()))
     code, c = update(h, FakeClient(release_=release2()), now=T0 + timedelta(days=7))
     assert code == 0 and "updated app: v1.0 → v2.0" in c.text
@@ -83,14 +84,17 @@ def test_update_after_quarantine(h):
     assert (store.root_path("app") / "AppRun").exists()
     assert updater.load_pending("app") is None
     assert list(store.staging_root().iterdir()) == []
-    assert m.permissions == manifest.load(path).permissions
+    assert m.permissions == before
 
 
 def test_permissions_and_name_survive_an_update(h):
     path = installed(h, extra=("--allow", "network", "--allow", "gpu"))
+    m = manifest.load(path)
+    manifest.dump(path, dataclasses.replace(m, permissions=dataclasses.replace(m.permissions, dirs=(outside_dir(),), tasks_max="64")))
+    before = manifest.load(path).permissions
     update(h, FakeClient(release_=release2()), days=0)
     m = manifest.load(path)
-    assert m.permissions.network and m.permissions.gpu and not m.permissions.audio and m.name == "app"
+    assert m.version == "v2.0" and m.name == "app" and m.permissions == before and before.network and before.gpu
 
 
 def test_quarantine_zero_installs_at_once_with_a_warning(h):
@@ -284,6 +288,7 @@ def test_an_archived_repository_is_noted_and_does_not_block(h):
     installed(h)
     code, c = update(h, FakeClient(info_=info(archived=True), release_=release2()), days=0)
     assert "the repository is archived" in c.text and code == 0
+    assert manifest.load(store.manifest_path("app")).version == "v2.0"  # installed, not only allowed
     _code, c = update(h, FakeClient(release_=release2()), days=0)
     assert "archived" not in c.text
 
@@ -945,3 +950,31 @@ def test_a_quarantine_that_restarts_counts_from_when_the_change_was_seen(h, monk
     assert code == 1 and "CHANGED DURING QUARANTINE" in c.text
     start = updater.parse_stamp(updater.load_pending("app")["first_seen"])
     assert start == (T0 + timedelta(days=8, hours=1)).replace(microsecond=0)
+
+
+def test_a_variable_refused_by_a_later_appjail_can_be_seen_and_removed(h):
+    """AT_SPI_BUS_ADDRESS and the like: an earlier appjail let `perms --set-env` save them."""
+    path = installed(h)
+    pinned = path.read_text()
+    path.write_text(pinned + '\n[env]\nAT_SPI_BUS_ADDRESS = "unix:path=/x"\nGREETING = "hi"\n')
+    with pytest.raises(manifest.ManifestError, match=r"AT_SPI_BUS_ADDRESS is refused.*perms app --unset-env"):
+        manifest.load(path)
+    shown = perms(h).text
+    assert "the app does not start with it" in shown and "AT_SPI_BUS_ADDRESS" in shown
+    with pytest.raises(manifest.ManifestError, match="AT_SPI_BUS_ADDRESS is refused"):
+        perms(h, "--allow", "gpu")  # nothing else is saved while it is there
+    command = shlex.split(shown.split("this removes them: ")[1].splitlines()[0])
+    assert command == ["appjail", "perms", "app", "--unset-env", "AT_SPI_BUS_ADDRESS"]
+    perms(h, *command[3:])
+    assert manifest.load(path).env == (("GREETING", "hi"),)
+
+
+def test_the_command_that_removes_many_refused_entries_is_printed_whole(h):
+    path = installed(h)
+    names = [f"LD_{'X' * 57}{i:02}" for i in range(32)]
+    path.write_text(path.read_text() + "\n[env]\n" + "".join(f'{n} = "x"\n' for n in names))
+    command = perms(h).text.split("this removes them: ")[1].split("app permissions")[0]
+    words = shlex.split(command)
+    assert words[:3] == ["appjail", "perms", "app"] and [w for w in words if w.startswith("LD_")] == names
+    perms(h, *words[3:])
+    assert manifest.load(path).env == ()

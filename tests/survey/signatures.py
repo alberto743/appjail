@@ -6,7 +6,8 @@
 Not a test: run it by hand in a test guest, never on the host (it uses the network). It reads the catalog from
 raw.githubusercontent.com (not counted by GitHub's API limit), draws a seeded sample of its `github:` apps, and asks the
 API for each repository's latest releases: one request per repository, from the 60 an hour an unauthenticated client
-has. It reads only the names and digests of release assets, and downloads no binary. It answers one question: how many
+has (a token in GITHUB_TOKEN raises the limit to 5000; it is sent to api.github.com only). It reads only the names and
+digests of release assets, and downloads no binary. It answers one question: how many
 apps that ship AppImages publish a detached signature, a Sigstore bundle or a hash list, and how many of the
 signed ones lack a GitHub build attestation (which is tier 1 and needs no GPG tier).
 
@@ -18,11 +19,13 @@ file; a signature or hash given on a web page or in the release notes; signed ta
 
 import argparse
 import json
+import os
 import random
 import re
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 CATALOG = "https://raw.githubusercontent.com/alberto743/appjail-db/main/catalog.json"
 API = "https://api.github.com"
@@ -32,9 +35,17 @@ SUMS = re.compile(r"(sha256|sha512|sha1|md5|checksums?|sums)[^/]*$", re.IGNORECA
 UNSAFE = re.compile(r"[^\x20-\x7e]")
 
 
+def request(url):
+    """A request for `url`, with the token only for the API's host, and not for a host the API redirects to."""
+    out = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "survey"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and urlsplit(url).scheme == "https" and urlsplit(url).hostname == "api.github.com":
+        out.add_unredirected_header("Authorization", f"Bearer {token}")
+    return out
+
+
 def get(url):
-    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "survey"})
-    with urllib.request.urlopen(request, timeout=30) as reply:
+    with urllib.request.urlopen(request(url), timeout=30) as reply:
         return json.load(reply)
 
 
@@ -62,8 +73,20 @@ def survey(repo):
     for release in releases:  # the latest release that has an AppImage
         info = classify(release)
         if info["appimage"]:
+            info["release_id"] = release["id"]  # sigformat.py looks at this one
             return info
     return {"appimage": False}
+
+
+def attested(repo, digest):
+    """True or False as the API answers (an empty list is no attestation), None when it could not be asked."""
+    try:
+        return bool(get(f"{API}/repos/{repo}/attestations/{digest}").get("attestations"))
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except (OSError, ValueError, AttributeError) as e:  # the network, or an answer that is not the documented object
+        print(f"{repo}: no answer about attestations: {str(e)[:60]}", file=sys.stderr)
+        return None
 
 
 def main():
@@ -115,11 +138,7 @@ def main():
         if not digest or lookups >= args.attest:
             continue
         lookups += 1
-        try:
-            get(f"{API}/repos/{repo}/attestations/{digest}")
-            rows[repo]["attested"] = True
-        except urllib.error.HTTPError as e:
-            rows[repo]["attested"] = False if e.code == 404 else None
+        rows[repo]["attested"] = attested(repo, digest)
     print("\nrepositories with a signature asset:")
     for repo in signed:
         r = rows[repo]

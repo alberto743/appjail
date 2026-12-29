@@ -96,8 +96,9 @@ def test_bad_toml():
     *[("owner_id", v) for v in [0, -1, True, "5", 1.5]],
 ])
 def test_bad_values_rejected(field, value):
+    base = make_url if str(value).startswith("url:") else make  # only the value under test is wrong
     with pytest.raises(ManifestError):
-        manifest.validate(make(**{field: value}))
+        manifest.validate(base(**{field: value}))
 
 
 @pytest.mark.parametrize("src", ["github:cli/cli", "github:ivan-hc/AM", "github:a/b.c_d-e", "github:a/.github"])

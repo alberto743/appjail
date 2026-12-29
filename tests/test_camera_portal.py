@@ -45,6 +45,7 @@ def camera_stack(sandbox, runtime, portal_stack):  # noqa: F811
     conf = sandbox / "cfg" / "wireplumber" / "wireplumber.conf.d"
     conf.mkdir(parents=True)
     (conf / "90-test-seat.conf").write_text(SEAT_OFF)
+    (runtime / "pipewire-0").unlink(missing_ok=True)  # the fixture's stand-in: the wait below is for the daemon's own socket
     procs = [subprocess.Popen([c], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for c in ("pipewire", "wireplumber")]
 
     def camera_node():

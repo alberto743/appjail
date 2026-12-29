@@ -4,8 +4,8 @@
 
 # Build the documentation site in the guest (GUEST=debian|ubuntu|fedora) with the pinned tooling of
 # .github/requirements-docs.txt, in strict mode, and copy the result to vm/<guest>/site for viewing on the host
-# (open vm/<guest>/site/index.html). The venv lives in the guest's ~/docs-venv, outside the synced tree, and is
-# rebuilt when the requirements change.
+# (over HTTP, as its last line says: the links lead to directories, which a browser does not resolve in files). The venv
+# lives in the guest's ~/docs-venv, outside the synced tree, and is rebuilt when the requirements change.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/guest.sh"
@@ -21,4 +21,4 @@ fi
 cd ~/appjail && ~/docs-venv/bin/zensical build --strict --clean'
 rm -rf "$run/../site"
 "$here/ssh.sh" 'tar -C ~/appjail/site -cf - .' | { mkdir -p "$run/../site" && tar -C "$run/../site" -xf -; }
-echo "site: vm/$GUEST/site/index.html"
+echo "site: vm/$GUEST/site (to read it: python3 -m http.server -b 127.0.0.1 -d vm/$GUEST/site 62081)"

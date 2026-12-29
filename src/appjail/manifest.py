@@ -20,6 +20,7 @@ from .grants import (
     check_dbus_name,
     check_dbus_own,
     check_dir,
+    check_env_name,
     check_env_table,
     check_portal_interface,
     check_scheme,
@@ -262,16 +263,16 @@ def _env(table):
     return tuple(sorted(table.items()))
 
 
-# The grants that are lists of names, each with its check and the `perms --rm-...` flag that removes one.
+# The grants that are lists of names, each with its check and the `perms` option that removes an entry (`env`: a variable).
 GRANT_LISTS = (("dbus_filter", check_dbus_name), ("dbus_own", check_dbus_own),
                ("portal_interfaces", check_portal_interface), ("dirs", check_dir), ("schemes", check_scheme))
-GRANT_FLAGS = {"dbus_filter": "dbus", "dbus_own": "dbus-own", "portal_interfaces": "portal", "dirs": "dir",
-               "schemes": "scheme"}
+GRANT_FLAGS = {"dbus_filter": "--rm-dbus", "dbus_own": "--rm-dbus-own", "portal_interfaces": "--rm-portal", "dirs": "--rm-dir",
+               "schemes": "--rm-scheme", "env": "--unset-env"}
 
 
 def refused(m):
-    """The listed grants of `m` that the policy refuses: (key, entry, reason) for each. An earlier appjail may have
-    saved one that a later one refuses; the manifest still loads leniently, so that `perms` can show and remove it,
+    """The listed grants and the variables of `m` that the policy refuses: (key, entry, reason) for each. An earlier
+    appjail may have saved one that a later one refuses; the manifest still loads leniently, so that `perms` can show and remove it,
     while a launch, an update and a save refuse it."""
     out = []
     for key, check in GRANT_LISTS:
@@ -280,11 +281,16 @@ def refused(m):
                 check(entry)
             except ManifestError as e:
                 out.append((key, entry, str(e)))
+    for name, _value in m.env:
+        try:
+            check_env_name(name)
+        except ManifestError as e:
+            out.append(("env", name, str(e)))
     return out
 
 
 def validate(m, lenient=False):
-    """Return m after checking every field; raise ManifestError otherwise. `lenient` accepts listed grants that the
+    """Return m after checking every field; raise ManifestError otherwise. `lenient` accepts grants and variables that the
     policy refuses (see `refused`), for the commands that show or remove them; their shape is still checked."""
     match(m.name, NAME_RE, "name")
     _source(m)
@@ -319,12 +325,12 @@ def validate(m, lenient=False):
         string(d, "permissions.dirs entry")
     if len(p.schemes) > MAX_SCHEMES or len(set(p.schemes)) != len(p.schemes):
         raise ManifestError(f"permissions.schemes holds at most {MAX_SCHEMES} different entries")
-    if not lenient and (bad := refused(m)):
-        key, _, reason = bad[0]
-        raise ManifestError(f"{reason} (`appjail perms {m.name} --rm-{GRANT_FLAGS[key]} ...` removes it)")
     if not isinstance(m.env, tuple) or not all(isinstance(e, tuple) and len(e) == 2 for e in m.env):
         raise ManifestError("env must be a table")
-    check_env_table(m.env)
+    check_env_table(m.env, lenient=True)  # the names the policy refuses: below, with the other grants
+    if not lenient and (bad := refused(m)):
+        key, _, reason = bad[0]
+        raise ManifestError(f"{reason} (`appjail perms {m.name} {GRANT_FLAGS[key]} ...` removes it)")
     return m
 
 

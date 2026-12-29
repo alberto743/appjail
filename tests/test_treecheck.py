@@ -297,10 +297,11 @@ def test_verify_with_nothing_installed(sandbox):
 
 def test_tree_metadata_digest_sees_the_root_and_follows_no_link(tmp_path):
     (tmp_path / "t").mkdir()
+    os.chmod(tmp_path / "t", 0o755)  # whatever the umask
     (tmp_path / "t" / "l").symlink_to("/etc")
     base = appimage.tree_metadata_digest(tmp_path / "t")[0]
     assert appimage.tree_metadata_digest(tmp_path / "t")[0] == base
-    os.chmod(tmp_path / "t", 0o700)
+    os.chmod(tmp_path / "t", 0o711)
     assert appimage.tree_metadata_digest(tmp_path / "t")[0] != base
 
 

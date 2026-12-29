@@ -8,6 +8,7 @@ Opt-in because it downloads a 32 MB AppImage (ImageMagick/ImageMagick, approved 
 """
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import replace
@@ -34,15 +35,17 @@ SCRIPT = 'timeout 10 /app/AppRun display logo: & sleep 4; xwininfo -root -tree; 
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory):
     base = tmp_path_factory.mktemp("xw")
-    os.environ["APPJAIL_DATA_DIR"] = str(base / "data")
-    os.environ["APPJAIL_CONFIG_DIR"] = str(base / "config")
-    console = Answers(["2", "y"])  # the gcc build is the second of the two x86_64 AppImages; confirm the download
-    # pinned to one release so the asset list (and its order) cannot change under the test
-    assert cli.main(["add", "ImageMagick/ImageMagick", "--name", "imagemagick", "--tag", TAG], console=console) == 0, console.lines
-    assert any("gcc-x86_64.AppImage" in line for line in console.lines), console.lines
-    yield
-    shutil.rmtree(base, ignore_errors=True)
-    del os.environ["APPJAIL_DATA_DIR"], os.environ["APPJAIL_CONFIG_DIR"]
+    with pytest.MonkeyPatch.context() as env:  # undone also when the installation fails
+        env.setenv("APPJAIL_DATA_DIR", str(base / "data"))
+        env.setenv("APPJAIL_CONFIG_DIR", str(base / "config"))
+        try:
+            console = Answers(["2", "y"])  # the gcc build is the second of the two x86_64 AppImages; confirm the download
+            # pinned to one release so the asset list (and its order) cannot change under the test
+            assert cli.main(["add", "ImageMagick/ImageMagick", "--name", "imagemagick", "--tag", TAG], console=console) == 0, console.lines
+            assert any("gcc-x86_64.AppImage" in line for line in console.lines), console.lines
+            yield
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
 
 
 @pytest.fixture
@@ -60,11 +63,14 @@ def weston():
 
 
 def run_display(display, env, monkeypatch):
-    # let Xwayland's own messages reach the test output, so a failure on another machine can be diagnosed
-    script = runtimejail.XWAYLAND_SCRIPT.replace(">/dev/null 2>&1 &", ">&2 &")
+    # Xwayland's own messages and how it ended reach the test output, so a failure on another machine can be diagnosed.
     # headless weston has no GBM/dmabuf, so Xwayland falls back from glamor; on the GitHub runner (Ubuntu 26.04) that
     # fallback segfaults as soon as a client maps a window. -shm makes Xwayland use shared-memory buffers from the start.
-    monkeypatch.setattr(runtimejail, "XWAYLAND_SCRIPT", script.replace("-rootless", "-rootless -shm"))
+    line = '"$x" -rootless -nolisten tcp -displayfd 3 3>"$f" >"$l" 2>&1 &'
+    assert line in runtimejail.XWAYLAND_SCRIPT
+    monkeypatch.setattr(runtimejail, "XWAYLAND_SCRIPT", runtimejail.XWAYLAND_SCRIPT.replace(
+        "WAYLAND_DISPLAY=wayland-0 " + line,
+        '{ WAYLAND_DISPLAY=wayland-0 "$x" -rootless -shm -nolisten tcp -displayfd 3 3>"$f"; echo "Xwayland ended: $?"; } >&2 &'))
     m, root, home, etc = runner.prepare("imagemagick", say=lambda *_: None)
     perms = replace(m.permissions, display=display)
     argv = [jail.find_bwrap(), *runtimejail.runtime_args(
@@ -81,13 +87,13 @@ def test_add_pinned_the_github_digest(installed):
 def test_x11_only_app_opens_a_window_on_the_private_xwayland(installed, weston, monkeypatch):
     proc = run_display("xwayland", weston, monkeypatch)
     assert proc.returncode == 0, proc.stderr
-    # "X connection to :0 broken" means a client was connected and the server then went away, so Xwayland started and
-    # died; a server that never started gives "unable to open X server" instead and still fails below.
-    if "Caught signal 11" in proc.stderr or "X connection to :0 broken" in proc.stderr:
+    # Only the server's own crash is the known one: a signal in its messages, or its exit status (128 + SIGSEGV or SIGABRT).
+    # A connection that broke for any other reason fails below.
+    if "Caught signal 11" in proc.stderr or re.search(r"^Xwayland ended: (134|139)$", proc.stderr, re.MULTILINE):
         # Seen on the GitHub runner (Ubuntu 26.04, Xwayland 24.1.10) and not in the Debian 13 guest (24.1.6): the X
         # server itself dies when ImageMagick's window is mapped under headless weston, with or without -shm, and it does
         # so without appjail too. Sometimes it dies without the signal message reaching stderr (e2e run of 2026-11-02).
-        pytest.skip("Xwayland itself segfaulted on window map (a bare Xwayland does the same on that runner, see CLAUDE.md): " + proc.stderr[-300:])
+        pytest.skip("Xwayland itself segfaulted on window map (a bare Xwayland does the same on that runner): " + proc.stderr[-300:])
     assert '"ImageMagick: "' in proc.stdout, proc.stdout + proc.stderr
 
 

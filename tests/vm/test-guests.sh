@@ -25,7 +25,9 @@ while [ $# -gt 0 ]; do
 	--) shift; break ;;
 	-h|--help) sed -n '5,/^set /{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
 	-*) echo "unknown option $1: pytest arguments go after --" >&2; exit 2 ;;
-	*) guests="$guests $1"; shift ;;
+	*)
+		case "$guests " in *" $1 "*) echo "the $1 guest is named twice" >&2; exit 2 ;; esac
+		guests="$guests $1"; shift ;;
 	esac
 done
 guests=${guests:-debian ubuntu fedora}
@@ -87,25 +89,28 @@ wait_ssh() {
 }
 
 prepare() {  # prepare GUEST: created, running and provisioned, or a failure written to the log
-	g=$1 log=$vm_root/$1/run/test.log fresh=0
+	g=$1 log=$vm_root/$1/run/test.log
 	if ! created "$g"; then
 		state "$g" "creating"
 		GUEST=$g "$here/create.sh" >>"$log" 2>&1 || return 1
-		fresh=1
 	fi
 	if ! GUEST=$g "$here/ssh.sh" true 2>/dev/null; then
 		if ! qemu_pid "$g" >/dev/null; then
 			state "$g" "starting"
 			GUEST=$g "$here/start.sh" >>"$log" 2>&1 || return 1
-			: >"$vm_root/$g/run/test.started"  # one after the other, a guest started here is stopped after its run
+			qemu_pid "$g" >"$vm_root/$g/run/test.started" || true  # one after the other, this process is stopped after its run
 		fi
 		state "$g" "waiting for ssh"
 		wait_ssh "$g" || return 1
 	fi
-	if [ $fresh = 1 ]; then
-		state "$g" "waiting for cloud-init"
-		GUEST=$g "$here/ssh.sh" 'sudo cloud-init status --wait' >>"$log" 2>&1 || true
-	fi
+	# always: a guest created by hand may be at its first boot still (it returns at once when cloud-init has ended)
+	state "$g" "waiting for cloud-init"
+	rc=0
+	GUEST=$g timeout -k 10 900 "$here/ssh.sh" 'sudo cloud-init status --wait' >>"$log" 2>&1 || rc=$?
+	case $rc in 124|137)  # any other status is cloud-init's own verdict, which provision.sh does not depend on
+		echo "cloud-init had not finished in the $g guest after 15 minutes" >>"$log"
+		return 1 ;;
+	esac
 	want=$(guest_stamp "$g")
 	have=$(GUEST=$g "$here/ssh.sh" "cat $(guest_var "$g" stamp_file) 2>/dev/null" 2>/dev/null || true)
 	if [ "$have" != "$want" ]; then
@@ -212,7 +217,8 @@ if [ -n "$ready" ]; then
 		echo "Not enough free memory for every guest at once: running on$ready one after the other."
 		(for g in $ready; do
 			run_guest "$g" "$@"
-			if [ -f "$vm_root/$g/run/test.started" ]; then  # started for this run: give its memory back
+			started=$(cat "$vm_root/$g/run/test.started" 2>/dev/null || true)
+			if [ -n "$started" ] && [ "$started" = "$(qemu_pid "$g" || true)" ]; then  # started for this run and not since: give its memory back
 				GUEST=$g "$here/down.sh" >/dev/null 2>&1 || true
 			fi
 		done) &

@@ -49,9 +49,10 @@ def test_missing_then_installed_then_corrupt(sandbox, fake_tool):
         tools.require("dwarfs")
 
 
-def test_mismatching_download_keeps_nothing(sandbox, fake_tool):
+@pytest.mark.parametrize("content", [b"evil" * 10, bytes(len(BODY))], ids=["another-size", "same-size"])
+def test_mismatching_download_keeps_nothing(sandbox, fake_tool, content):
     with pytest.raises(tools.ToolError, match="nothing was kept"):
-        tools.install("dwarfs", downloader(b"evil" * 10))
+        tools.install("dwarfs", downloader(content))
     assert not tools.path("dwarfs").exists() and list(store.staging_root().iterdir()) == []
 
 

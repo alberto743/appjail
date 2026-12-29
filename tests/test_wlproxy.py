@@ -55,11 +55,13 @@ def delete_id(gone):
 
 
 def frames(data):
-    """[(object, opcode, body)] of a byte stream."""
+    """[(object, opcode, body)] of a byte stream; a message still incomplete at its end is left out."""
     out, pos = [], 0
-    while pos < len(data):
+    while pos + 8 <= len(data):
         obj, word = struct.unpack_from("=II", data, pos)
         size = word >> 16
+        if size < 8 or pos + size > len(data):
+            break
         out.append((obj, word & 0xFFFF, data[pos + 8:pos + size]))
         pos += size
     return out
@@ -311,7 +313,11 @@ def test_fuzzed_streams_close_or_pass_and_never_show_a_hidden_global():
                 data[pos:pos] = bytes(rng.randrange(256) for _ in range(rng.randint(1, 8)))
             if not data:
                 break
-        chunks = [bytes(data[i:i + rng.randint(1, 64)]) for i in range(0, len(data), 64)]
+        chunks, i = [], 0
+        while i < len(data):  # cut anywhere, every byte kept
+            n = rng.randint(1, 64)
+            chunks.append(bytes(data[i:i + n]))
+            i += n
         try:
             out = b"".join(f.events(c) if runs % 2 else f.requests(c) for c in chunks)
         except Closed:
@@ -435,7 +441,7 @@ class Client:
             if not chunk:
                 return None
             out += chunk
-            if len(out) % 4 == 0 and any(obj == callback for obj, _op, _b in frames(out)):
+            if any(obj == callback for obj, _op, _b in frames(out)):
                 return out
 
 

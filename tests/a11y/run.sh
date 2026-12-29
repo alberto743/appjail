@@ -8,7 +8,8 @@ set -u
 cd ~/a11y
 H="python3 harness.py"
 export WAYLAND_DISPLAY=wl-a11y
-pgrep -x weston >/dev/null || { setsid weston --backend=headless --socket=$WAYLAND_DISPLAY >weston.log 2>&1 </dev/null & sleep 3; }
+# by its socket: another weston may be running
+pgrep -f "^weston .*--socket=$WAYLAND_DISPLAY( |\$)" >/dev/null || { setsid weston --backend=headless --socket=$WAYLAND_DISPLAY >weston.log 2>&1 </dev/null & sleep 3; }
 status() { gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set \
 	org.a11y.Status IsEnabled "<$1>" >/dev/null; }
 status true
@@ -22,22 +23,40 @@ for tk in gtk qt; do
 	sleep 3; python3 at.py tree apps 2>&1 | grep -v dbind; wait $events
 done
 
-echo "== 2. a hostile client behind the proxy, with a neighbor app running"
-$H proxy python3 /a11y/apps.py gtk 14 >/dev/null 2>&1 &
-sleep 3
-python3 at.py keys 9 &
-keys=$!
-sleep 2
-$H proxy python3 /a11y/probe.py
-wait $keys
+there() {  # there COMMAND: whether it succeeds within 20 tries
+	n=0
+	until eval "$1"; do
+		n=$((n + 1))
+		[ $n -lt 20 ] || return 1
+		sleep 0.5
+	done
+}
 
-echo "== 3. the same client on the raw bus"
-$H raw python3 /a11y/probe.py
+hostile() {  # hostile MODE: the client, with a neighbor app and a keystroke listener that are there before it and outlive it
+	timeout -k 5 80 $H proxy python3 /a11y/apps.py gtk 60 >/dev/null 2>&1 &
+	neighbor=$!
+	there 'timeout 5 python3 at.py tree apps 2>/dev/null | grep -q frame'; window=$?
+	timeout -k 5 65 python3 at.py keys 45 >keys.log 2>&1 &
+	keys=$!
+	there 'grep -q "^listening" keys.log'; listening=$?
+	timeout -k 5 30 $H "$1" python3 /a11y/probe.py
+	if [ $window -ne 0 ]; then echo "NOT VALID: the neighbor app showed no window"
+	elif [ $listening -ne 0 ]; then echo "NOT VALID: the keystroke listener was not registered"
+	elif kill -0 $keys && kill -0 $neighbor; then echo "the listener and the neighbor app were there from before to the end"
+	else echo "NOT VALID: the listener or the neighbor app had ended before the client"; fi
+	wait $keys $neighbor
+	cat keys.log
+}
+echo "== 2. a hostile client behind the proxy, with a neighbor app and a keystroke listener"
+hostile proxy
+
+echo "== 3. the same client on the raw bus, with the same company"
+hostile raw
 
 echo "== 4. which of Flatpak's rules a toolkit needs (tree nodes seen with one rule removed)"
 for tk in gtk qt; do
 	for drop in "" --sloppy-names GetRegisteredEvents GetKeystrokeListeners NotifyListeners Socket.Unembed \
-		EventListenerRegistered GetDeviceEventListeners Socket.Embed; do
+		EventListenerRegistered EventListenerDeregistered GetDeviceEventListeners Socket.Embed; do
 		EXP_DROP=$drop $H proxy python3 /a11y/apps.py $tk 6 >/dev/null 2>&1 &
 		app=$!
 		sleep 3

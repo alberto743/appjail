@@ -45,3 +45,18 @@ def test_dependabots_signoff_passes_but_the_address_elsewhere_does_not():
     assert hygiene.problems(f"ci: bump x\n\n{signoff}\n", PATTERNS) == []
     assert hygiene.problems(f"ci: bump x\n\nwrite to support@github.com\n\n{signoff}\n", PATTERNS)
     assert hygiene.problems("ci: bump x\n\nSigned-off-by: someone <support@github.com>\n", PATTERNS)
+
+
+def test_an_address_that_only_contains_noreply_is_found():
+    for mail in ("noreply.someone@example.org", "someone@noreply.example.org", "someone@users.noreply.github.com.example.org"):
+        assert hygiene.problems(f"subject\n\n{mail}\n", PATTERNS) == [mail]
+    assert hygiene.problems("subject\n\n1+someone@users.noreply.github.com noreply@github.com\n", PATTERNS) == []
+
+
+def test_a_control_byte_in_a_body_hides_nothing(monkeypatch, capsys):
+    log = "a" * 40 + "\nsubject\n\nx\x01\nsomeone@example.org\n\0" + "b" * 40 + "\nfine\n"
+    monkeypatch.setattr(hygiene.subprocess, "run", lambda *a, **k: hygiene.subprocess.CompletedProcess(a, 0, log, ""))
+    assert hygiene.main(["x"]) == 1
+    out = capsys.readouterr()
+    assert out.out == "a" * 12 + ": 1 e-mail address(es)\n"  # the log is public: what kind, not the text
+    assert "someone" not in out.err
