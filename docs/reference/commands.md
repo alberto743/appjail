@@ -109,6 +109,7 @@ after and ask before saving.
 | `--add-portal NAME`, `--rm-portal NAME` | an opt-in portal interface |
 | `--add-scheme SCHEME`, `--rm-scheme SCHEME` | a URL scheme the app is offered as a handler of |
 | `--set-env NAME=VALUE`, `--unset-env NAME` | an environment variable of the app, from the manifest's `[env]` |
+| `--rm-refused` | every grant and variable that an earlier appjail saved and this one refuses, in one step |
 | `--yes` | do not ask |
 
 ### `portals`

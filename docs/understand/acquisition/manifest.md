@@ -41,9 +41,9 @@ version control.
   belong to the source's kind (an owner id on a URL app) are refused too.
 - **A grant refused later stays removable.** A folder, a D-Bus name, a portal interface, a URL scheme or a variable of
   `[env]` that an earlier appjail accepted may be refused by a later one. The manifest still loads for the commands that
-  show or remove grants (`perms`, `list`, `remove`, the window): `perms` names each such entry and the option that
-  removes it (`--rm-...`, `--unset-env`). A launch, an update and any other save refuse it, so the app does not start
-  until it is removed.
+  show or remove grants (`perms`, `list`, `remove`, the window): `perms` names each such entry, and
+  `perms NAME --rm-refused` removes them all. A launch, an update and any other save refuse it, so the app does not
+  start until it is removed.
 - **Permissions default to denied.** A missing switch or list in `[permissions]` means no; the writer always records the
   main switches explicitly, so a manifest shows what was decided. The other keys have defaults of their own: a missing
   `display` means `wayland` (the window every app gets), a missing `audio_mode` `pipewire`, a missing limit no limit.

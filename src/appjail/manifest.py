@@ -9,7 +9,7 @@ what the jail may do. Unknown keys and malformed values are errors, never ignore
 
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -263,30 +263,36 @@ def _env(table):
     return tuple(sorted(table.items()))
 
 
-# The grants that are lists of names, each with its check and the `perms` option that removes an entry (`env`: a variable).
+# The grants that are lists of names, each with its check.
 GRANT_LISTS = (("dbus_filter", check_dbus_name), ("dbus_own", check_dbus_own),
                ("portal_interfaces", check_portal_interface), ("dirs", check_dir), ("schemes", check_scheme))
-GRANT_FLAGS = {"dbus_filter": "--rm-dbus", "dbus_own": "--rm-dbus-own", "portal_interfaces": "--rm-portal", "dirs": "--rm-dir",
-               "schemes": "--rm-scheme", "env": "--unset-env"}
 
 
-def refused(m):
-    """The listed grants and the variables of `m` that the policy refuses: (key, entry, reason) for each. An earlier
-    appjail may have saved one that a later one refuses; the manifest still loads leniently, so that `perms` can show and remove it,
-    while a launch, an update and a save refuse it."""
+def refused_entries(lists, names):
+    """(key, entry, reason) for each entry the policy refuses, in `lists` (the grant lists by key) and among the
+    variables `names` (key `env`)."""
     out = []
-    for key, check in GRANT_LISTS:
-        for entry in getattr(m.permissions, key):
+    for key, check in (*GRANT_LISTS, ("env", check_env_name)):
+        for entry in names if key == "env" else lists.get(key, ()):
             try:
                 check(entry)
             except ManifestError as e:
                 out.append((key, entry, str(e)))
-    for name, _value in m.env:
-        try:
-            check_env_name(name)
-        except ManifestError as e:
-            out.append(("env", name, str(e)))
     return out
+
+
+def refused(m):
+    """The listed grants and the variables of `m` that the policy refuses. An earlier appjail may have saved one that a
+    later one refuses; the manifest still loads leniently, so that `perms` can show and remove it, while a launch, an
+    update and a save refuse it."""
+    return refused_entries({key: getattr(m.permissions, key) for key, _ in GRANT_LISTS}, [name for name, _ in m.env])
+
+
+def without_refused(m):
+    """`m` without the entries that `refused` lists."""
+    drop = {(key, entry) for key, entry, _ in refused(m)}
+    lists = {key: tuple(e for e in getattr(m.permissions, key) if (key, e) not in drop) for key, _ in GRANT_LISTS}
+    return replace(m, permissions=replace(m.permissions, **lists), env=tuple(v for v in m.env if ("env", v[0]) not in drop))
 
 
 def validate(m, lenient=False):
@@ -329,8 +335,7 @@ def validate(m, lenient=False):
         raise ManifestError("env must be a table")
     check_env_table(m.env, lenient=True)  # the names the policy refuses: below, with the other grants
     if not lenient and (bad := refused(m)):
-        key, _, reason = bad[0]
-        raise ManifestError(f"{reason} (`appjail perms {m.name} {GRANT_FLAGS[key]} ...` removes it)")
+        raise ManifestError(f"{bad[0][2]} (`appjail perms {m.name} --rm-refused` removes it)")
     return m
 
 

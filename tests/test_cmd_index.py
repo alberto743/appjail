@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from appjail import catalog, cli, cmd_index, github, index, indexstore, jail
+from appjail import catalog, cli, cmd_index, github, index, indexstore, jail, store
 from appjail.catalog import App, Catalog, IndexProblem
 
 from .helpers import Script, unblock_fifo_after
@@ -455,7 +455,7 @@ def test_an_unreadable_registry_leaves_the_built_in_and_is_never_overwritten():
     assert (indexstore.base() / "sources.json").read_text() == "{"
 
 
-def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_until_removed():
+def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_until_removed(monkeypatch):
     # what an appjail before 0.3 left: a source registered as appjail-db, its catalog in the built-in's directory
     indexstore.install(DB, catalog.dumps(cat(("custom", "not the built-in's", ""))), NOW)
     spec = {"kind": "url", "location": "https://x.org/a"}
@@ -465,6 +465,11 @@ def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_un
     assert DB not in indexstore.sources() and indexstore.loaded() == []  # its catalog is not served as the built-in's
     with pytest.raises(IndexProblem, match="no local index"):
         index.search(["custom"])
+    with monkeypatch.context() as patch:  # its catalogs cannot be removed: they must not become the built-in's
+        patch.setattr(store, "remove_tree", lambda path, strict=False: (_ for _ in ()).throw(OSError("in use")))
+        with pytest.raises(OSError, match="in use"):
+            indexstore.unregister(DB)
+    assert DB not in indexstore.sources() and indexstore.loaded() == []
     indexstore.unregister(DB)
     assert indexstore.problems() == [] and indexstore.load(DB) is None  # gone: the next update fetches the built-in
     assert DB in indexstore.sources()

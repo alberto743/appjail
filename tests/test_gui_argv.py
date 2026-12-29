@@ -203,3 +203,12 @@ def test_schemes_go_to_add_and_to_perms():
     out = argv.perms_argv("app", old, new)
     assert out == ["perms", "app", "--rm-scheme", "gemini", "--add-scheme", "gopher"]
     parses(out)
+
+
+def test_refused_entries_taken_out_in_the_window_go_by_their_own_option():
+    old = {**STATE, "schemes": ("FILE", "gemini"), "dbus_filter": ("--bad",), "env": ("LD_PRELOAD=x", "A=1")}
+    out = argv.perms_argv("app", old, {**old, "schemes": (), "dbus_filter": (), "env": ("A=1",)})
+    assert out == ["perms", "app", "--rm-refused", "--rm-scheme", "gemini"]
+    assert parses(out).rm_refused
+    # one is kept: the command refuses to save it, and says so
+    assert "--rm-refused" not in argv.perms_argv("app", old, {**old, "schemes": ("FILE",)})

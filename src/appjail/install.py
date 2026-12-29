@@ -254,8 +254,8 @@ def finish_update(run, record, entries, size):
     """After the new version is in place: forget the pending candidate, record the change, report, remake the icon from
     the new tree, refresh the menu entry."""
     name, m = run.name, run.m
-    updater.clear_pending(name)
     history.record(f"update {name} {m.version} -> {record.version} (tier {record.evidence_tier})", name)
+    updater.clear_pending(name)
     run.console.out(f"  updated {name}: {m.version} → {record.version}, sha256 {record.sha256}, {entries} entries, {human_size(size)}")
     save_icon(name, run.console)
     refresh_after_update(name, run.console)
