@@ -127,19 +127,19 @@ def drive(tmp_path):
     assert not mount.exists(), f"{mount} is left from an earlier run: remove it"
     # only the directories this fixture creates are removed afterwards, deepest first, and only when empty
     created = [p for p in (mount, mount.parent, mount.parent.parent) if not p.exists()]
-    subprocess.run(["sudo", "install", "-d", "-o", str(os.getuid()), str(mount)], check=True, timeout=30)
 
     def clean():
         for p in created:
             with contextlib.suppress(subprocess.TimeoutExpired):  # one that hangs does not keep the others
                 subprocess.run(["sudo", "rmdir", str(p)], check=False, capture_output=True, timeout=30)
 
-    mounted = subprocess.run(["sudo", "mount", "-o", f"loop,uid={os.getuid()},gid={os.getgid()}", str(image), str(mount)], capture_output=True, timeout=30)
-    if mounted.returncode:
-        clean()
-        pytest.skip(f"cannot loop-mount a FAT image: {mounted.stderr.decode().strip()}")
-    (mount / "photo.txt").write_text("on the drive")
-    try:
+    try:  # from the first directory on: a mount that times out leaves nothing either
+        subprocess.run(["sudo", "install", "-d", "-o", str(os.getuid()), str(mount)], check=True, timeout=30)
+        mounted = subprocess.run(["sudo", "mount", "-o", f"loop,uid={os.getuid()},gid={os.getgid()}", str(image), str(mount)],
+                                 capture_output=True, timeout=30)
+        if mounted.returncode:
+            pytest.skip(f"cannot loop-mount a FAT image: {mounted.stderr.decode().strip()}")
+        (mount / "photo.txt").write_text("on the drive")
         yield mount
     finally:
         with contextlib.suppress(subprocess.TimeoutExpired):  # the test may have done it

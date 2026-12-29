@@ -982,9 +982,15 @@ def test_a_prompt_of_a_window_that_is_gone_is_canceled(display, h, monkeypatch):
             ended.set()
         return 1
     monkeypatch.setattr(app.worker.cli, "main", main)
+    others = set(threading.enumerate())
     window.run(["update"])
-    root.destroy()  # without close(): nothing will answer
-    assert ended.wait(10)
+    thread, = set(threading.enumerate()) - others
+    try:
+        root.destroy()  # without close(): nothing will answer
+        assert ended.wait(10)
+    finally:
+        window.gone.set()  # had the window not set it, the thread would wait for ever and keep pytest from ending
+        thread.join(10)
 
 
 def test_an_endless_output_leaves_the_window_working(window):
@@ -1084,6 +1090,11 @@ def test_the_arrow_keys_work_in_the_list_after_filtering(display, h):
         w.filter_entry.focus_force()
         w.filter_entry.event_generate("<Down>")
         assert w.tree.focus() and w.tree.focus() == w.tree.selection()[0]
+        root.update()
+        assert root.focus_get() is w.tree
+        first = w.tree.focus()
+        w.tree.event_generate("<Up>")  # the last row was selected
+        assert w.tree.focus() != first and w.tree.selection() == (w.tree.focus(),)
     finally:
         root.destroy()
 

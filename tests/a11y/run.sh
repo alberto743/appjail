@@ -8,8 +8,12 @@ set -u
 cd ~/a11y
 H="python3 harness.py"
 export WAYLAND_DISPLAY=wl-a11y
-# by its socket: another weston may be running
-pgrep -f "^weston .*--socket=$WAYLAND_DISPLAY( |\$)" >/dev/null || { setsid weston --backend=headless --socket=$WAYLAND_DISPLAY >weston.log 2>&1 </dev/null & sleep 3; }
+# by its socket: another weston may be running; the one started here ends with the script
+if ! pgrep -f "^weston .*--socket=$WAYLAND_DISPLAY( |\$)" >/dev/null; then
+	weston --backend=headless --socket=$WAYLAND_DISPLAY >weston.log 2>&1 </dev/null &
+	trap "kill $!" EXIT
+	sleep 3
+fi
 status() { gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set \
 	org.a11y.Status IsEnabled "<$1>" >/dev/null; }
 status true
@@ -36,6 +40,7 @@ hostile() {  # hostile MODE: the client, with a neighbor app and a keystroke lis
 	timeout -k 5 80 $H proxy python3 /a11y/apps.py gtk 60 >/dev/null 2>&1 &
 	neighbor=$!
 	there 'timeout 5 python3 at.py tree apps 2>/dev/null | grep -q frame'; window=$?
+	: >keys.log  # emptied before the wait below reads it: an earlier listener left its line there
 	timeout -k 5 65 python3 at.py keys 45 >keys.log 2>&1 &
 	keys=$!
 	there 'grep -q "^listening" keys.log'; listening=$?

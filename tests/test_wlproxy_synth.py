@@ -770,6 +770,14 @@ def test_a_pause_holds_what_came_with_it_and_always_ends(server):
         assert c.until(lambda m: any(o == CMD for o, _op, _b in m)) is not None
 
 
+def test_what_came_before_a_client_stopped_writing_is_answered_after_pauses(server):
+    for _ in range(20):
+        with ws.Peer(server.path, timeout=5) as c:
+            c.send(ws.pause(CMD, 0) + ws.pause(CMD, 0) + ws.echo(CMD, 0, b"kept"))
+            c.sock.shutdown(socket.SHUT_WR)
+            assert c.until(lambda m: any(o == CMD for o, _op, _b in m)) is not None
+
+
 def test_a_proxy_that_does_not_start_leaves_nothing_behind(server, short_dir):
     before = len(os.listdir("/proc/self/fd"))
     proxy = ws.ProxyProcess(["/bin/false"], server.path, short_dir)

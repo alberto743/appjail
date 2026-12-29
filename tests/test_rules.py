@@ -67,10 +67,20 @@ def _name(call):
     return f.id if isinstance(f, ast.Name) else ""
 
 
+# the error handlers with which decoding never raises (surrogatepass does, and others are only for encoding)
+LENIENT = {"backslashreplace", "ignore", "replace", "surrogateescape"}
+
+
 def _lenient(call):
-    """Whether the call decodes with an error handler that does not raise: errors= a literal other than "strict"."""
-    return any(k.arg == "errors" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)
-               and k.value.value != "strict" for k in call.keywords)
+    """Whether the call decodes with an error handler that does not raise."""
+    return any(k.arg == "errors" and isinstance(k.value, ast.Constant) and k.value.value in LENIENT for k in call.keywords)
+
+
+@pytest.mark.parametrize(("handler", "lenient"), [
+    ("'replace'", True), ("'surrogateescape'", True), ("'strict'", False), ("'surrogatepass'", False),
+    ("'xmlcharrefreplace'", False), ("'unknown'", False), ("given", False)])
+def test_only_a_handler_that_never_raises_is_lenient(handler, lenient):
+    assert _lenient(ast.parse(f"p.read_text(errors={handler})", mode="eval").body) is lenient
 
 
 def _check(found, allowed, known):

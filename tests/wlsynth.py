@@ -228,7 +228,8 @@ class Server:
     def _watch(self, conn):
         if conn.eof:
             return
-        events = (selectors.EVENT_READ if time.monotonic() >= conn.paused_until else 0) | (selectors.EVENT_WRITE if conn.out else 0)
+        # a pause that is over counts until its buffered requests are acted on: an end read before them would drop them
+        events = (selectors.EVENT_READ if not conn.paused_until else 0) | (selectors.EVENT_WRITE if conn.out else 0)
         key = self.sel.get_map().get(conn.sock)
         if not events:
             if key:
