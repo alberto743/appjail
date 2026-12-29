@@ -203,19 +203,26 @@ def hears_the_host_source(host, wav, app_records):
     """app_records() returns what the app recorded from its microphone: it must hold the tone of the host's source. That source
     is now and then silent on a loaded machine (a plain recording from it, with no appjail involved, shows it), so it is
     recorded directly all the while; the app fails only when it heard nothing in three tries and the source did play. A try in
-    which the direct recording got no data says nothing about the app; the test fails when that is so every time."""
+    which the direct recording got no data says nothing about the app; the test fails when that is so every time. The source
+    can stay like that between two recordings (linked and running, but its clock never ticks; seen without appjail, 3 times
+    in 1200): another recording does not free it, suspending it does."""
     played, compared = False, False
     for _ in range(3):
         wav.unlink(missing_ok=True)
         reference = subprocess.Popen(["pw-record", "--target", "host-mic", str(wav)], env=host.env, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL)
+        got_data = False
         try:
-            if not wait_for(lambda: wav.exists() and wav.stat().st_size > 4096, 10):
-                continue
-            heard = peak(app_records())
+            got_data = wait_for(lambda: wav.exists() and wav.stat().st_size > 4096, 10)
+            if got_data:
+                heard = peak(app_records())
         finally:
             reference.send_signal(signal.SIGINT)
             reference.wait(10)
+        if not got_data:
+            host.pactl("suspend-source", "host-mic", "1")
+            host.pactl("suspend-source", "host-mic", "0")
+            continue
         if heard > 1000:
             return
         compared = True
