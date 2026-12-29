@@ -6,13 +6,14 @@
 Three outcomes:
 
 * allow (the hook prints nothing; the usual permission rules then apply): git (without the options that run other
-  programs), the repository's tracked and unmodified tests/vm/*.sh and tests/container/run.sh, read-only gh commands,
-  read-only text utilities, `timeout`/`time` around any of these, grouping (subshells, braces, case), waiting
-  (`sleep`), and file housekeeping (`mkdir`, `rm`, `cp`, `mv`, `touch`, `tee`, `tar c/t`) whose every target is in the
-  agent's temporary directory;
-* ask (a prompt to the developer, with the reason): what is plausible but not provable here: a repository script that
-  is untracked or differs from HEAD, a write whose target is inside the repository or not known to the hook (a
-  redirection, `cp`, `tar x`), an `awk` program that could run or write something;
+  programs, or that lose or rewrite what others see), the repository's tracked and unmodified tests/vm/*.sh and
+  tests/container/run.sh, read-only gh commands, read-only text utilities, `timeout`/`time` around any of these,
+  grouping (subshells, braces, case), waiting (`sleep`), and file housekeeping (`mkdir`, `cp`, `touch`, `tee`, `sed -i`,
+  a redirection) in the agent's temporary directory or, as with the Edit tool, in the repository;
+* ask (a prompt to the developer, with the reason): what can lose work or is public (`git push --force`, `git clean`,
+  `git reset --hard`, `gh` writes, removing a file of the repository, anything written under `vm/`), and what is
+  plausible but not provable here: a repository script that is untracked or differs from HEAD, a target the hook does
+  not know, an `awk` program that could run or write something;
 * deny (whatever the permission mode): interpreters, shells, absolute paths, wrappers that run other programs, an
   environment set before a command, writes outside the repository and the temporary directory, writes to `.claude/`,
   `.git/`, `.githooks/` and the repository scripts.
@@ -62,6 +63,7 @@ SAFE_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 PROTECTED_DIRS = {".claude", ".git", ".githooks"}
 # what a path pattern or a recursive operation must not reach: the directories, and the scripts in the repository
 PROTECTED_ROOTS = (".claude", ".git", ".githooks", "tests/vm", "tests/container")
+KEPT_DIR = "vm"  # the guests: not in git, so what is overwritten there is gone
 SUBST = "\x00subst\x00"  # stands for a substitution's output: SUBST, its number, "\x00"
 SUBST_AT = re.compile("\x00subst\x00([0-9]+)\x00")
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
@@ -86,6 +88,17 @@ GIT_DENY_LONG = ("--upload-pack", "--receive-pack", "--exec", "--output")
 GIT_DENY_COMMANDS = {"filter-branch", "filter-repo", "mergetool", "daemon", "instaweb", "credential", "archimport",
                      "send-email"}
 GIT_WRITES = {"archive", "bundle", "format-patch"}  # write files where the hook does not look: ask
+# What an ordinary command can lose for good, or publish: these ask. The long options, the short letters, and the short
+# letters that take a value, by subcommand.
+GIT_ASK = {
+    "push": (("--force", "--force-with-lease", "--delete", "--mirror", "--prune", "--tags", "--follow-tags", "--all"), "fd", "o"),
+    "reset": (("--hard", "--merge"), "", ""), "worktree": (("--force",), "f", ""), "gc": (("--prune",), "", ""),
+    "branch": (("--force", "--delete"), "DMCdf", "u"), "update-ref": (("--stdin",), "d", "m"),
+    "switch": (("--discard-changes", "--force", "--force-create"), "fC", "c"), "checkout": (("--force",), "fB", "b"),
+}
+GIT_ASK_VERBS = {"stash": {"drop", "clear"}, "reflog": {"expire", "delete"}, "remote": {"add", "set-url", "remove", "rm", "rename"}}
+GIT_PATHS = {"rm", "mv", "checkout", "restore"}  # the subcommands that change the files their arguments name
+RELEASE_TAG = re.compile(r"(^|[:/])v[0-9]")  # pushing one publishes a release
 GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "--show-scope", "get", "list"}
 GIT_CONFIG_WRITE = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "--edit",
                     "-e", "set", "unset", "edit", "rename-section", "remove-section"}
@@ -114,7 +127,10 @@ CHECKED_ARGS = set(OPTION_DENY) | {"find", "uniq"}
 SED_WRITE = re.compile(r"(^|[;{}\s!])\s*[0-9$,/]*\s*[ewWrR](\s|$)")
 SED_SUBST = re.compile(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([A-Za-z0-9]*)")
 # awk: a program that runs, reads or writes something other than its input; `||` is a comparison
-AWK_RISK = re.compile(r"system|getline|\||ENVIRON|@include|@load|\bclose\s*\(|fflush|(print|printf)\b[^;}\n]*>")
+# read once the text of strings and of patterns is taken out
+AWK_RISK = re.compile(r"\bsystem\b|\||ENVIRON|@|\b(print|printf)\b[^;}\n]*>")
+AWK_TEXT = re.compile(r'"(?:[^"\\\n]|\\.)*"|(?<=[(~,!&|{};\n])(\s*)/(?:[^/\\\n]|\\.)+/')
+AWK_MAX = 1 << 20  # of a program file, in bytes
 SED_LONG = ("--quiet", "--silent", "--expression", "--file", "--in-place", "--line-length", "--regexp-extended",
             "--separate", "--unbuffered", "--null-data", "--zero-terminated", "--debug", "--posix", "--sandbox",
             "--follow-symlinks", "--binary", "--help", "--version")
@@ -153,6 +169,7 @@ class Context:
         self.vars = {}
         self.cwd = None if CWD in self.taint else self.start
         self.substs = []  # the bodies of the substitutions, by number: checked where the command they are in runs
+        self.bodies = []  # the heredocs of the command: the program of an `awk -f` is often one of them
         self.depth = 0  # open if/while/until/for/{ }: what runs inside is conditional or repeated
         self.certain = True  # the command in hand runs, once, in order
         self.cd_ok = False  # ... and a cd in hand is followed only by commands that need it to have worked
@@ -169,6 +186,7 @@ class Context:
         """A substitution or a heredoc body: a command of its own, whose changes do not leak out."""
         sub = Context(self.project, self.tracked, self.taint, self.start)
         sub.asks, sub.new_taint, sub.vars, sub.cwd = self.asks, self.new_taint, dict(self.vars), self.cwd
+        sub.bodies = self.bodies
         return sub
 
     def set_var(self, name, value, certain):
@@ -185,6 +203,12 @@ class Context:
         """A cd is believed only while the commands joined to it by && run, and only where it runs once, in order:
         it may have failed, and what follows a `;` or a `||` then runs where it was before. `cd` drops `name/..`
         without looking (as bash does by default); `cd -P` resolves the links first."""
+        if path is not None and self.certain and CWD not in self.taint and (path.startswith("/") or self.cwd):
+            joined = os.path.join(self.cwd or "/", path)
+            new = os.path.realpath(joined) if physical else os.path.normpath(joined)
+            if os.path.isdir(new) and any((new + "/").startswith(p.rstrip("/") + "/") for p in self.projects | self.scratches):
+                self.cwd, self.chain_cwd = new, False  # it is there: this cd does not fail
+                return
         if not self.cd_ok:
             self.new_taint.add(CWD)
         if (path is None or not self.cd_ok or CWD in self.taint
@@ -219,9 +243,9 @@ def _unquoted(line, quote):
 def _heredocs(text):
     """Remove each heredoc body (data, not commands); an unquoted one expands, so its substitutions are checked."""
     if "<<" not in text:
-        return text, []
+        return text, [], []
     lines = text.split("\n")
-    out, pending, expand = [], [], []
+    out, pending, expand, bodies = [], [], [], []
     i, quote = 0, None
     while i < len(lines):
         line = lines[i]
@@ -246,9 +270,10 @@ def _heredocs(text):
             if i >= len(lines):
                 raise Denied(f"heredoc {word!r} is not closed")
             i += 1
+            bodies.append("\n".join(body))
             if unquoted:
                 expand.append("\n".join(body))
-    return "\n".join(out), expand
+    return "\n".join(out), expand, bodies
 
 
 def _join_lines(text):
@@ -345,8 +370,6 @@ def _substitutions(text, check, ask, body=False):
             inner = text[i + 3:end]
             if end < 0 or "$(" in inner or not re.fullmatch(r"[A-Za-z0-9_+*/% ()$<>=!&|?:,-]*", inner):
                 raise Denied("arithmetic expansion with a substitution or a subscript is not checked")
-            if not re.fullmatch(r"[0-9+*/% ()-]*", inner):  # a name may hold an expression that runs a command
-                ask(f"arithmetic on a variable ($(({inner.strip()}))): its value is not known to the hook")
             out.append("0")
             i = end + 2
             continue
@@ -567,7 +590,7 @@ def _classify(word, ctx, recursive=False):
     real = os.path.realpath(path)
     if real != lexical:
         kinds.add(_kind(real, ctx, recursive))
-    for kind in ("protected", "outside", "repo", "shared", "scratch"):
+    for kind in ("protected", "outside", "kept", "repo", "shared", "scratch"):
         if kind in kinds:
             if kind in ("scratch", "shared") and _bare_glob(word):
                 return "unknown"  # a pattern may match a link that leads anywhere: not provable here
@@ -587,6 +610,8 @@ def _kind(path, ctx, recursive):
             rel = os.path.relpath(path, project)
             if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
                 return "protected"
+            if rel.split("/")[0] == KEPT_DIR:
+                return "kept"
             if any(c in rel for c in "*?[") and _glob_reaches(rel, recursive):
                 return "protected"  # a pattern that can match a protected path
             if recursive and (rel == "." or any(p == rel or p.startswith(rel + "/") for p in PROTECTED_ROOTS)):
@@ -608,7 +633,8 @@ def _glob_reaches(rel, recursive):
 
 
 def _writes(targets, ctx, verb, removing=False, recursive=False):
-    """Check where `verb` puts or removes files: the scratch directory passes, the repository asks, the rest denies.
+    """Check where `verb` puts or removes files. The scratch directory passes, and so does a write in the repository, as
+    with the Edit tool: git shows it and brings the file back. Removing there asks, and so does the guests' directory.
     A recursive operation on a directory also reaches what is inside it."""
     for word in targets:
         kind = _classify(word, ctx, recursive)
@@ -619,8 +645,8 @@ def _writes(targets, ctx, verb, removing=False, recursive=False):
                          "developer, not by a command")
         if kind == "outside":
             raise Denied(f"{verb} {word!r}: outside the repository and the scratchpad")
-        if kind == "repo":
-            ctx.ask(f"{verb} {word!r} in the repository (a file the Write tool cannot make, such as a binary?)")
+        if kind == "kept" or kind == "repo" and removing:
+            ctx.ask(f"{verb} {word!r} in the repository")
         elif kind == "unknown":
             ctx.ask(f"{verb} {word!r}: the hook cannot tell where that path points")
 
@@ -691,6 +717,8 @@ def _check_words(words, ctx, env=(), wrapped=False):
         if not ctx.tracked(script):
             ctx.ask(_untracked(script, ctx.project))
         return
+    if name == "read":  # `IFS= read -r line`: for this command alone
+        env = [e for e in env if e[0] != "IFS"]
     _check_env(env, "gh" if name == "gh" else None)
     if "/" in name:
         raise Denied(f"{name!r}: on the host only the repository's tests/vm/*.sh and tests/container/run.sh run by path")
@@ -861,7 +889,7 @@ def _export(name, args, ctx, certain):
 
 
 def _awk(args, ctx):
-    program, i = None, 0
+    program, files, i = None, [], 0
     while i < len(args):
         a = args[i]
         if a == "--":
@@ -869,17 +897,42 @@ def _awk(args, ctx):
             break
         if not a.startswith("-"):
             break
+        if a[:2] == "-f":
+            files.append(a[2:] or (args[i + 1] if i + 1 < len(args) else ""))
+            i += 1 if a[2:] else 2
+            continue
         if a[:2] not in AWK_OPTIONS:
             ctx.ask(f"awk {a}: an option that loads or writes a file")
             return
         i += 2 if a in ("-F", "-v") else 1
-    if i < len(args):
+    if files:
+        program = _awk_files(files, ctx)
+        if program is None:
+            ctx.ask("awk -f: a program the hook cannot read")
+            return
+    elif i < len(args):
         program = _expand(args[i], ctx)  # the text awk runs: a variable or a substitution is read, or asks
         if program is None:
             ctx.ask(f"awk {_raw(args[i])!r}: a program the hook cannot read before bash expands it")
             return
-    if program and AWK_RISK.search(program.replace("||", "")):
+    if program and AWK_RISK.search(AWK_TEXT.sub('""', "\n" + program).replace("||", "")):
         ctx.ask("awk with a program that could run a command or write a file")
+
+
+def _awk_files(files, ctx):
+    """The text of the programs that awk reads from files: what is there now and, since a command often writes its
+    program first, the heredocs of the command. None when there is neither."""
+    texts = list(ctx.bodies)
+    for word in files:
+        path = _expand(word, ctx)
+        if path is None or _classify(word, ctx) in ("outside", "unknown"):
+            return None
+        path = Path(ctx.cwd or ctx.project, path)
+        if path.is_file() and path.stat().st_size <= AWK_MAX:
+            texts.append(path.read_text(errors="replace"))
+        elif path.exists() or not ctx.bodies:
+            return None
+    return "\n".join(texts)
 
 
 def _vanishes(word, value):
@@ -1031,6 +1084,32 @@ def _git(args, ctx):
         raise Denied("git with an option that runs a program or writes a file")
     if sub in GIT_WRITES and not (sub == "format-patch" and "--stdout" in rest):
         ctx.ask(f"git {sub} writes files where the hook does not look")
+    _git_loses(sub, rest, ctx)
+
+
+def _git_loses(sub, rest, ctx):
+    """Ask before what git cannot bring back or what everybody sees; deny a way around the protected files and the commit
+    check. An ordinary push is allowed."""
+    words = [r for r in rest if not r.startswith("-")]
+    if sub == "commit" and _option_hit(rest, ("--no-verify",), "n", "mFcCt"):
+        raise Denied("git commit without its hook, which looks for personal data")
+    if sub in GIT_PATHS and any(_classify(w, ctx, recursive=True) == "protected" for w in words):
+        raise Denied(f"git {sub}: .claude, .git, .githooks and the repository scripts are edited by the developer")
+    hit = _option_hit(rest, *GIT_ASK[sub]) if sub in GIT_ASK else None
+    hit = hit or next((w for w in words[:1] if w in GIT_ASK_VERBS.get(sub, ())), None)
+    if sub == "push":
+        hit = hit or next((w for w in words if w[:1] in ("+", ":") or RELEASE_TAG.search(w)), None)
+    if sub == "clean" and not _option_hit(rest, ("--dry-run",), "n", "e"):
+        hit = "without -n"
+    if sub == "apply" and not any(r in ("--check", "--stat", "--numstat", "--summary", "--cached") for r in rest):
+        hit = "changes the files that the patch names"
+    if sub == "restore" and ("--staged" not in rest and "-S" not in rest or "--worktree" in rest or "-W" in rest):
+        hit = "over changes that are not committed"
+    if sub == "checkout" and not hit and not {"-b", "--orphan"} & set(rest) and ("--" in rest or any(
+            os.path.lexists(os.path.join(ctx.cwd or ctx.project, w)) for w in words)):
+        hit = "over changes that are not committed"
+    if hit:
+        ctx.ask(f"git {sub} {hit}: it can lose work, or change what is published")
 
 
 def _gh(args, ctx):
@@ -1054,6 +1133,7 @@ def _gh(args, ctx):
 
 def _sed(args, ctx):
     scripts, operands, suffixes, in_place, explicit, i = [], [], [], False, False, 0
+    sandbox = from_file = False  # with --sandbox sed itself refuses to run a command or to open another file
     while i < len(args):
         a = args[i]
         i += 1
@@ -1068,11 +1148,13 @@ def _sed(args, ctx):
             if len(matches) != 1:
                 raise Denied(f"sed {given}: an option the hook does not know")
             name = matches[0]
-            if name == "--file":
-                raise Denied("sed -f reads a script from a file")
-            if name in ("--expression", "--line-length"):  # these take a value, attached or the next word
+            if name == "--sandbox":
+                sandbox = True
+            if name in ("--expression", "--file", "--line-length"):  # these take a value, attached or the next word
                 if not eq and i < len(args):
                     value, i = args[i], i + 1
+                if name == "--file":
+                    from_file = explicit = True
                 if name == "--expression":
                     scripts.append(value)
                     explicit = True
@@ -1086,7 +1168,8 @@ def _sed(args, ctx):
                     value = a[j + 1:] or (args[i] if i < len(args) else "")
                     i += 0 if a[j + 1:] else 1
                     if ch == "f":
-                        raise Denied("sed -f reads a script from a file")
+                        from_file = explicit = True
+                        break
                     scripts.append(value)
                     explicit = True
                     break
@@ -1102,9 +1185,11 @@ def _sed(args, ctx):
         scripts.append(operands[0])
         operands = operands[1:]
     files = operands
-    for s in scripts:
+    if from_file and not sandbox:
+        raise Denied("sed -f reads a script from a file: use `sed --sandbox -f`")
+    for s in scripts if not sandbox else ():
         if SED_WRITE.search(s) or any(set(m.group(2)) & {"e", "w"} for m in SED_SUBST.finditer(s)):
-            raise Denied("a sed script that runs a command or writes a file")
+            raise Denied("a sed script that may run a command or write a file: use `sed --sandbox`, which refuses only those")
     if in_place:  # the files are written, and so are their backups
         if any("/" in s or "*" in s for s in suffixes):
             raise Denied("sed -i with a backup name the hook cannot place")
@@ -1154,7 +1239,8 @@ def _unknown(ctx):
 
 
 def _check(command, ctx):
-    text, expanding = _heredocs(command)
+    text, expanding, bodies = _heredocs(command)
+    ctx.bodies += bodies
     for body in expanding:  # when the body is read is not tracked: with nothing known
         _substitutions(_join_body(body), lambda inner: (_check(inner, _unknown(ctx.fork())), SUBST + "0\x00")[1],
                        ctx.ask, body=True)
