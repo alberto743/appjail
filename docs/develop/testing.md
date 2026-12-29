@@ -123,7 +123,9 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
   the body of a heredoc is data, except the `$(...)`, backtick and arithmetic substitutions of one with an unquoted
   delimiter, which Bash runs whatever quotes the body holds, after joining its backslash-newlines (`<(...)` is text
   there). A backslash-newline joins two lines into one command, as in Bash, except inside single quotes and at the end
-  of a comment, which ends at its newline; a comment is dropped, as Bash drops it. The arguments of `git`, `tar` and
+  of a comment, which ends at its newline; a comment is dropped, as Bash drops it. In a command with a heredoc, a
+  comment that holds a quote or a `<<` is denied unless it has a line of its own. A substitution
+  in an input redirection or a `case` word is checked with no variable known. The arguments of `git`, `tar` and
   the read-only tools are checked as Bash hands them over: an expansion the hook cannot read asks, since it may become
   an option or a remote archive, and so does one that expands to nothing, which Bash drops unless it is quoted (the
   hook cannot tell which: it checks the command without the word). Relative names are read from the directory Bash
@@ -134,7 +136,9 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
   for `Edit(./.claude/**)`, `Edit(./.git/**)` (where `core.fsmonitor` or an alias would run a program) and
   `Edit(./.githooks/**)` keep the agent from changing its own rails: the developer edits those files.
 
-The allowlist is a list of names, not a sandbox. Its limits:
+The hook is a guard rail against mistakes, not a sandbox. It reads Bash with rules of its own, so a command written to
+deceive it can pass: a spelling that an ordinary command could hold is fixed, one that only a contrived command holds is
+accepted. Its limits:
 
 - A repository script runs whatever it holds. "Tracked and equal to `HEAD`" proves that a change was committed, not
   that a person reviewed it: an agent allowed to commit can make the state the hook trusts, and a script it trusts can
@@ -144,6 +148,8 @@ The allowlist is a list of names, not a sandbox. Its limits:
   Edit rules protect.
 - The read-only tools are a list of names with the options that write or run refused, not an allowlist of options:
   a tool that gains such an option in a later version is allowed until the list learns it.
+- It denies some harmless commands: a value that looks like an option it denies (`git grep -e -FOR`,
+  `git log --grep --output`, `file --separator -C`). Use the Grep tool, or write the value attached (`--grep=...`).
 
 `tests/test_claude_hook.py` checks the hook against a table of commands, among them each bypass the automated review
 found.

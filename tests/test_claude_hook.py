@@ -32,6 +32,9 @@ def verdict(command):
 
 
 ALLOWED = [
+    "# it's a note about <<EOF\ncat <<'EOF'\nbody\nEOF\nls",
+    "cat <<EOF # note\nbody\nEOF",
+    "echo ''# x; ls",  # the quotes began a word: `#` goes on with it
     "git status",
     "git log --oneline -5 -- src/appjail/gui/app.py",
     "git log --oneline \\\n  -5 -- src",  # a backslash-newline continues the command
@@ -137,6 +140,11 @@ ALLOWED = [
 ]
 
 ASKED = [
+    # what is expanded at a moment the hook does not track: the variable may hold another value by then
+    f'T=.claude/settings.json; cat < "$(rm "$T"; printf /dev/null)"; T={SP}/n.txt',
+    f'T=.claude/settings.json; case "$(rm "$T")" in a) ls ;; esac; T={SP}/n.txt',
+    f'T=.claude/settings.json; cat <<< "$(rm "$T")"; T={SP}/n.txt',
+    f'T={SP}/n.txt; ls "$(T=.claude/settings.json; cat <<EOF\n$(rm "$T")\nEOF\n)"',
     "git log \"$UNKNOWN\" -1",  # it may expand to an option
     "E=; uniq in $E out",  # bash drops the empty word: out may be the second operand
     "tar tf \"$UNKNOWN\"",  # it may name an archive on another host
@@ -233,6 +241,15 @@ ASKED = [
 ]
 
 DENIED = [
+    # `#` goes on with a word that an escape or a joined line began: what follows runs
+    "echo foo\\ #; python3 -V",
+    "echo foo\\\n#; python3 -V",
+    "echo \\;#; python3 -V",
+    # a heredoc that a comment only mentions: the lines after it run
+    "# <<EOF\npython3 -V\nEOF",
+    "ls # <<EOF\npython3 -V\nEOF",
+    "# it's\necho ' <<EOF '\npython3 -V\nEOF",
+    "ls # it's\necho ' <<EOF '\npython3 -V\nEOF",
     "python3 -c 1",
     "python3 tests/policy_tables.py --write",
     "bash -c ls",

@@ -218,13 +218,21 @@ def _unquoted(line, quote):
 
 def _heredocs(text):
     """Remove each heredoc body (data, not commands); an unquoted one expands, so its substitutions are checked."""
+    if "<<" not in text:
+        return text, []
     lines = text.split("\n")
     out, pending, expand = [], [], []
     i, quote = 0, None
     while i < len(lines):
         line = lines[i]
         out.append(line)
+        if quote is None and line.lstrip(" \t").startswith("#") and not (i and lines[i - 1].endswith("\\")):
+            i += 1  # a comment: a quote or a `<<` in it is text
+            continue
         quote, bare = _unquoted(line, quote)
+        for n in sorted(bare):  # another `#` may or may not start one: refused where it matters, not worked out
+            if line[n] == "#" and (n == 0 or line[n - 1] in " \t;&|()<>`") and re.search(r"['\"]|<<", line[n:]):
+                raise Denied("a comment with a quote or `<<` next to a heredoc: put it on a line of its own")
         for m in re.finditer(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2", line):
             if m.start() in bare:  # a `<<` inside a quoted string is text
                 pending.append((m.group(3), m.group(1) == "-", not m.group(2)))
@@ -249,17 +257,17 @@ def _join_lines(text):
     $(...) and `...` the quotes start afresh (a `'` there is a quote even within outer double quotes)."""
     out, i, quote = [], 0, None
     nest = []  # for each open substitution: the quote around it, its closer, and the parentheses open inside it
-    closed = -1  # where the last substitution closed
+    start = True  # a word may start here: what an escape or a joined line leaves behind counts, not the character before
     while i < len(text):
         c = text[i]
         if c == "\\" and quote != "'" and i + 1 < len(text):
             if text[i + 1] != "\n":
                 out.append(text[i:i + 2])
+                start = False
             i += 2
             continue
         # a `#` that starts a word starts a comment, which bash drops; after the `)` of a substitution it does not
-        if quote is None and c == "#" and (i == 0 or text[i - 1] in " \t\n;&|(<>" or (text[i - 1] == ")"
-                                                                                     and closed != i - 1)):
+        if quote is None and c == "#" and start:
             end = text.find("\n", i)
             i = len(text) if end < 0 else end  # dropped: a backslash in it escapes nothing, quotes in it are text
             continue
@@ -267,14 +275,17 @@ def _join_lines(text):
             nest.append([quote, ")", 0])
             quote = None
             out.append("$(")
+            start = True
             i += 2
             continue
+        start = quote is None and c in " \t\n;&|(<>)"
         if c == "`" and quote != "'":
             if nest and nest[-1][1] == "`" and quote is None:
                 quote = nest.pop()[0]
             else:
                 nest.append([quote, "`", 0])
                 quote = None
+                start = True
         elif quote is None and nest and nest[-1][1] == ")" and c in "()":
             if c == "(":
                 nest[-1][2] += 1
@@ -282,7 +293,7 @@ def _join_lines(text):
                 nest[-1][2] -= 1
             else:
                 quote = nest.pop()[0]
-                closed = i
+                start = False  # `$(...)#` goes on with the word
         elif c == "'" and quote != '"':
             quote = None if quote == "'" else "'"
         elif c == '"' and quote != "'":
@@ -1136,15 +1147,17 @@ def _run_substs(ctx, words):
                 _check(inner, ctx.fork())
 
 
-def _unknown_dir(ctx):
+def _unknown(ctx):
+    """For what runs at a moment the hook does not track: neither the directory nor a variable is known there."""
+    ctx.vars = {}
     ctx.cwd = None
     return ctx
 
 
 def _check(command, ctx):
     text, expanding = _heredocs(command)
-    for body in expanding:  # when the body is read is not tracked: from a directory the hook does not know
-        _substitutions(_join_body(body), lambda inner: (_check(inner, _unknown_dir(ctx.fork())), SUBST + "0\x00")[1],
+    for body in expanding:  # when the body is read is not tracked: with nothing known
+        _substitutions(_join_body(body), lambda inner: (_check(inner, _unknown(ctx.fork())), SUBST + "0\x00")[1],
                        ctx.ask, body=True)
     text = _substitutions(_join_lines(text), lambda inner: _queue(ctx, inner), ctx.ask)
     for item in _commands(_tokens(text), ctx):
@@ -1174,11 +1187,11 @@ def _check(command, ctx):
             for target in redirects:  # written before the command's own cd or assignment takes effect
                 _write_target(target, ctx)
             _check_words(words, ctx)
-    # what was never part of a command checked above (a case word, a pattern): from a directory the hook does not know
+    # what was never part of a command checked above (a case word, a pattern): with nothing known
     for n, inner in enumerate(ctx.substs):
         if inner is not None:
             ctx.substs[n] = None
-            _check(inner, _unknown_dir(ctx.fork()))
+            _check(inner, _unknown(ctx.fork()))
 
 
 def tracked_unmodified(project):

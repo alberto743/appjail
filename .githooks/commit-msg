@@ -10,14 +10,15 @@
 msg="$1"
 patterns="$(dirname "$0")/forbidden-patterns"
 # "#" lines too: with -m, -F or a cleanup mode that keeps them they stay in the commit, and CI reads them. After an editor,
-# two things that git wrote and removes again are left out: the diff of `git commit -v` below the scissors line, and the
-# comments at the end of the message (the status, with file names), unless commit.cleanup keeps them. Without an editor
-# (git then sets GIT_EDITOR=:) git writes neither, and the whole text is read.
+# two things that git wrote and removes again are left out, unless commit.cleanup keeps such lines: the comments at the end
+# of the message (the status, with file names), and below a scissors line the lines of a diff (`git commit -v`). Without an
+# editor (git then sets GIT_EDITOR=:) git writes neither, and the whole text is read.
 case $(git config commit.cleanup) in verbatim|whitespace) keep=1 ;; *) keep=0 ;; esac
 if [ "${GIT_EDITOR:-}" = : ]; then body=$(cat "$msg")
 else body=$(awk -v keep="$keep" '
     /^# -* >8 -*$/ {cut = 1}
-    cut && /^diff --/ {exit}
+    !keep && cut && /^diff --/ {diff = 1}
+    diff && /^([-+ @\\]|diff |index |old mode |new mode |new file |deleted file |(dis)?similarity |rename |copy |Binary files )/ {next}
     !keep && (/^#/ || (held != "" && /^[ \t]*$/)) {held = held $0 "\n"; next}
     {printf "%s", held; held = ""; print}' "$msg"); fi
 status=0
