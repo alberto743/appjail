@@ -39,8 +39,9 @@ hostile() {  # hostile MODE: the client, with a neighbor app and a keystroke lis
 	timeout -k 5 65 python3 at.py keys 45 >keys.log 2>&1 &
 	keys=$!
 	there 'grep -q "^listening" keys.log'; listening=$?
-	timeout -k 5 30 $H "$1" python3 /a11y/probe.py
-	if [ $window -ne 0 ]; then echo "NOT VALID: the neighbor app showed no window"
+	timeout -k 5 30 $H "$1" python3 /a11y/probe.py; client=$?  # refused calls are printed and leave it at 0
+	if [ $client -ne 0 ]; then echo "NOT VALID: the client ended with status $client before it was through"
+	elif [ $window -ne 0 ]; then echo "NOT VALID: the neighbor app showed no window"
 	elif [ $listening -ne 0 ]; then echo "NOT VALID: the keystroke listener was not registered"
 	elif kill -0 $keys && kill -0 $neighbor; then echo "the listener and the neighbor app were there from before to the end"
 	else echo "NOT VALID: the listener or the neighbor app had ended before the client"; fi

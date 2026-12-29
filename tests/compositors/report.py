@@ -208,7 +208,9 @@ def appjail_cell(outcome):
     if any(outcome[k].get("error") for k in ("by_name", "by_unique_name")):
         text += " (an error from the service)"
     if "service_call" in outcome:
-        text += ", the service's own call " + {True: "works", False: "blocked", None: "not tried"}[outcome["service_call"]["reached"]]
+        own = outcome["service_call"]
+        said = "answered with an error" if own.get("error") else {True: "works", False: "blocked", None: "not tried"}[own["reached"]]
+        text += f", the service's own call {said}"
     return text
 
 
