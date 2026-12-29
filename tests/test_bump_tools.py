@@ -80,14 +80,21 @@ def test_measure_refuses_a_non_regular_member(tmp_path):
         bump.measure(arc, "m")
 
 
-def _fake_run(monkeypatch, pr_status, delete_status=0, prs="[]"):
+BOT = "bot@users.noreply.github.com"
+
+
+def _fake_run(monkeypatch, pr_status, delete_status=0, prs="[]", branch="", tip=BOT):
+    """branch: the commit of the branch on origin, if there is one; tip: who made it."""
     calls = []
 
     def run(*cmd, capture=False, check=True):
         calls.append(cmd)
-        status = {("gh", "pr", "create"): pr_status, ("git", "push", "origin", "--delete"): delete_status}
-        out = prs if cmd[:3] == ("gh", "pr", "list") else "0123abc\n" if cmd[:2] == ("git", "rev-parse") else ""
-        return bump.subprocess.CompletedProcess(cmd, status.get(cmd[:3], status.get(cmd[:4], 0)), out, "")
+        if cmd[:2] == ("git", "push") and cmd[-1].startswith(":"):
+            return bump.subprocess.CompletedProcess(cmd, delete_status, "", "")
+        out = {("gh", "pr", "list"): prs, ("git", "rev-parse", "HEAD"): "0123abc\n", ("git", "config", "user.email"): BOT + "\n",
+               ("git", "ls-remote", "--heads"): f"{branch}\trefs/heads/x\n" if branch else "",
+               ("git", "log", "-1"): f"{tip}\n{tip}\n"}.get(cmd[:3], "")
+        return bump.subprocess.CompletedProcess(cmd, pr_status if cmd[:3] == ("gh", "pr", "create") else 0, out, "")
     monkeypatch.setattr(bump, "run", run)
     return calls
 
@@ -97,7 +104,8 @@ def test_a_refused_pull_request_deletes_the_pushed_branch(monkeypatch):
     calls = _fake_run(monkeypatch, pr_status=1)
     with pytest.raises(SystemExit, match="branch was deleted.*Workflow permissions"):
         bump.open_pr("bump-gh-9.9.9", "tools: bump gh to 9.9.9", "body")
-    assert calls[-1] == ("git", "push", "origin", "--delete", "bump-gh-9.9.9")
+    # only as it was pushed: a commit somebody added meanwhile keeps the branch
+    assert calls[-1] == ("git", "push", "--force-with-lease=refs/heads/bump-gh-9.9.9:0123abc", "origin", ":refs/heads/bump-gh-9.9.9")
 
 
 def test_an_opened_pull_request_keeps_the_branch(monkeypatch):
@@ -126,13 +134,38 @@ def test_a_release_with_a_pull_request_open_or_closed_is_left_alone(monkeypatch,
     assert "already proposed" in capsys.readouterr().out and len(calls) == 1
 
 
-def test_a_branch_without_a_pull_request_is_made_again(monkeypatch):
-    """Left by a run that failed between the push and the pull request: it was skipped for good."""
+def _bump_to_the_push(monkeypatch, tmp_path, **run):
+    """bump() of a release that downloads and verifies; the commands it ran."""
+    _release(monkeypatch, digest="sha256:" + SHA)
+    pins = tmp_path / "tools.py"
+    pins.write_text(TEXT)
+    monkeypatch.setattr(bump, "TOOLS_PY", pins)
+    monkeypatch.setattr(bump, "download", lambda *_a: None)
+    monkeypatch.setattr(bump, "measure", lambda *_a: (1, SHA, 1, SHA))
+    calls = _fake_run(monkeypatch, pr_status=0, **run)
+    bump.bump("gh")
+    return calls
+
+
+def test_a_branch_without_a_pull_request_is_made_again(monkeypatch, tmp_path):
+    """Left by a run that failed between the push and the pull request: it was skipped for good. It is replaced in one push,
+    as it was seen: never deleted before the new one is ready."""
+    calls = _bump_to_the_push(monkeypatch, tmp_path, branch="abc123")
+    pushes = [c for c in calls if c[:2] == ("git", "push")]
+    assert pushes == [("git", "push", "--force-with-lease=refs/heads/bump-gh-99.0.0:abc123", "origin", "bump-gh-99.0.0")]
+
+
+def test_a_new_branch_is_pushed_only_where_there_is_none(monkeypatch, tmp_path):
+    calls = _bump_to_the_push(monkeypatch, tmp_path)
+    assert ("git", "push", "--force-with-lease=refs/heads/bump-gh-99.0.0:", "origin", "bump-gh-99.0.0") in calls
+
+
+def test_a_branch_somebody_else_worked_on_is_left_alone(monkeypatch):
     _release(monkeypatch)
-    calls = _fake_run(monkeypatch, pr_status=0)
-    with pytest.raises(SystemExit, match="no sha256 digest"):  # it went on to the asset
+    calls = _fake_run(monkeypatch, pr_status=0, branch="abc123", tip="someone@users.noreply.github.com")
+    with pytest.raises(SystemExit, match="not this job's"):
         bump.bump("gh")
-    assert ("git", "push", "origin", "--delete", "bump-gh-99.0.0") in calls
+    assert not any(c[:2] == ("git", "push") for c in calls)
 
 
 def test_the_other_tool_is_tried_after_a_failure(monkeypatch, capsys):

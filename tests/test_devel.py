@@ -175,9 +175,14 @@ def test_without_devel_nothing_can_be_traced(sandbox, runtime):
 
 @integration
 @needs_ptrace
-def test_with_devel_ptrace_and_one_personality_work_and_the_rest_stays_refused(sandbox, runtime):
+def test_with_devel_an_app_can_be_traced(sandbox, runtime):
+    assert probe(sandbox, runtime, devel=True)["traceme"] == 0
+
+
+@integration
+def test_with_devel_one_personality_works_and_the_rest_stays_refused(sandbox, runtime):
     r = probe(sandbox, runtime, devel=True)
-    assert r["traceme"] == 0 and r["persona_no_aslr"] == 0
+    assert r["persona_no_aslr"] == 0
     assert r["persona_page_zero"] == errno.EPERM and r["persona_read_implies_exec"] == errno.EPERM
     assert r["perf_event_open"] == errno.EPERM and r["process_vm_readv"] == errno.EPERM
 

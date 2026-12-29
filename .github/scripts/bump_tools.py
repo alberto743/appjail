@@ -163,9 +163,9 @@ def bump(name):
     if json.loads(run("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number", capture=True).stdout):
         print(f"{name}: {branch} was already proposed")  # an open pull request, or one closed to decline the release
         return
-    if run("git", "ls-remote", "--exit-code", "--heads", "origin", branch, check=False, capture=True).returncode == 0:
+    left = leftover(branch)
+    if left:
         print(f"{name}: {branch} has no pull request, left by a run that failed: made again")
-        run("git", "push", "origin", "--delete", branch)
     asset_name = spec["asset"].format(v=new)
     asset = next((a for a in rel["assets"] if a["name"] == asset_name), None)
     if asset is None:
@@ -186,9 +186,24 @@ def bump(name):
     TOOLS_PY.write_text(rewrite(text, name, new, size, sha, exe_size, exe_sha))
     run("git", "switch", "-c", branch)
     run("git", "commit", "-am", f"tools: bump {name} to {new}")
-    run("git", "push", "origin", branch)
+    # over the leftover only as it was seen above: a push of somebody else meanwhile makes this one fail
+    run("git", "push", f"--force-with-lease=refs/heads/{branch}:{left}", "origin", branch)
     run("gh", "label", "create", "tools", "--description", "Pinned helper tools", "--force")
     open_pr(branch, f"tools: bump {name} to {new}", body(name, spec, old, new, rel, size, sha, exe_size, exe_sha))
+
+
+def leftover(branch):
+    """The commit of the branch on origin, "" without one. Only what a run of this job left counts, a commit of the bot: anything
+    else is somebody's work, and stays."""
+    listed = run("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", capture=True).stdout.split()
+    if not listed:
+        return ""
+    sha = listed[0]
+    run("git", "fetch", "--quiet", "origin", sha)
+    bot = run("git", "config", "user.email", capture=True).stdout.strip()
+    if run("git", "log", "-1", "--format=%ae%n%ce", sha, capture=True).stdout.split() != [bot, bot]:
+        raise SystemExit(f"{branch}: it has no pull request but ends in a commit that is not this job's; delete it or open one")
+    return sha
 
 
 def open_pr(branch, title, text):
@@ -196,7 +211,9 @@ def open_pr(branch, title, text):
     if run("gh", "pr", "create", "--label", "tools", "--base", "main", "--head", branch, "--title", title,
            "--body", text, check=False).returncode == 0:
         return
-    deleted = run("git", "push", "origin", "--delete", branch, check=False).returncode == 0
+    head = run("git", "rev-parse", "HEAD", capture=True).stdout.strip()  # as pushed: later commits of others are kept
+    deleted = run("git", "push", f"--force-with-lease=refs/heads/{branch}:{head}", "origin", f":refs/heads/{branch}",
+                  check=False).returncode == 0
     raise SystemExit(f"{branch}: the pull request could not be opened (gh's message is above), and the branch "
                      + ("was deleted" if deleted else "could not be deleted (git's message is above)")
                      + "; the next run tries again. If gh says GitHub Actions may not create pull requests, allow it in "

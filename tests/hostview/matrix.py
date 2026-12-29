@@ -243,36 +243,37 @@ def run_once(app, scenario, variant, workdir, allow=(), files=None):
         env["TERM"] = "xterm"
     inner = [IMG, *args] if scenario != "probe" else args
     filter_fd = seccomp.open_fd(perms.userns, perms.devel)  # as `run` does: only the view may differ
-    argv = [jail.find_bwrap(), *runtimejail.runtime_args(root=root, home=home, etc_dir=etc, perms=perms,
-                                                          uid=os.getuid(), host_env=env, command=inner,
-                                                          seccomp_fd=filter_fd)]
-    trace = Path(workdir) / f"{app}-{scenario}-{variant}.trace"
-    strace = ["strace", "-f", "-y", "-qq", "-s", "120", "-o", str(trace), "-e",
-              "trace=execve,execveat,openat,open,stat,newfstatat,statx,access,readlink"]
-    t0 = time.time()
-    shown = ""
-    if mode and mode[0] == "pty":
-        master, slave = pty.openpty()
-        proc = subprocess.Popen([*strace, *argv], stdin=slave, stdout=slave, stderr=slave, pass_fds=(filter_fd,), start_new_session=True)
-        os.close(filter_fd)
-        os.close(slave)
-        shown = drive(master, mode[1], 8).decode("utf-8", "replace")
-        proc.kill()
-        proc.wait()
-        os.close(master)
-        rc = proc.returncode
-    else:
-        limit = mode[1] if mode else 40
-        proc = subprocess.Popen([*strace, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, pass_fds=(filter_fd,), start_new_session=True)
-        os.close(filter_fd)
-        try:
-            shown, _ = proc.communicate(timeout=limit)
+    try:
+        argv = [jail.find_bwrap(), *runtimejail.runtime_args(root=root, home=home, etc_dir=etc, perms=perms,
+                                                              uid=os.getuid(), host_env=env, command=inner,
+                                                              seccomp_fd=filter_fd)]
+        trace = Path(workdir) / f"{app}-{scenario}-{variant}.trace"
+        strace = ["strace", "-f", "-y", "-qq", "-s", "120", "-o", str(trace), "-e",
+                  "trace=execve,execveat,openat,open,stat,newfstatat,statx,access,readlink"]
+        t0 = time.time()
+        shown = ""
+        if mode and mode[0] == "pty":
+            master, slave = pty.openpty()
+            proc = subprocess.Popen([*strace, *argv], stdin=slave, stdout=slave, stderr=slave, pass_fds=(filter_fd,), start_new_session=True)
+            os.close(slave)
+            shown = drive(master, mode[1], 8).decode("utf-8", "replace")
+            proc.kill()
+            proc.wait()
+            os.close(master)
             rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, 9)
-            shown, _ = proc.communicate()
-            rc = "up" if mode else "hang"  # a window app still running when the time is up is a start that worked
+        else:
+            limit = mode[1] if mode else 40
+            proc = subprocess.Popen([*strace, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, pass_fds=(filter_fd,), start_new_session=True)
+            try:
+                shown, _ = proc.communicate(timeout=limit)
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, 9)
+                shown, _ = proc.communicate()
+                rc = "up" if mode else "hang"  # a window app still running when the time is up is a start that worked
+    finally:
+        os.close(filter_fd)
     execs, found, missing = parse_trace(trace)
     return {"app": app, "scenario": scenario, "variant": variant, "rc": rc, "seconds": round(time.time() - t0, 1),
             "text": ANSI.sub("", shown)[-1200:], "execs": sorted(execs), "failed_execs": sorted(FAILED_EXECS),

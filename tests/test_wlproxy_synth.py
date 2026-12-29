@@ -776,5 +776,4 @@ def test_a_proxy_that_does_not_start_leaves_nothing_behind(server, short_dir):
     with pytest.raises(RuntimeError, match="did not start"):
         proxy.__enter__()
     assert proxy.proc.returncode == 1 and not proxy.path.exists()
-    proxy.proc.stderr.close()
     assert len(os.listdir("/proc/self/fd")) == before

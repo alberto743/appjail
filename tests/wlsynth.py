@@ -622,6 +622,8 @@ class ProxyProcess:
             self.proc.kill()
             code = self.proc.wait()
         self.reader.join(5)
+        if not self.reader.is_alive():
+            self.proc.stderr.close()
         with contextlib.suppress(FileNotFoundError):
             self.path.unlink()
         return time.perf_counter() - start, code

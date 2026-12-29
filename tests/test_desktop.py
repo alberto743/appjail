@@ -567,4 +567,5 @@ def test_prune_leaves_an_entry_whose_app_another_command_is_working_on(h, xdg, m
     monkeypatch.setattr(store, "LOCK_TIMEOUT", 0.2)
     with store.app_lock("busy"):
         out = run(["desktop", "--prune"]).text
-    assert "stays" in out and desktop.entry_path("busy").exists() and not desktop.entry_path("gone").exists()
+    assert "stays" in out and "No dangling" not in out
+    assert desktop.entry_path("busy").exists() and not desktop.entry_path("gone").exists()

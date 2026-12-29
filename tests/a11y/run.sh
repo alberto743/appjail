@@ -23,17 +23,29 @@ for tk in gtk qt; do
 	sleep 3; python3 at.py tree apps 2>&1 | grep -v dbind; wait $events
 done
 
-hostile() {  # hostile MODE: the client, with a neighbor app and a keystroke listener that both outlive it
-	$H proxy python3 /a11y/apps.py gtk 40 >/dev/null 2>&1 &
+there() {  # there COMMAND: whether it succeeds within 20 tries
+	n=0
+	until eval "$1"; do
+		n=$((n + 1))
+		[ $n -lt 20 ] || return 1
+		sleep 0.5
+	done
+}
+
+hostile() {  # hostile MODE: the client, with a neighbor app and a keystroke listener that are there before it and outlive it
+	timeout -k 5 80 $H proxy python3 /a11y/apps.py gtk 60 >/dev/null 2>&1 &
 	neighbor=$!
-	sleep 3
-	python3 at.py keys 35 &
+	there 'timeout 5 python3 at.py tree apps 2>/dev/null | grep -q frame'; window=$?
+	timeout -k 5 65 python3 at.py keys 45 >keys.log 2>&1 &
 	keys=$!
-	sleep 2
-	$H "$1" python3 /a11y/probe.py
-	if kill -0 $keys && kill -0 $neighbor; then echo "the listener and the neighbor app were there to the end"
+	there 'grep -q "^listening" keys.log'; listening=$?
+	timeout -k 5 30 $H "$1" python3 /a11y/probe.py
+	if [ $window -ne 0 ]; then echo "NOT VALID: the neighbor app showed no window"
+	elif [ $listening -ne 0 ]; then echo "NOT VALID: the keystroke listener was not registered"
+	elif kill -0 $keys && kill -0 $neighbor; then echo "the listener and the neighbor app were there from before to the end"
 	else echo "NOT VALID: the listener or the neighbor app had ended before the client"; fi
 	wait $keys $neighbor
+	cat keys.log
 }
 echo "== 2. a hostile client behind the proxy, with a neighbor app and a keystroke listener"
 hostile proxy

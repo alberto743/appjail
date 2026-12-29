@@ -20,6 +20,9 @@ force=0; [ "${1:-}" = --force ] && force=1
 
 mkdir -p "$dl" "$vm/run"
 
+# a guest and its variants share the image and test-guests.sh creates them side by side: one downloads, the others wait
+exec 9>"$dl/.lock"
+flock 9
 if [ ! -f "$dl/$img" ]; then  # downloaded aside: a file of that name is trusted by the next run, so only a verified one gets it
 	mkdir -p "$dl/part"
 	curl -fsSL -o "$dl/part/$sums" "$base_url/$sums"
@@ -28,6 +31,7 @@ if [ ! -f "$dl/$img" ]; then  # downloaded aside: a file of that name is trusted
 	mv -f "$dl/part/$sums" "$dl/part/$img" "$dl/"
 	rmdir "$dl/part"
 fi
+exec 9>&-
 
 if [ "$force" = 1 ] || [ ! -f "$vm/run/disk.qcow2" ]; then
 	rm -f "$vm/run/disk.qcow2" "$vm/run/seed.iso" "$vm/run/known_hosts" "$vm/run/console.log"

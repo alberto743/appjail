@@ -232,6 +232,8 @@ def listens(path):
 
 def wayland_info(session, directory, name):
     out = probe.run(["wayland-info"], env=env_for(session, directory, name))
+    if out.returncode != 0:  # it could not read the list: that says nothing about the list
+        raise RunError(f"wayland-info failed: {(out.stderr or '').strip()[-120:]}")
     return sorted({line.split("'")[1] for line in out.stdout.splitlines() if line.startswith("interface: '")})
 
 

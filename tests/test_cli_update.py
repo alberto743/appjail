@@ -967,3 +967,14 @@ def test_a_variable_refused_by_a_later_appjail_can_be_seen_and_removed(h):
     assert command == ["appjail", "perms", "app", "--unset-env", "AT_SPI_BUS_ADDRESS"]
     perms(h, *command[3:])
     assert manifest.load(path).env == (("GREETING", "hi"),)
+
+
+def test_the_command_that_removes_many_refused_entries_is_printed_whole(h):
+    path = installed(h)
+    names = [f"LD_{'X' * 57}{i:02}" for i in range(32)]
+    path.write_text(path.read_text() + "\n[env]\n" + "".join(f'{n} = "x"\n' for n in names))
+    command = perms(h).text.split("this removes them: ")[1].split("app permissions")[0]
+    words = shlex.split(command)
+    assert words[:3] == ["appjail", "perms", "app"] and [w for w in words if w.startswith("LD_")] == names
+    perms(h, *words[3:])
+    assert manifest.load(path).env == ()

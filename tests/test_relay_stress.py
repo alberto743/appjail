@@ -277,6 +277,7 @@ def workers(mode, n, data_dir, app, *args, apps=None, each=None):
                                           start_new_session=True))
             STARTED.append(procs[-1])
         os.close(ready_w)
+        ready_w = None
         end, waiting = time.monotonic() + 60, 0
         while waiting < n:
             assert select.select([ready_r], [], [], max(0.0, end - time.monotonic()))[0], "the workers did not start"
@@ -286,6 +287,8 @@ def workers(mode, n, data_dir, app, *args, apps=None, each=None):
     finally:
         os.close(r)
         os.close(ready_r)
+        if ready_w is not None:
+            os.close(ready_w)
         os.close(w)  # closing the write end releases them all together
     return procs
 
@@ -511,13 +514,18 @@ def test_a_launcher_killed_hard_leaves_a_fifo_the_next_launch_replaces(data):
 
 
 def test_a_link_that_came_first_waits_for_the_app_to_settle(tmp_path):
-    """An app needs a moment to be the instance that takes links: until then a helper would start as a second app."""
-    started = time.monotonic()
+    """An app needs a moment to be the instance that takes links: until then a helper would start as a second app. Both times
+    are the processes' own, since the boot: when the kernel started the app, and when the helper ran."""
+    helper = tmp_path / "helper.sh"
+    helper.write_text(HELPER + 'read -r now _ < /proc/uptime\necho "$now" > "$LOG.when"\n')
+    helper.chmod(0o755)
     proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "60"])
     write_links(fifo, ["gemini://x/early"])
-    log = tmp_path / "log"
-    assert wait_for(log.exists, 30)
-    assert time.monotonic() - started >= 1.0  # SETTLE in relay.RELAY
+    log, when = tmp_path / "log", tmp_path / "log.when"
+    assert wait_for(lambda: when.exists() and when.read_text().endswith("\n"), 30)
+    app = next(pid for pid in children(proc.pid) if Path(f"/proc/{pid}/comm").read_text() == "sleep\n")
+    born = int(Path(f"/proc/{app}/stat").read_text().rpartition(")")[2].split()[19]) / os.sysconf("SC_CLK_TCK")
+    assert float(when.read_text()) - born >= 0.98  # SETTLE in relay.RELAY is 1.0; both clocks count in hundredths
     assert log.read_text() == "gemini://x/early\n" and proc.poll() is None
 
 

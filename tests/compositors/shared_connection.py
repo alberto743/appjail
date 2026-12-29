@@ -42,6 +42,8 @@ PRIVILEGED_CALL = {
     "org.kde.plasmashell": ("/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "('print(1 + 1)',)"),
 }
 PROXY_ERRORS = {f"org.freedesktop.DBus.Error.{e}" for e in ("AccessDenied", "ServiceUnknown", "NameHasNoOwner")}
+# What the bus itself answers for a name that has gone since it was listed: the call reached nobody, and nobody refused it.
+GONE = {f"org.freedesktop.DBus.Error.{e}" for e in ("ServiceUnknown", "NameHasNoOwner")}
 # The service's own side-effect-free call, which a confined grant must still reach (removing a notification that does not
 # exist changes nothing).
 SERVICE_CALL = {
@@ -71,7 +73,8 @@ def refused_by_proxy(name, message):
 
 def through_proxy(session, rules, calls):
     """Start xdg-dbus-proxy with `--filter` and `rules`, connect through it and send each (destination, call). `reached`: the
-    proxy let the call through; `error` names what the service answered when it was not a result."""
+    proxy let the call through, or None when the name had gone; `error` names what the service answered when it was not a
+    result."""
     import gi
 
     gi.require_version("Gio", "2.0")
@@ -100,6 +103,9 @@ def through_proxy(session, rules, calls):
                         raise
                     message = e.message.removeprefix(f"GDBus.Error:{remote}: ")
                     refused = refused_by_proxy(remote, message)
+                    if remote in GONE and not refused:
+                        out.append({"reached": None, "answer": f"{remote}: {message}"[:160]})
+                        continue
                     out.append({"reached": not refused, "answer": f"{remote}: {message}"[:160], **({} if refused else {"error": remote})})
             return out
         finally:

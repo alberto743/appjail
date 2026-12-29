@@ -296,7 +296,7 @@ def cmd_perms(args, console):
     if refused:  # one command for all of them: a save is refused while any is left
         words = [w for key, entry, _ in refused
                  for w in (manifest.GRANT_FLAGS[key], entry.partition(":")[0] if key == "dirs" else entry)]
-        console.warn("this removes them: " + shlex.join(["appjail", "perms", name, *words]))
+        console.warn("this removes them: " + shlex.join(["appjail", "perms", name, *words]), max_len=None)  # to be copied: whole or useless
     changes = flag_changes(args)
     dirs = dir_changes(args, p.dirs)
     if dirs != p.dirs:

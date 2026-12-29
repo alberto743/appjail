@@ -325,6 +325,7 @@ if [ -n "$1" ]; then
   echo "$1" >> /home/app/links.log
   exit 0
 fi
+while [ ! -e /home/app/go ]; do sleep 0.05; done
 touch /tmp/running
 echo started > /home/app/started
 while [ ! -e /home/app/stop ]; do sleep 0.1; done
@@ -345,6 +346,7 @@ def test_links_reach_the_running_app_through_the_relay(sandbox, runtime):
             thread.start()
             assert relay.send("app", ["gemini://localhost/early"])  # queued while the app is still starting
             assert not (kw["home"] / "started").exists(), "the app was running before the early link was sent"
+            (kw["home"] / "go").write_text("")  # what the app waits for: the early link always comes first
             assert wait_for(lambda: (kw["home"] / "started").exists(), 20)
             assert relay.send("app", ["gemini://localhost/a b?x=1&y=\"q\"", "gopher://localhost/refused"])
             log = kw["home"] / "links.log"

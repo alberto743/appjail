@@ -105,7 +105,12 @@ prepare() {  # prepare GUEST: created, running and provisioned, or a failure wri
 	fi
 	# always: a guest created by hand may be at its first boot still (it returns at once when cloud-init has ended)
 	state "$g" "waiting for cloud-init"
-	GUEST=$g "$here/ssh.sh" 'sudo cloud-init status --wait' >>"$log" 2>&1 || true
+	rc=0
+	GUEST=$g timeout -k 10 900 "$here/ssh.sh" 'sudo cloud-init status --wait' >>"$log" 2>&1 || rc=$?
+	case $rc in 124|137)  # any other status is cloud-init's own verdict, which provision.sh does not depend on
+		echo "cloud-init had not finished in the $g guest after 15 minutes" >>"$log"
+		return 1 ;;
+	esac
 	want=$(guest_stamp "$g")
 	have=$(GUEST=$g "$here/ssh.sh" "cat $(guest_var "$g" stamp_file) 2>/dev/null" 2>/dev/null || true)
 	if [ "$have" != "$want" ]; then

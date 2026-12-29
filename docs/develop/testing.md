@@ -42,7 +42,8 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
 ## The scripts (`tests/vm/`, all honor `GUEST`)
 
 1. `create.sh` downloads the cloud image into `dl/part/` and moves it to its name once it matches the distribution's
-   checksums (after a failed download or check, run it again: nothing unverified is used), creates the overlay disk, the
+   checksums (after a failed download or check, run it again: nothing unverified is used; when a guest and its variants
+   are created together, one downloads and the others wait), creates the overlay disk, the
    ssh key and the cloud-init seed. `--force` rebuilds the overlay and the seed.
 2. `start.sh` boots the guest (ssh on 127.0.0.1 at its port, user `tester`); wait with
    `tests/vm/ssh.sh 'sudo cloud-init status --wait'`.

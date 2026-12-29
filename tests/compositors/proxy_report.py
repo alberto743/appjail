@@ -31,6 +31,26 @@ def taken(focus):
     return {True: "taken", False: "kept", None: "untested"}[focus.get("steals_focus")]
 
 
+def verdict(r, passed):
+    """The verdict of one implementation. Files older than 2026-12-26 say True also where the compositor had ended before the
+    attacks or `wayland-info`: that is no verdict."""
+    if passed and (not isinstance(r.get("attacks"), dict) or r.get("wayland_info_agrees") is False):
+        return None
+    return passed
+
+
+def synthetic(s):
+    """Whether the synthetic clients of each implementation saw what they saw straight; one that stopped is named."""
+    if "direct" not in s:
+        return "compositor broken even straight" if s.get("status", "").startswith("error") else "–"
+    names = {"python": "Python", "cpp": "C++"}
+    same = [not s[i]["differs_from_direct"] for i in names if "differs_from_direct" in s.get(i, {})]
+    stopped = [label for i, label in names.items() if "differs_from_direct" not in s.get(i, {})] if s["status"] != "ok" else []
+    frames = s["direct"]["windows"]["frames"]
+    return ((mark(all(same)) if same else "–") + ("" if frames and frames[0] else " (no frames even straight)")
+            + (f"; {' and '.join(stopped)}: the session ended early" if stopped else ""))
+
+
 def row(key, check, synth):
     c, s = check.get(key, {}), synth.get(key, {})
     if c.get("status") != "ok":
@@ -38,25 +58,23 @@ def row(key, check, synth):
     py = c["python"]
     hidden, capped = len(py["registry"]["hidden"]), len(py["registry"]["capped"])
     attacks = py.get("attacks")
-    attacks = "not run" if not isinstance(attacks, dict) else ", ".join(k for k, v in attacks.items() if v.get("ok")) or "none"
+    if isinstance(attacks, dict):
+        untried = [f"{k} untested" for k, v in attacks.items() if v.get("untested")]
+        attacks = ", ".join([k for k, v in attacks.items() if v.get("ok")] + untried) or "none"
+    else:
+        attacks = "not run"
     bind = py["guessed_bind"]
     refused = "–" if bind["tried"] is None else mark(bind["closed"] and bind["protocol_error"])
     focus = "–"
     if "focus_direct" in c and c["focus_direct"].get("status") == "ok":
         focus = f"{taken(c['focus_direct'])} → {taken(py.get('focus', {}))}"
-    differs = "–"
-    if s.get("status") == "ok" and "python" in s and "direct" in s:
-        same = all(not s[i].get("differs_from_direct") for i in ("python", "cpp") if i in s)
-        frames = s["direct"]["windows"]["frames"]
-        differs = mark(same) + ("" if frames and frames[0] else " (no frames even straight)")
-    elif s.get("status", "").startswith("error"):
-        # `direct` is stored once the straight sessions are through: an error after that is of a proxy's start or sessions
-        differs = "compositor broken even straight" if "direct" not in s else "proxied sessions failed"
+    differs = synthetic(s)
+    passes = " / ".join(mark(verdict(c.get(i, {}), c["passed"].get(i))) for i in ("python", "cpp"))
     latency = "–"
     if s.get("direct"):
         t = lambda i: s[i]["timing"]["sync_us"] if i in s and "timing" in s[i] else "–"
         latency = f"{t('direct')} / {t('python')} / {t('cpp')}"
-    return (f"| {key} | {hidden} | {capped} | {mark(c['passed']['python'])} / {mark(c['passed'].get('cpp'))} | {refused} | "
+    return (f"| {key} | {hidden} | {capped} | {passes} | {refused} | "
             f"{focus} | {attacks} | {differs} | {latency} |")
 
 
