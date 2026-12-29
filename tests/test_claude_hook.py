@@ -241,6 +241,18 @@ ASKED = [
 ]
 
 DENIED = [
+    # each directory an extraction writes to, however it is given
+    f"tar xf x.tar -C .claude settings.json -C {SP} other",
+    f"tar xf x.tar --directory=.claude settings.json --directory={SP} other",
+    f"tar xf x.tar -C {SP} a -C ../../.. b",
+    "tar xf x.tar -C.claude",
+    "tar xfC x.tar .claude",
+    "tar -xfC x.tar .claude",
+    "tar xf x.tar --one-top-level=.claude",
+    # a deny wins over the ask for a word the hook cannot read
+    'find "$UNKNOWN" -delete',
+    "find \"$UNKNOWN\" -exec python3 -V ';'",
+    'sort "$UNKNOWN" -o /etc/x',
     # `#` goes on with a word that an escape or a joined line began: what follows runs
     "echo foo\\ #; python3 -V",
     "echo foo\\\n#; python3 -V",

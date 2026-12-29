@@ -757,14 +757,8 @@ def _option_hit(args, longs, shorts, valued):
 def _read_only_args(name, args, ctx):
     """The arguments of a read-only tool with options that write or run, as bash hands them over: an argument the
     hook cannot resolve (an expansion it does not know, a bare pattern that may match a file named like an option)
-    asks; the resolved ones are checked."""
-    values = []
-    for a in args:
-        value = _expand(a, ctx)
-        if value is None or _bare_glob(a) or _vanishes(a, value):
-            ctx.ask(f"{name} {_raw(a)!r}: an argument the hook cannot read before bash expands it")
-            return
-        values.append(value)
+    asks (see _resolved); the others are checked all the same, since a deny wins over an ask."""
+    values = _resolved(name, args, ctx)
     if name == "find" and FIND_DENY & set(values):
         raise Denied("find with an action that runs or writes")
     if name in OPTION_DENY and (hit := _option_hit(values, *OPTION_DENY[name])):
@@ -919,15 +913,17 @@ def _tar(args, ctx):
     args = _resolved("tar", args, ctx)
     if any(a.startswith("--") and _long_match(a, TAR_DENY, TAR_EXACT) for a in args):
         raise Denied("tar with an option that runs a program or deletes files")
-    letters, archive, long_ops, into = "", None, set(), "."
+    letters, archive, long_ops, dirs, odd = "", None, set(), [], []
     for n, a in enumerate(args):  # the option bundles: `xf`, `-xf`, `-C`; and the long options (any prefix)
         nxt = args[n + 1] if n + 1 < len(args) else None
+        if a != "-C" and "C" in a and (n == 0 or re.match(r"-[A-Za-z]", a)):
+            odd.append(a)  # `-Cdir`, `xfC`: a directory in a spelling that is not worked out
         if re.fullmatch(r"-[A-Za-z]+", a) or (n == 0 and re.fullmatch(r"[A-Za-z]+", a)):
             letters += a.lstrip("-")
             if "f" in a and nxt is not None:
                 archive = nxt
             if a == "-C" and nxt is not None:
-                into = nxt
+                dirs.append(nxt)
         elif a.startswith("--"):
             given, eq, value = a.partition("=")
             name = _long_match(given, ("--file", "--directory", "--extract", "--get", "--create", "--append",
@@ -938,12 +934,15 @@ def _tar(args, ctx):
                 if name == "--file":
                     archive = value
                 elif value is not None:
-                    into = value
+                    dirs.append(value)
     if set(letters) & {"I", "F"}:
         raise Denied("tar with an option that runs a program")
     if archive and ":" in archive.split("/")[0] and "--force-local" not in long_ops:
         raise Denied("tar with an archive on another host runs a remote shell")
     if "x" in letters or long_ops & {"--extract", "--get"}:
+        if len(dirs) > 1 or odd or any(_long_match(a, ("--one-top-level",)) for a in args if a.startswith("--")):
+            raise Denied("tar extracts into several directories, or one the hook does not read: give one `-C DIR`")
+        into = dirs[0] if dirs else "."
         _writes([into], ctx, "extracting into")
         ctx.ask(f"tar extracts an archive into {into!r}: its members are what the guest sent")
     elif set(letters) & set("cruA") or long_ops & {"--create", "--append", "--update", "--delete", "--concatenate",

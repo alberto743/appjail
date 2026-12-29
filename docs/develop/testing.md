@@ -97,7 +97,8 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
       two token variables (`GITHUB_TOKEN=` and `GH_TOKEN=` emptied, before `gh`, so that the keyring login answers).
       `mkdir`, `rm`, `cp`, `mv`, `touch`, `tee` and `tar` to create or list pass when every path they write or remove
       is in the agent's temporary directory (`/tmp/claude-UID/`; removing needs a path inside a session's own
-      directory, not the directories sessions share). A path is read only when the hook can tell where it points: a
+      directory, not the directories sessions share; `tar x` takes one directory, as `-C DIR` or `--directory=DIR`).
+      A path is read only when the hook can tell where it points: a
       literal, or a variable set by a plain assignment that runs once, in order, and a `cd` is believed only for the
       commands joined to it by `&&` (it may have failed).
     - **ask** (the permission prompt, with the reason): what the hook cannot prove safe and a person can judge. A
