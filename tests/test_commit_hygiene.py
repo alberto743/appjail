@@ -57,4 +57,6 @@ def test_a_control_byte_in_a_body_hides_nothing(monkeypatch, capsys):
     log = "a" * 40 + "\nsubject\n\nx\x01\nsomeone@example.org\n\0" + "b" * 40 + "\nfine\n"
     monkeypatch.setattr(hygiene.subprocess, "run", lambda *a, **k: hygiene.subprocess.CompletedProcess(a, 0, log, ""))
     assert hygiene.main(["x"]) == 1
-    assert capsys.readouterr().out == "a" * 12 + ": someone@example.org\n"
+    out = capsys.readouterr()
+    assert out.out == "a" * 12 + ": 1 e-mail address(es)\n"  # the log is public: what kind, not the text
+    assert "someone" not in out.err

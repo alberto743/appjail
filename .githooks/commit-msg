@@ -9,9 +9,11 @@
 
 msg="$1"
 patterns="$(dirname "$0")/forbidden-patterns"
-# "#" lines too: with -m, -F or --cleanup=verbatim git keeps them, and CI reads them. Only what follows the scissors line
-# of `git commit -v` (the diff, which git always cuts) is left out.
-body=$(sed '/^# -* >8 -*$/,$d' "$msg")
+# "#" lines too: with -m, -F or --cleanup=verbatim git keeps them, and CI reads them. Only the diff that `git commit -v` puts
+# below its scissors line is left out: git cuts it. Without an editor (git then sets GIT_EDITOR=:) there is no such diff,
+# and a scissors line is text like any other.
+if [ "${GIT_EDITOR:-}" = : ]; then body=$(cat "$msg")
+else body=$(awk '/^# -* >8 -*$/ {cut=1} cut && /^diff --/ {exit} {print}' "$msg"); fi
 status=0
 
 list=$(mktemp) || exit 1

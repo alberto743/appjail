@@ -34,6 +34,13 @@ def problems(message, patterns):
     return found
 
 
+def kinds(message, patterns):
+    """What `problems` found, without repeating it: the CI log is public and is not removed with the commit."""
+    found = problems(message, patterns)
+    mails = sum(1 for text in found if MAIL.fullmatch(text))
+    return ([f"{mails} e-mail address(es)"] if mails else []) + (["a session link or a local path"] if len(found) > mails else [])
+
+
 def main(argv):
     rev = argv[1] if len(argv) > 1 else "HEAD"
     # -z ends each commit with a NUL, the one byte a message cannot hold
@@ -45,11 +52,12 @@ def main(argv):
         sha, _, message = record.partition("\n")
         if not sha:
             continue
-        found = problems(message, patterns)
+        found = kinds(message, patterns)
         if found:
             bad += 1
             print(f"{sha[:12]}: {', '.join(found)}")
     if bad:
+        print("to see the text: git log -1 --format=%B COMMIT", file=sys.stderr)
         print(f"{bad} commit message(s) carry a session link, a local path or a personal e-mail", file=sys.stderr)
         return 1
     return 0
