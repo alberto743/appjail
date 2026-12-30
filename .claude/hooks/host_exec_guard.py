@@ -611,12 +611,12 @@ def _kind(path, ctx, recursive):
             rel = os.path.relpath(path, project)
             if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
                 return "protected"
-            if fnmatch.fnmatchcase(KEPT_DIR, rel.split("/")[0]):  # also of a pattern that can match it
-                return "kept"
             if any(c in rel for c in "*?[") and _glob_reaches(rel, recursive):
                 return "protected"  # a pattern that can match a protected path
             if recursive and (rel == "." or any(p == rel or p.startswith(rel + "/") for p in PROTECTED_ROOTS)):
                 return "protected"  # a directory that holds protected paths
+            if fnmatch.fnmatchcase(KEPT_DIR, rel.split("/")[0]):  # also of a pattern that can match it
+                return "kept"
             return "repo"
     return "outside"
 
@@ -1095,7 +1095,9 @@ def _git_loses(sub, rest, ctx):
     words = [r for r in rest if not r.startswith("-")]
     if sub == "commit" and _option_hit(rest, ("--no-verify",), "n", "mFcCt"):
         raise Denied("git commit without its hook, which looks for personal data")
-    index_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
+    # unstaging, spelled out: with any other option (git takes shortened ones) it may write the files too
+    options = {r for r in rest if r.startswith("-")}
+    index_only = sub == "restore" and options & {"--staged", "-S"} and options <= {"--staged", "-S", "--quiet", "-q", "--"}
     if sub in GIT_PATHS and not index_only and any(_classify(w, ctx, recursive=True) == "protected" for w in words):
         raise Denied(f"git {sub}: .claude, .git, .githooks and the repository scripts are edited by the developer")
     hit = _option_hit(rest, *GIT_ASK[sub]) if sub in GIT_ASK else None

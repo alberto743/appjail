@@ -177,7 +177,7 @@ ALLOWED += [
     "git switch -q -c work", "git checkout -q -b work main", "git checkout main", "git branch -vv", "git stash pop -q",
     "git reset -q", "git reset --soft HEAD~1", "git restore --staged docs/x.md", "git rm docs/x.md", "git mv docs/a docs/b",
     "git apply --check vm/x.patch", "git apply --cached x.patch", "git remote -v", "git worktree list", "git tag --contains HEAD",
-    "git restore --staged .", "git restore -S tests/",
+    "git restore --staged .", "git restore -S tests/", "git restore -q --staged -- .",
 ]
 
 ASKED = [
@@ -273,7 +273,8 @@ DENIED = [
     # git as a way around the protected files and the commit check
     "git rm -r .claude", "git mv .githooks x", "git checkout HEAD~1 -- .claude", "git restore -s HEAD~1 .githooks/commit-msg",
     "git checkout -- .", "git restore .", "git restore --staged --worktree .", "git commit --no-verify -m x", "git commit -nm x",
-    "git commit --no-ver -m x",
+    "git commit --no-ver -m x", "git restore --staged --wor .claude/settings.json", "git restore -SW .claude/settings.json",
+    "rm -r *",
     "sed -f a.sed docs/a.md", "IFS=x git status", "sed --sandbox -i s/a/b/ .claude/settings.json",
     # each directory an extraction writes to, however it is given
     f"tar xf x.tar -C .claude settings.json -C {SP} other",
