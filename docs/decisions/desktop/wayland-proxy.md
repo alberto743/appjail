@@ -1,7 +1,6 @@
 # Wayland goes through a filtering proxy
 
-*Decision on [desktop access](index.md). Designed in [A filtering Wayland proxy:
-design](../../develop/wayland-proxy-design.md), built in December 2026.*
+*Decision on [desktop access](index.md), built in December 2026.*
 
 **Context.** appjail used to read the registry of the app's socket once, before the start, and then accept the whole
 socket or refuse the app ([The Wayland socket is judged by what it lists](wayland-registry.md)). That cost three
@@ -53,7 +52,28 @@ one core for a client drawing at the display's rate
 against the same tests, is kept unshipped in `native/wlfilter/`, in case a real app is shown to lose frames because of
 the Python proxy.
 
-## What changed while building it
+**The language.** A filter of a few hundred lines that parses hostile bytes could have been written in several
+languages:
+
+| Language | For | Against |
+|---|---|---|
+| **Python, standard library** (chosen) | no build and no new supply chain: it ships in the same pure wheel. Memory-safe: a bug in the parser is an exception, which closes the connection | four times the CPU per gibibyte of C++, and more memory per connection |
+| Rust | memory-safe at native speed | a toolchain, a supply chain and a binary per architecture, shipped as a platform wheel or as one more pinned tool |
+| C, C++ | small and fast; `xdg-dbus-proxy`, the closest model, is C | a parser of hostile bytes in a memory-unsafe language: the jail contains a bug but does not prevent it |
+
+If native code is needed one day, it will be C++, not Rust: what parses hostile bytes should be in a language the
+maintainer masters.
+
+**Prior art.** None of these could be used as it is:
+
+- [`xdg-dbus-proxy`](https://github.com/flatpak/xdg-dbus-proxy) filters D-Bus, not Wayland. It is the model for the jail
+  and the lifetime.
+- [Sommelier](https://chromium.googlesource.com/chromiumos/platform2/+/HEAD/vm_tools/sommelier/README.md) (ChromeOS) is
+  a nested compositor, not a filter.
+- [wayland-proxy-virtwl](https://github.com/talex5/wayland-proxy-virtwl) relays only the interfaces it implements, for
+  virtual machines: the closest in mechanism, for another purpose.
+
+## What building it showed
 
 - **Every `present` is dropped**, not only those with the timestamp 0. Mutter skips its focus-stealing check for 0, but
   a timestamp a client makes from the monotonic clock is not older than the user's last input either, and would pass

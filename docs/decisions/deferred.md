@@ -6,8 +6,7 @@ on the decision page linked.
 ## Open work
 
 Every open item is one row with one status. The status says what unblocks it; the table is sorted by how close each
-item is to being taken up. The Scheduled rows are planned code work the maintainer approved; nothing else below is
-started without the maintainer.
+item is to being taken up. Nothing is started without the maintainer; a Scheduled item already has that approval.
 
 - **Scheduled**: the maintainer set a date or an event.
 - **Waiting**: an outside event, not under the maintainer's control.

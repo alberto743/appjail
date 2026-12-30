@@ -27,12 +27,12 @@ Each new feature had added instances of the same classes.
 - Each class becomes a rule in [Rules the code relies on](../../develop/source-tour.md#rules-the-code-relies-on), with
   a test wherever a test can find violations.
 - `.coderabbit.yaml` gives the reviewer those rules for each area of the repository. It names the documented limits
-  as accepted choices, and leaves out generated and recorded material (`site/`, `vm/`, `coderabbit-review/`).
-- Changes are reviewed in the replay repository before they are merged, so the public repository receives no review
-  traffic.
-- The findings and their verdicts are kept in `coderabbit-review/`.
+  as accepted choices, and leaves out generated material (`site/`, `vm/`).
+- The maintainer's changes are reviewed in the replay repository before they are merged. On the public repository the
+  reviewer sees only pull requests, which there come from contributors and from automation.
+- What came of a finding is recorded in its pull request and in the message of the commit that fixes it. The findings
+  of the history review and their verdicts were kept in the tree while they were worked on; they were removed when all
+  were closed, and are in `coderabbit-review/` at commit `4b6bdf1`.
 
 **Consequences.** A reported limit that the documentation already states is not a defect; one it does not state is a
 documentation defect. The rules table grows when a new class appears.
-
-**Revisit when** the reviewer is enabled on the public repository itself.
