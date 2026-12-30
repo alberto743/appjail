@@ -89,7 +89,7 @@ On the raw bus the client registered a keystroke listener, read the desktop's ap
 
 Through the proxy none of those worked, and the app still did what a toolkit needs: the stand-in screen reader read the
 tree of the jailed app, for GTK 3 and for Qt 6, and received events: `state-changed` and `property-change` from GTK 3;
-from Qt 6 only the `state-changed` of the window closing, the one event that window sent.
+from Qt 6 two `state-changed` events (`showing` and `defunct`), all that its window sent from start to end.
 
 ## What still passes, and why (measured)
 

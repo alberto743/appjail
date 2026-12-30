@@ -51,6 +51,11 @@ def synthetic(s):
             + (f"; {' and '.join(stopped)}: the session ended early" if stopped else ""))
 
 
+def untried(attack):
+    """The clipboard had nothing to read. The runs of November 2026 (Ubuntu, Fedora) say so only in the detail."""
+    return attack.get("untested") or str(attack.get("detail", "")).startswith("no victim")
+
+
 def row(key, check, synth):
     c, s = check.get(key, {}), synth.get(key, {})
     if c.get("status") != "ok":
@@ -59,8 +64,8 @@ def row(key, check, synth):
     hidden, capped = len(py["registry"]["hidden"]), len(py["registry"]["capped"])
     attacks = py.get("attacks")
     if isinstance(attacks, dict):
-        untried = [f"{k} untested" for k, v in attacks.items() if v.get("untested")]
-        attacks = ", ".join([k for k, v in attacks.items() if v.get("ok")] + untried) or "none"
+        not_tried = [f"{k} untested" for k, v in attacks.items() if untried(v)]
+        attacks = ", ".join([k for k, v in attacks.items() if v.get("ok")] + not_tried) or "none"
     else:
         attacks = "not run"
     bind = py["guessed_bind"]

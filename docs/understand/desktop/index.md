@@ -78,7 +78,8 @@ unrestricted one would allow, and how appjail narrows it.
 passes through the narrowing shown in the middle, unless you choose a wider grant: (1) <code>full_wayland</code> shows
 the privileged interfaces; (2) with <code>audio</code>, <code>audio_mode = pulse</code> gives your audio server's own socket (never
 that of PulseAudio or of a server that cannot be identified), microphone
-included; (3) <code>network_host</code> gives your network, without <code>pasta</code>. (4) With
+included (an app with <code>mic</code> also gets it, with a warning, when the private graph cannot run); (3)
+<code>network_host</code> gives your network, without <code>pasta</code>. (4) With
 <code>accessibility</code> an app can also tell that an assistive tool is listening, and send it false key
 events.</figcaption>
 </figure>

@@ -32,7 +32,8 @@ the compositor's own. It:
    connection ends with a protocol error, and `run` prints a warning;
 4. **drops** `gtk_surface1.present`, `gtk_surface1.request_focus` and `gtk_shell1.notify_launch`, the requests that let
    a client take the keyboard focus;
-5. **fails closed**: a malformed message, an object id given again while its object lives, or file descriptors cut off
+5. **fails closed**: a malformed message, the id of a live object that the proxy follows (the registries, `gtk_shell1`,
+   `gtk_surface1`) given again (the compositor checks the ids of the others), or file descriptors cut off
    or piling up without a message, ends that client's connection, never the proxy or the app's other connections. The
    file descriptors that came with the refused bytes are closed, and a protocol error never carries those of an event
    still incomplete;

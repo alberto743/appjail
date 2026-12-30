@@ -22,7 +22,8 @@ behind appjail's back would make it trust other bytes without you knowing.
   anything fails, each step on its own, so one that fails does not stop the others. A previous image or tree that
   cannot be put back is moved to `~/.local/share/appjail/rescue/` instead of being deleted with the staging directory,
   and the error names it; if even that move fails, the staging directory is kept and the error names the original in
-  it. A new install that fails removes everything it created.
+  it (or says that it is lost, when the disk does not take the mark that keeps the directory either). A new install that
+  fails removes everything it created.
 - **The history.** Every change appjail makes to its configuration (installing, updating, a new channel or tier, changed
   permissions, removing) is committed to a git repository in `~/.config/appjail`, by `git` running in a jail with no
   network that sees only that directory, with your git configuration and hooks ignored. Nothing is ever pushed.
@@ -47,12 +48,12 @@ behind appjail's back would make it trust other bytes without you knowing.
   there is one (not when the very first commit failed) and git can compare with it.
 - There is no command to roll back to an earlier version of an app; the previous AppImage is not kept after a
   successful update.
-- The rollback covers the swap alone. A failure after the manifest is written (forgetting the candidate, the history,
-  the menu entry) is reported, and the new version stays installed.
+- The rollback covers the swap alone. A failure after the manifest is written (forgetting the candidate, the menu entry)
+  is reported, and the new version stays installed.
 - A rollback that fails part way (a full disk, an I/O error) leaves the app as the steps that did succeed left it; the
   error lists what could not be undone. A process killed during the swap gets no rollback at all: the next start finds
-  an image that does not match the manifest's pin, or a tree that does not match its marker, refuses the image or
-  extracts the tree again, and `appjail update` installs the version again.
+  no image, or one that does not match the manifest's pin, and refuses it, or a tree that does not match its marker, and
+  extracts it again. The manifest still names the previous version, so `appjail update` installs the new one again.
 
 ## References
 

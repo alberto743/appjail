@@ -24,7 +24,8 @@ process that holds them exits, so none can go stale:
 `NAME.lock` is not held while a command waits for an answer or a download, which can take as long as the user
 likes. A command that writes the manifest after one (`perms`, `update`, an `add` of a name checked earlier) reads
 it again under `NAME.lock` and saves only if it is still the one the command read and showed; otherwise it stops
-with nothing saved, and the change made in the meantime stands. Merging the two changes was rejected: the user
+with that change not saved, and the one made in the meantime stands (what an `update` saved before its download, such as
+a new `--channel`, stays saved). Merging the two changes was rejected: the user
 approved a change shown against the old manifest, not against the new one.
 
 The descriptors are close-on-exec and never passed to the jail, so an app cannot hold its own lock. The process list

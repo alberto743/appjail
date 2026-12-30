@@ -37,14 +37,16 @@ lookalike repository would be a typosquat delivered by your own tool. And every 
   added, the first 15 removed and the first 20 other source changes, and counts the others. It asks before replacing
   anything (the default is no). What you accept is the change you were shown: if another appjail command changed that
   source while you read the review, nothing is installed and you run the update again. One previous catalog is kept per
-  source for `index rollback`. When the current catalog is missing or damaged on disk there is nothing to compare with:
-  a warning says that the changes, owners included, cannot be shown, and the question stays.
+  source for `index rollback`. When the current catalog is missing or cannot be parsed there is nothing to compare with:
+  a warning says that the changes, owners included, cannot be shown, and the question stays (unless the new catalog is
+  the recorded one: it is put back).
 - **One change at a time, committed at once.** Every change to the index holds one lock. A source's catalogs are kept
   under their sha256 and a small state file names the current and the previous one; writing it is the commit point,
   so a change cut short (a crash, a full disk) leaves the source as it was, and a rollback is one write.
 - **Other sources.** `index add NAME --url https://...` or `--file PATH` adds a catalog in the same format, with the
   same parsing and review. A source whose entry in the registry is malformed is skipped and reported by
-  `index status`; the others, and the built-in, keep working.
+  `index status`; the others, and the built-in, keep working. An entry named `appjail-db`, the built-in's own name and
+  directory, disables both until it is removed.
 - **Search.** Every keyword must appear in the name or the description. Results are ranked: exact name, name prefix, all
   keywords in the name, some in the name, description only. Only `github:` and `url:` sources get an `appjail add`
   command; the others are shown as information. An app the two origins place in different repositories has no source,
