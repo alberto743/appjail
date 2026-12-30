@@ -22,9 +22,9 @@ directions (a downgrade path for each new key, a migration for each old layout).
   error names the key; the fix is to run the newer version again, or remove the key by hand.
 - An older layout of state that can be fetched again (the catalogs of the index) is treated as absent and fetched
   again; state that cannot (a manifest) is refused with an error that names what is wrong.
-- What a change of format needs from the user is said where it shows: in the error or warning it causes (a missing
-  catalog names `appjail index update`, a refused key is named), and in the Consequences below. The release notes list
-  such a change by its commit subject only.
+- What a change of format needs from the user is said where it shows, in the error or warning it causes (a missing
+  catalog names `appjail index update`, a refused key is named), in the Consequences below, and in the highlights of the
+  [release notes](release-notes.md).
 
 Bumping the schema for each new key was rejected: an older reader refuses an unknown schema just as it refuses an
 unknown key, so the bump buys nothing for a downgrade. Migrations were rejected for now: each one is code that only

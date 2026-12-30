@@ -4,9 +4,10 @@
 """Open an issue when a supported system has a newer release (run by check-platforms.yml, monthly).
 
 Compares what the project targets (Debian, Ubuntu and Fedora from the guest images of tests/vm/guest.sh; the workflows run
-on `ubuntu-latest`, which names no release) with endoflife.date (https://endoflife.date/docs/api/v1/): the current Debian stable, the newest
-Ubuntu LTS and the newest Fedora. It only reports: moving to a new release is a decision (support matrix, CI, docs). The API answer is parsed as
-JSON and never executed; text that reaches an issue is reduced to a safe alphabet. Stdlib only; `gh` comes from the runner.
+on `ubuntu-latest`, which names no release) with endoflife.date (https://endoflife.date/docs/api/v1/): the current Debian
+stable, the newest Ubuntu LTS and the newest Fedora. It only reports: moving to a new release is a decision (support
+matrix, CI, docs). The API answer is parsed as JSON and never executed; text that reaches an issue is reduced to a safe
+alphabet. Stdlib only; `gh` comes from the runner.
 """
 
 import datetime

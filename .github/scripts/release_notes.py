@@ -3,10 +3,12 @@
 
 """Release notes for a version tag (run by release.yml): `release_notes.py vX.Y.Z > notes.md`.
 
-Commits since the previous v* tag are grouped by the files they touch (Interface, Logic, Documentation,
-Tests; Security also by the subject's area, "Area: text"); what fits none goes under "Other". Commits that came in through a pull request
-(squash-merged "... (#12)", or behind a "Merge pull request #12" merge) are left to GitHub's own generated notes (grouped by
-.github/release.yml), which are appended. Merge commits themselves are not listed. Stdlib only; `git` and `gh` come from the runner.
+First the text the maintainer wrote in the annotated tag, below its subject line; a lightweight tag has none. Then the
+commits since the previous v* tag, grouped by the files they touch (Interface, Logic, Documentation, Tests; Security also
+by the subject's area, "Area: text"); what fits none goes under "Other". Left out: merge commits, commits that touch only
+the project's own working records (INTERNAL_RE), and commits that came in through a pull request (squash-merged
+"... (#12)", or behind a "Merge pull request #12" merge), which are in GitHub's own generated notes (grouped by
+.github/release.yml), appended at the end. Stdlib only; `git` and `gh` come from the runner.
 """
 
 import os
@@ -20,6 +22,8 @@ SECURITY_FILES = {"seccomp.py", "landlock.py", "attest.py", "snappy.py", "textsa
 # Interface: the commit's changes under src/ are all in the GUI, the parser/commands or the console output
 INTERFACE_RE = re.compile(r"src/appjail/(gui/|cli\.py$|cmd_[a-z]+\.py$|console\.py$|permargs\.py$)")
 DOC_RE = re.compile(r"[^/]+\.md$|REUSE\.toml$|docs/")
+# Working records, of no use to a reader of the notes: the review findings once kept in the tree, a coding agent's settings
+INTERNAL_RE = re.compile(r"coderabbit-review/|\.claude/")
 HEADINGS = ["Security", "Interface", "Logic", "Documentation", "Tests", "Other"]
 PREFIX_RE = re.compile(r"([^:]{1,60}):\s")
 AREA_RE = re.compile(r"[a-z0-9_-]+")
@@ -48,10 +52,13 @@ def heading(subject, files):
 
 
 def group(commits):
-    """{heading: [(sha, subject)]} in display order, empty groups left out. Pull-request commits are skipped."""
+    """{heading: [(sha, subject)]} in display order, empty groups left out. Pull-request commits and those that touch only
+    working records are skipped."""
     out = {h: [] for h in HEADINGS}
     for sha, subject, files in commits:
         if subject.startswith("Merge ") or PR_RE.search(subject):
+            continue
+        if files and all(INTERNAL_RE.match(f) for f in files):
             continue
         out[heading(subject, files)].append((sha, subject))
     return {h: items for h, items in out.items() if items}
@@ -69,6 +76,14 @@ def render(groups, url):
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, text=True, capture_output=True).stdout
+
+
+def tag_text(tag):
+    """The text of an annotated tag without its subject line and signature, "" for a lightweight tag."""
+    ref = f"refs/tags/{tag}"
+    if git("cat-file", "-t", ref).strip() != "tag":
+        return ""
+    return git("for-each-ref", "--format=%(contents:body)", ref).strip()
 
 
 def previous_tag(tag):
@@ -114,7 +129,7 @@ def main(tag):
     repo = os.environ["GITHUB_REPOSITORY"]
     prev = previous_tag(tag)
     body = render(group(commits(tag, prev)), f"https://github.com/{repo}")
-    print(body + github_notes(repo, tag, prev))
+    print("\n\n".join(part for part in (tag_text(tag), body.strip(), github_notes(repo, tag, prev)) if part))
 
 
 if __name__ == "__main__":
