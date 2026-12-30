@@ -5,7 +5,7 @@
 
 Each rule has two lists, keyed by (module, function):
 - ALLOWED: places that follow the rule's intent although they match its pattern, each with its reason;
-- KNOWN: places that break the rule and are still to be fixed (coderabbit-review/fix-list.md). The list only
+- KNOWN: places that break the rule and are still to be fixed. The list only
   shrinks: a test fails when a place is fixed and is still listed here, so the list stays true.
 A new place that matches a pattern and is in neither list fails the test."""
 
@@ -107,9 +107,7 @@ def test_no_normpath_before_binding():
 
 
 # Checks fail closed: text from /proc (process names, socket paths) is not UTF-8 by contract.
-PROC_TEXT_KNOWN = {
-    ("linger.py:SUPERVISOR", "stat"),        # same class: a process name that is not UTF-8 ends the supervisor
-}
+PROC_TEXT_KNOWN = set()
 
 
 def _reads_proc(func_node):

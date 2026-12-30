@@ -20,7 +20,7 @@ import ctypes, os, sys, time
 
 def stat(pid):
     try:
-        with open(f"/proc/{pid}/stat") as f:
+        with open(f"/proc/{pid}/stat", errors="replace") as f:  # a process name may be any bytes
             return f.read().rpartition(")")[2].split()
     except OSError:
         return None

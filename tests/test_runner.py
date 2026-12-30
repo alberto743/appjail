@@ -574,6 +574,29 @@ def test_linger_waits_for_the_threads_of_a_leader_that_exited(sandbox):
     assert (out / "done").exists(), "the jail ended while the app's thread was still running"
 
 
+ODD_NAME_APP = """
+import ctypes, os, time
+if os.fork() == 0:  # detached, under a name that is not UTF-8
+    ctypes.CDLL(None).prctl(15, b"\\xff) \\xfe", 0, 0, 0)  # PR_SET_NAME
+    time.sleep(1)
+    with open("/tmp/out/done", "w") as f:
+        f.write("x")
+os._exit(0)
+"""
+
+
+@integration
+def test_linger_waits_for_a_process_whose_name_is_not_utf8(sandbox):
+    out = sandbox / "out"
+    out.mkdir()
+    argv = [jail.find_bwrap(), "--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc",
+            "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(out), "/tmp/out", "--",
+            *linger.wrap([linger.PYTHON, "-I", "-c", ODD_NAME_APP])]
+    proc = jail.supervise(argv, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert (out / "done").exists(), "the supervisor ended on a process name it could not decode"
+
+
 @integration
 @pytest.mark.parametrize("mode", ["rootless", "rootful"])
 def test_linger_does_not_wait_for_the_xwayland_helper(sandbox, mode):
