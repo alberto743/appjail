@@ -160,7 +160,7 @@ registers the granted `schemes` that the app's own entry declares.
 | `--mime TYPE` | offer the app for this file type; repeatable |
 | `--mime-all` | offer every file type the app declares, minus refused ones |
 | `--rw` | files opened from the menu are writable (default: read-only) |
-| `--show` | show the file types registered, offered by the app and refused, and the link schemes; writes nothing |
+| `--show` | show the file types registered, offered by the app and refused, and the link schemes, also those an outdated entry still registers; writes nothing |
 | `--remove` | delete the app's menu entry and icons |
 | `--prune` | delete the entries of apps that no longer exist |
 | `--yes` | do not ask (registers no file types unless `--mime` or `--mime-all`) |

@@ -443,6 +443,11 @@ def test_a_granted_and_declared_scheme_is_registered_with_a_url_list(h, xdg):
     assert "Not offered" in out and "x-scheme-handler/gemini" not in out.split("Not offered")[1].split("\n")[0]
     shown = run(["desktop", "app", "--show"]).text
     assert "Links" in shown and "gemini *" in shown
+    assert "still registered" not in shown
+    path = store.manifest_path("app")  # the grant goes, and the entry was not refreshed (`perms` warns when that fails)
+    path.write_text(path.read_text().replace('"gemini", ', ""))
+    shown = run(["desktop", "app", "--show"]).text
+    assert "gemini *" not in shown and "still registered, but not offered any more: gemini (" in shown
 
 
 def test_files_and_links_share_one_entry(h, xdg):
