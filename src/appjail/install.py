@@ -168,8 +168,9 @@ def _swap_in(name, staged, stage, record, extract, fallback):
             if root.exists():
                 os.replace(root, old_root)
                 backups.append((root, old_root))
-            os.replace(dest, old_image)
-            backups.append((dest, old_image))
+            if dest.exists():  # not after an update killed between these moves: this one repairs the app
+                os.replace(dest, old_image)
+                backups.append((dest, old_image))
         os.replace(stage / "root", root)
         placed.append(root)
         os.replace(staged, dest)

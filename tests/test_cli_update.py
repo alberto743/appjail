@@ -270,6 +270,15 @@ def test_renamed_repo_is_noted_and_recorded(h):
     assert "renamed or transferred" in c.text and manifest.load(path).source == "github:o/App2"
 
 
+def test_an_update_repairs_an_app_whose_image_an_interrupted_one_had_moved_away(h):
+    path = installed(h)
+    store.appimage_path("app").unlink()
+    code, c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 0, c.text
+    m = manifest.load(path)
+    assert m.version == "v2.0" and store.sha256_file(store.appimage_path("app")) == m.sha256
+
+
 def test_missing_owner_pin_is_noted_and_filled_in(h):
     path = installed(h)
     m = manifest.load(path)

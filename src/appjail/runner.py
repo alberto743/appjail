@@ -115,6 +115,7 @@ def full_check(name, m, extract, say, warn=None, before_extract=None):
         if not valid:
             _warner(say, warn)(f"the extracted tree of {name} is missing its record or was modified; extracting it again from the verified image")
     if not valid:
+        treecheck.write(name, digest, None)  # before anything below can fail: the next start then checks in full
         if before_extract is not None:
             before_extract()
         say(f"Extracting {name} (no valid extracted tree)…")
