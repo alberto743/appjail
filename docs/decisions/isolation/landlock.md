@@ -15,5 +15,4 @@ namespace; the network rules cover only TCP ports and would add nothing to the p
 breaking apps that need other ports; signal scoping adds nothing to a private PID namespace. Behind `pasta` it is not
 needed, and not possible: `pasta` refuses to run its command under `no_new_privs`.
 
-**Revisit when** a network jail starts running third-party code, bubblewrap gains Landlock support, or an allowlisting
-proxy for the network is wanted.
+**Revisit when** bubblewrap gains Landlock support, or an allowlisting proxy for the network is wanted.

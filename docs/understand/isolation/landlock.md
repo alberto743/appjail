@@ -33,9 +33,9 @@ app runs on that server.
 ## How appjail uses it
 
 appjail uses exactly one part of Landlock: the abstract-socket scope. On a kernel with ABI 6 or later, every app jail
-that is not behind `pasta` runs in a Landlock domain with that scope and no other rule. Connections to abstract sockets
-created inside the jail keep working, which matters for the private Xwayland that appjail starts *inside* the jail for
-X11-only apps.
+that is not behind `pasta` runs in a Landlock domain with that scope and no other rule, and so does the jail of the
+[Wayland proxy](../desktop/wayland.md). Connections to abstract sockets created inside the jail keep working, which
+matters for the private Xwayland that appjail starts *inside* the jail for X11-only apps.
 
 bubblewrap cannot apply Landlock, so appjail starts a small wrapper (`landlock.py`, run by `python3 -I`) in front of
 `bwrap`. The wrapper sets `no_new_privs`, which an unprivileged process must set before it can enter a Landlock domain,

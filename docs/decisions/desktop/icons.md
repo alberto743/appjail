@@ -18,8 +18,7 @@ The rewrite runs at `add` and at each `update`, menu entry or not, and keeps the
 it, and the window shows it, so an app without a menu entry has its icon there too. A copy that is not a PNG the
 rewrite accepts is ignored and made again from the tree. A failure (an SVG with `rsvg-convert` missing, a renderer that
 times out or writes too much, a copy that cannot be written) is told and leaves the app without an icon; it never stops
-the install or the update. An app installed before this copy existed gets
-it at its next `update` or `desktop`.
+the install or the update. An app without the copy gets it at its next `update` or `desktop`.
 
 **Why not a jail for PNG.** It would need an image tool that is not a dependency, and that tool would itself decode the
 untrusted file. The rewrite removes what crafted icons rely on: malformed structure, text and profile chunks, trailing

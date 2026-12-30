@@ -12,5 +12,5 @@ Thank you for helping. Everything you need is in the documentation:
 - [Principles](https://alberto743.github.io/appjail/understand/principles/): a change that breaks one is a change of
   design; open an issue to discuss it first.
 
-Bugs, blocked permissions, refused Wayland interfaces, apps that do not run, feature requests and documentation problems
+Bugs, blocked permissions, hidden Wayland interfaces, apps that do not run, feature requests and documentation problems
 each have an issue form. Vulnerabilities are reported privately: see [SECURITY.md](SECURITY.md).

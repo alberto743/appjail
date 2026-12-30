@@ -61,12 +61,13 @@ links, since `link/..` is the folder around the link's target, not around the li
 | `--dir PATH[:ro\|:rw]` | a folder for this run only |
 | `--file PATH[:ro\|:rw]` | one regular file for this run only; its path in the jail is added to the app's arguments |
 | `--raw` | your terminal as it is for this run only, as `raw_terminal` gives it for every run |
+| `--unfiltered-wayland` | the compositor's Wayland socket without the filtering proxy, to find out whether the proxy causes a problem; never saved |
 
 ## Always, whatever the manifest says
 
 Every app jail has its own mount, PID, user, UTS, IPC and cgroup namespaces, no capabilities, a cleared environment, a
-read-only system, a private home, empty `/tmp` and `/run`, the seccomp filter, and where the kernel supports it a
-Landlock scope against abstract sockets created outside the jail
+read-only system, a private home, empty `/tmp` and `/run`, the seccomp filter, and no way to the host's abstract
+sockets: it has a network namespace of its own, or, with `network_host`, the Landlock scope which that permission needs
 ([Isolation](../understand/isolation/index.md)).
 
 ## Example

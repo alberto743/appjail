@@ -112,6 +112,7 @@ The helper jails are built from the same parts, with even less inside:
 | icon conversion | the SVG and an output directory | none |
 | D-Bus proxy (and, for `accessibility`, a second one) | your session bus socket (or the accessibility bus's) and a private directory for the filtered one | none |
 | private audio graph | its own runtime directory and your audio server's socket | none |
+| Wayland proxy | your compositor's socket (or the restricted one it made) and the proxy's own program | none |
 
 Each helper jail also refuses nested namespaces and loads the same seccomp filter as the app jail, because some of them
 run code taken from the AppImage (the extraction fallback runs the AppImage's own runtime) and all of them parse

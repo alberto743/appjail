@@ -47,19 +47,18 @@ An option that does not apply to the chosen source is refused, never ignored.
 
 ### `remove`
 
-`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal
-grants and decisions: when the portal services do not answer, the removal goes on and says which step failed (also for
-an app that no longer has `portals`, which may have had it before); `appjail portals APP --revoke-all` retries both
-later.
+`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal grants
+and decisions: when the portal services do not answer, the removal goes on and says which step failed (also for an app
+that no longer has `portals`, which may have had it before); `appjail portals APP --revoke-all` retries both later.
 Directories the app made unreadable are opened up first; if anything cannot be deleted the command fails, names the path
 and keeps the manifest, so it can be repeated. Refused while the app runs: close it first.
 
 ### `reset`
 
 `appjail reset APP [--yes]`: delete the app's private home (its settings and data), keeping the app, its manifest, its
-permissions and its menu entry. The next run starts with an empty home.
-If anything in the home cannot be deleted the command fails instead of reporting success. Refused while the app runs:
-close it first. Document-portal grants are kept (`appjail portals APP` lists and revokes them).
+permissions and its menu entry. The next run starts with an empty home. If anything in the home cannot be deleted the
+command fails instead of reporting success. Refused while the app runs: close it first. Document-portal grants are kept
+(`appjail portals APP` lists and revokes them).
 
 ## Running
 

@@ -3,7 +3,7 @@
 Working notes, not a specification. Written in December 2026 from measurements in the Debian 13 guest with
 `tests/bench/bench.py`, run by hand (pytest does not collect it). The question: which parts of appjail's own work cost
 time a user notices, and what would a filtering Wayland proxy written in Python cost
-([deferred](../decisions/deferred.md))?
+([since built](../decisions/desktop/wayland-proxy.md))?
 
 ## Method
 

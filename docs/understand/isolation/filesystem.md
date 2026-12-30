@@ -40,10 +40,10 @@ AppImages are normally mounted with FUSE, which does not work well inside user n
 AppImage once, in a [helper jail](index.md#helper-jails) with no network, validates the result (no device files, no
 set-id bits, an `AppRun` that resolves inside the tree) and records a hash of the whole tree. Other symbolic links may
 point anywhere: neither the check nor the hash follows them (the search for the menu icon follows a link, but only
-inside the tree), and in the jail they lead only to what the app may see. The hash covers
-every path, type, permission, content and link target. The stored AppImage must still match its pinned hash, or
-appjail refuses to run it; and the tree must still match its recorded digest, or appjail extracts it again from the
-verified image, with a warning. A tree changed on disk is never run.
+inside the tree), and in the jail they lead only to what the app may see. The hash covers every path, type, permission,
+content and link target. The stored AppImage must still match its pinned hash, or appjail refuses to run it; and the
+tree must still match its recorded digest, or appjail extracts it again from the verified image, with a warning. A tree
+that fails this check is never run.
 
 Hashing everything takes seconds for a large app, so it is not done before every start
 ([decision](../../decisions/isolation/tree-check.md)). After each full check appjail records the metadata of the

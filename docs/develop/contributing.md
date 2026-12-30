@@ -17,8 +17,7 @@
   site (the concept page, the guide, the reference, a decision page if a choice was made) and the tests.
 - **The suite passes on Debian** before a commit (`tests/vm/test.sh`), **and on every guest** before a push (also
   `GUEST=ubuntu tests/vm/test.sh` and `GUEST=fedora tests/vm/test.sh`, or all three with `tests/vm/test-guests.sh`). A
-  documentation-only commit needs only the
-  documentation checks ([testing](testing.md#running-the-tests)).
+  documentation-only commit needs only the documentation checks ([testing](testing.md#running-the-tests)).
 - **Licensing:** MPL-2.0, REUSE-compliant at every commit. Contributors keep the copyright of their work and license it
   under MPL-2.0 (no CLA, no assignment). Every code file starts with at least one `SPDX-FileCopyrightText` line and
   an `SPDX-License-Identifier` line for MPL-2.0 (after a shebang). A new file takes its author's line

@@ -25,12 +25,11 @@ access to `/dev/kvm`. The tooling container below also needs rootless podman.
 
 The images are the distributions' cloud images: Debian 13 genericcloud (about 340 MB, verified against `SHA512SUMS`),
 Ubuntu 26.04 `resolute-server-cloudimg-amd64.img` (about 860 MB, verified against `SHA256SUMS`) and Fedora 45 Cloud Base
-(about 580 MB, verified against its `CHECKSUM` file; the build is pinned in `guest.sh`). Provisioning
-replaces the cloud kernel of Debian and Ubuntu with the regular one (`linux-image-amd64`, `linux-image-virtual`) so that
-`/dev/dri` exists (Fedora's kernel has it),
-and adds `tester` to the `video` and `render` groups; the guest has passwordless sudo inside it only. The camera tests
-load the kernel's `vivid` virtual camera with `sudo modprobe` inside the guest and skip where they cannot.
-`tests/vm/guest.sh` holds the differences between the guests.
+(about 580 MB, verified against its `CHECKSUM` file; the build is pinned in `guest.sh`). Provisioning replaces the cloud
+kernel of Debian and Ubuntu with the regular one (`linux-image-amd64`, `linux-image-virtual`) so that `/dev/dri` exists
+(Fedora's kernel has it), and adds `tester` to the `video` and `render` groups; the guest has passwordless sudo inside
+it only. The camera tests load the kernel's `vivid` virtual camera with `sudo modprobe` inside the guest and skip where
+they cannot. `tests/vm/guest.sh` holds the differences between the guests.
 
 Debian and Ubuntu are fetched through names that do not change (`trixie/latest`, `resolute/current`). Fedora publishes
 none: the image and its `CHECKSUM` file are named after the build (`45-1.4` in `guest.sh`), so that pin is bumped by
@@ -43,8 +42,8 @@ by the monthly `check-platforms.yml` ([CI and release](ci-release.md)).
 
 1. `create.sh` downloads the cloud image into `dl/part/` and moves it to its name once it matches the distribution's
    checksums (after a failed download or check, run it again: nothing unverified is used; when a guest and its variants
-   are created together, one downloads and the others wait), creates the overlay disk, the
-   ssh key and the cloud-init seed. `--force` rebuilds the overlay and the seed.
+   are created together, one downloads and the others wait), creates the overlay disk, the ssh key and the cloud-init
+   seed. `--force` rebuilds the overlay and the seed.
 2. `start.sh` boots the guest (ssh on 127.0.0.1 at its port, user `tester`); wait with
    `tests/vm/ssh.sh 'sudo cloud-init status --wait'`.
 3. `provision.sh` brings it to the expected state: packages, the pinned ruff, a regular kernel for `/dev/dri`, group

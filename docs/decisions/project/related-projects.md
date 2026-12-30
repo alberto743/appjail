@@ -45,7 +45,9 @@ updates held in quarantine. Other tools cover other parts of this; if one fits y
 Written from each project's GitHub page and website, read in November 2026; commit dates are not shown on those pages,
 so activity claims are limited to what a release page or search listing showed. Re-checked for the 0.4 release through
 the GitHub API (language, license, last push, archived, moved), and again for the 0.5 release (2026-11-13), the 0.6
-release (2026-11-15) and the 0.7 release (2026-11-26) for all 23 GitHub projects listed: no language, license or
-activity claim changed, none is archived or moved. The feature claims were compared again with each project's README on
-2026-12-26 (Flatpak, bubblewrap and nsjail excepted); Soar, AppManager and Gear Lever had changed. Re-check this page,
-and its date, at each minor release.
+release (2026-11-15), the 0.7 release (2026-11-26) and the 0.8 release (2026-12-30) for all 23 GitHub projects listed:
+no language, license or activity claim changed, none is archived or moved. The feature claims were compared again with
+each project's README on 2026-12-26 (Flatpak, bubblewrap and nsjail excepted); Soar, AppManager and Gear Lever had
+changed. On 2026-12-30 the release notes of AM 11 and AppManager 4.0 (the first stable release with its sandbox) and
+AppManager's sandboxing guide were read: the rows above still hold. Re-check this page, and its date, at each minor
+release.

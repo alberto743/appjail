@@ -23,7 +23,7 @@ catalog with a key pinned in appjail becomes worthwhile.
 
 ## Facts about AM this rests on
 
-Analysed for appjail-db, which now does the conversion; appjail itself no longer reads AM.
+Analyzed for appjail-db, which now does the conversion; appjail itself no longer reads AM.
 
 - AM's `appman` is a stub that downloads the manager from AM's `main` branch; AM updates itself and runs install and
   updater scripts from `main` outside any sandbox. At the commit analyzed, 6 of 8,735 install scripts mentioned a

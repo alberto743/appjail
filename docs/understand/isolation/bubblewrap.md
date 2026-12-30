@@ -43,7 +43,7 @@ appjail builds each jail as a list of `bwrap` options. The ones that matter, and
 | `--remount-ro /` | the root of the jail becomes read-only | nothing can be created outside the paths bound writable |
 | `--seccomp FD` | load a [seccomp](seccomp.md) filter before running the app | refuses the kernel calls an app should not make |
 | `--hostname appjail` | the host name inside the jail | your machine's name does not reach the app |
-| `--json-status-fd`, `--block-fd` | report the jail's process id; hold the app until told to start | only with portals: the portal identifies the app by that process ([portals](#connections)) |
+| `--json-status-fd`, `--block-fd` | report the jail's process id; hold the app until told to start | only with portals: the portal identifies the app by that process ([portals](../desktop/portals.md)) |
 
 Every helper jail starts from a common base (`jail.common_args`: all namespaces, no nested user namespaces, no
 capabilities, a cleared environment, the read-only system, a private `/tmp`) and adds only the one or two paths its
