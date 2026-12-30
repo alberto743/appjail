@@ -104,7 +104,12 @@ def install_release(run, client, info, release, asset, key):
 
     with store.staging() as stage:
         staged, digest = download_verified(svc.download, asset, stage)
-        if digest == m.sha256:  # an asset with no digest, selected again: the installed bytes
+        if digest == m.sha256:  # an asset with no digest: the installed bytes, selected or released again
+            if (release.tag, release.published_at) != (m.version, m.published_at):
+                same = replace(m, version=release.tag, published_at=release.published_at)  # or the next run starts over
+                check_record(same, "this release")
+                save_manifest(name, m, same)
+                history.record(f"release {name} {m.version} -> {release.tag} (same content)", name)
             updater.clear_pending(name)
             console.out("  up to date (the same content as the installed file)")
             return "current"
@@ -146,11 +151,10 @@ def update_github(name, m, args, client, console, svc, now):
     release = client.latest_release(info.full_name, prerelease)
     asset = pick_asset(console, release, args.pattern or m.asset_pattern)
     # another pattern may select another asset of the installed release: without a digest only its bytes can tell. It
-    # is still that case on the runs that follow, while the candidate of that asset waits out its quarantine.
-    pending = updater.load_pending(name)
+    # is still that case on the runs that follow, while an asset of that release waits out its quarantine.
     reselected = (not asset.sha256 and release.tag == m.version and release.published_at == m.published_at
                   and (m.asset_pattern != (args.pattern or m.asset_pattern)
-                       or bool(pending) and pending["key"] == updater.candidate_key(release, asset)))
+                       or updater.waits_for(updater.load_pending(name), release)))
     m = apply_pattern(name, m, args, console)
     run = UpdateRun(name, m, args, console, svc, now)  # after --pattern: the installed record keeps the new pattern
     if not reselected and is_current(m, release, asset):

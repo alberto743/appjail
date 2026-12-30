@@ -389,31 +389,31 @@ What each column says:
 
 | Compositor | Hidden | Capped | Passes (Python / C++) | Guessed bind | Focus: straight → proxied | Attacks that worked | Synthetic clients as straight | Sync round trip µs: straight / Python / C++ |
 |---|---:|---:|---|---|---|---|---|---|
-| weston | 3 | 0 | yes / yes | yes | – | none | yes | 18.7 / 42.4 / 32.1 |
+| weston | 3 | 0 | yes / yes | yes | – | clipboard untested | yes | 18.7 / 42.4 / 32.1 |
 | sway | 0 | 0 | yes / yes | – | – | none | yes | 18.6 / 42.2 / 32.0 |
 | labwc | 0 | 0 | yes / yes | – | – | none | yes | 18.8 / 42.4 / 31.9 |
 | wayfire | 12 | 0 | yes / yes | yes | taken → kept | none | yes | 18.6 / 41.9 / 32.2 |
 | cage | 6 | 0 | yes / yes | yes | – | clipboard | yes | 24.3 / 42.2 / 32.1 |
 | hyprland | 3 | 0 | yes / – | yes | – | none | yes (no frames even straight); C++: the session ended early | 18.7 / 42.5 / – |
 | kwin | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.2 / 43.9 / 34.5 |
-| mutter | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 21.2 / 45.3 / 34.8 |
-| gnome-shell | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 24.3 / 48.9 / 37.9 |
-| muffin | 0 | 0 | – / – | – | taken → kept | none | yes | 21.6 / 45.5 / 35.3 |
-| cinnamon | 0 | 0 | – / – | – | taken → kept | none | yes | 23.7 / 49.1 / 38.6 |
+| mutter | 1 | 0 | yes / yes | yes | taken → kept | clipboard untested | yes | 21.2 / 45.3 / 34.8 |
+| gnome-shell | 1 | 0 | yes / yes | yes | taken → kept | clipboard untested | yes | 24.3 / 48.9 / 37.9 |
+| muffin | 0 | 0 | – / – | – | taken → kept | clipboard untested | yes | 21.6 / 45.5 / 35.3 |
+| cinnamon | 0 | 0 | – / – | – | taken → kept | clipboard untested | yes | 23.7 / 49.1 / 38.6 |
 | plasmashell | 10 | 0 | yes / yes | yes | – | clipboard | yes | 20.3 / 44.6 / 33.6 |
 
 **Fedora 45** (Hyprland and Muffin are not packaged there)
 
 | Compositor | Hidden | Capped | Passes (Python / C++) | Guessed bind | Focus: straight → proxied | Attacks that worked | Synthetic clients as straight | Sync round trip µs: straight / Python / C++ |
 |---|---:|---:|---|---|---|---|---|---|
-| weston | 3 | 0 | yes / yes | yes | – | none | yes | 27.6 / 54.7 / 32.4 |
+| weston | 3 | 0 | yes / yes | yes | – | clipboard untested | yes | 27.6 / 54.7 / 32.4 |
 | sway | 0 | 0 | yes / yes | – | – | none | yes | 27.3 / 44.0 / 23.7 |
 | labwc | 0 | 0 | yes / yes | – | – | none | yes | 27.3 / 45.5 / 32.4 |
 | wayfire | 12 | 0 | yes / yes | yes | taken → kept | none | yes | 23.8 / 46.8 / 33.1 |
 | cage | 7 | 0 | yes / yes | yes | – | clipboard | yes | 23.2 / 45.5 / 32.3 |
 | kwin | 9 | 0 | yes / yes | yes | – | clipboard | yes | 21.6 / 47.3 / 34.2 |
-| mutter | 1 | 0 | yes / yes | yes | taken → kept | none | yes | 21.8 / 48.5 / 35.1 |
-| gnome-shell | 1 | 0 | yes / yes | yes | – | none | yes | 23.9 / 51.0 / 37.2 |
+| mutter | 1 | 0 | yes / yes | yes | taken → kept | clipboard untested | yes | 21.8 / 48.5 / 35.1 |
+| gnome-shell | 1 | 0 | yes / yes | yes | – | clipboard untested | yes | 23.9 / 51.0 / 37.2 |
 | cinnamon | 2 | 0 | yes / yes | yes | taken → kept | clipboard | yes | 24.0 / 50.7 / 38.8 |
 | plasmashell | 9 | 0 | yes / yes | yes | – | clipboard | yes | 21.9 / 47.3 / 42.9 |
 

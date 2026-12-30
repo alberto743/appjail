@@ -40,7 +40,8 @@ running jail does reach it, and a host process can talk to one through a unix so
   FIFO nobody reads is replaced by the next launch); a link written while the app starts waits in the pipe. A second
   launch of the same app, while one holds the FIFO, runs without a relay. The check and the creation happen under an
   exclusive lock on the run directory, so two launches started together cannot each replace the other's new FIFO. A
-  launch takes the FIFO before its helpers start, which keeps a second launch from starting a second instance, with a
+  launch takes the FIFO before its helpers start, which keeps a second launch that only opens links from starting a
+  second instance (one without links, or with files or arguments as well, starts its own jail), with a
   mark that it is still starting (`run/NAME.starting`), removed once its jail runs: a client waits while the mark is
   there (30 seconds at most), so a link is never handed to a launch that fails before its jail starts; if the FIFO
   goes away first, the client tries again to take it, and failing that starts the app with the link itself. A launch

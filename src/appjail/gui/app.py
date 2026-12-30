@@ -1228,6 +1228,7 @@ class App:
 
 
 def main():
+    cli.default_sigchld()  # here, in the main thread: its commands run in others
     root = tk.Tk()
     window = App(root, state_path=store.data_dir() / "gui.json")  # kept out of the config directory, whose history is the apps'
     try:

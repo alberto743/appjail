@@ -9,6 +9,8 @@ on an old `published_at`: a different candidate starts a new clock.
 """
 
 import json
+import os
+import shutil
 from datetime import UTC, datetime, timedelta
 
 from . import manifest, store
@@ -101,19 +103,30 @@ def _write_pending(name, data):
     store.atomic_write(path, json.dumps(data), 0o600)
 
 
+# Each function below that changes the pending record does it under the app's lock: the caller must not hold it.
+
+
 def note_seen(name, key, tag, now):
     """First-seen time of this candidate, recorded on first sight and kept afterwards."""
-    prev = load_pending(name)
-    if prev and prev["key"] == key:
-        return parse_stamp(prev["first_seen"])
-    _write_pending(name, {"key": key, "tag": tag, "first_seen": stamp(now)})
+    with store.app_lock(name):
+        prev = load_pending(name)
+        if prev and prev["key"] == key:
+            return parse_stamp(prev["first_seen"])
+        _write_pending(name, {"key": key, "tag": tag, "first_seen": stamp(now)})
     return now.replace(microsecond=0)
+
+
+def waits_for(pending, release):
+    """Whether the pending candidate is an asset without a digest of this release (see candidate_key), whatever its
+    name and size: it may have been replaced upstream since."""
+    return bool(pending) and pending["key"].startswith(f"{release.tag}|{release.published_at}|")
 
 
 def restart(name, key, tag, now, digest):
     """Start the quarantine again for a candidate whose content changed: its new clock and its new hash in one write,
     so a failure leaves the old record (and the next run notices the change again) rather than a clock with no hash."""
-    _write_pending(name, {"key": key, "tag": tag, "first_seen": stamp(now), "sha256": digest})
+    with store.app_lock(name):
+        _write_pending(name, {"key": key, "tag": tag, "first_seen": stamp(now), "sha256": digest})
 
 
 def record_hash(name, key, digest):
@@ -122,10 +135,10 @@ def record_hash(name, key, digest):
     The hash is compared with the download that is finally installed, so an asset swapped in place
     during the quarantine is noticed. Ignored when the pending candidate is not this one.
     """
-    prev = load_pending(name)
-    if not prev or prev["key"] != key:
-        return
-    _write_pending(name, {**prev, "sha256": digest})
+    with store.app_lock(name):
+        prev = load_pending(name)
+        if prev and prev["key"] == key:
+            _write_pending(name, {**prev, "sha256": digest})
 
 
 def pending_image(name):
@@ -133,27 +146,50 @@ def pending_image(name):
     return store.app_dir(name) / "pending.AppImage"
 
 
-def record_url_candidate(name, tag, now, digest, fingerprint, etag=None, last_modified=None):
-    """Start the quarantine of a downloaded `url:` candidate, keyed by its sha256, and remember what the server said
-    about it (so a later check can ask whether it still serves the same file)."""
+def keep_url_candidate(name, image, tag, now, digest, fingerprint, etag=None, last_modified=None):
+    """Start the quarantine of a downloaded `url:` candidate: move `image` in place of the one kept before and record
+    it, keyed by its sha256, with what the server said about it (so a later check can ask whether it still serves the
+    same file). Under one lock, so no other command puts its record beside this image."""
     data = {"key": digest, "tag": tag, "first_seen": stamp(now), "sha256": digest,
             "size": fingerprint.size, "chunks": fingerprint.chunks}
     data |= {k: v for k, v in (("etag", etag), ("last_modified", last_modified)) if v}
-    _write_pending(name, data)
+    with store.app_lock(name):
+        _clear_pending(name)
+        os.replace(image, pending_image(name))  # a crash leaves no half-written pending image under its real name
+        _write_pending(name, data)
+
+
+def copy_url_candidate(name, pending, dest):
+    """Copy the kept image to `dest`; False when `pending` is no longer the record, or the bytes are not the recorded
+    ones: that candidate is dropped."""
+    with store.app_lock(name):
+        if load_pending(name) != pending:
+            return False
+        shutil.copyfile(pending_image(name), dest)
+        if store.sha256_file(dest) == pending["sha256"]:  # the copy that is installed is the one checked
+            return True
+        _clear_pending(name)
+        return False
 
 
 def refresh_pending_validators(name, digest, etag=None, last_modified=None):
     """The waiting `url:` candidate `digest` was downloaded again and is the same file under new validators: keep its
     clock, record the validators so the next check can ask the server cheaply again."""
-    prev = load_pending(name)
-    if not prev or prev.get("sha256") != digest:
-        return
-    data = {k: v for k, v in prev.items() if k not in ("etag", "last_modified")}
-    data |= {k: v for k, v in (("etag", etag), ("last_modified", last_modified)) if v}
-    _write_pending(name, data)
+    with store.app_lock(name):
+        prev = load_pending(name)
+        if not prev or prev.get("sha256") != digest:
+            return
+        data = {k: v for k, v in prev.items() if k not in ("etag", "last_modified")}
+        data |= {k: v for k, v in (("etag", etag), ("last_modified", last_modified)) if v}
+        _write_pending(name, data)
 
 
 def clear_pending(name):
+    with store.app_lock(name):
+        _clear_pending(name)
+
+
+def _clear_pending(name):
     pending_path(name).unlink(missing_ok=True)
     image = pending_image(name)
     image.unlink(missing_ok=True)

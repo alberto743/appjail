@@ -257,7 +257,7 @@ def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance, tmp_path)
         except (FileNotFoundError, ProcessLookupError):
             return True
     try:
-        assert terminal.proc.returncode is not None  # killed and reaped
+        assert terminal.proc.returncode == -signal.SIGKILL  # stopped, not waited for until its end
         assert wait_for(gone, 10), "a descendant of the jail outlived it"
     finally:
         with contextlib.suppress(ProcessLookupError):
@@ -1014,16 +1014,23 @@ def test_a_launcher_gone_before_the_watcher_reads_stops_the_jail(tmp_path):
     life.fd = None
     argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
                          required=True, lifeline=life.path)
-    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
     try:
         proc.wait(timeout=15)  # the jail ends on its own: nobody is left to stop it
         assert not _alive(marker), "the app outlived a launcher that was already gone"
     finally:
-        proc.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
-            proc.wait(timeout=10)
+        _kill_group(proc)
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
         life.close()
+
+
+def _kill_group(proc):
+    """End a jail started in a session of its own, with the helpers of pasta, and reap its first process."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(proc.pid, signal.SIGKILL)
+    with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup of the caller runs either way
+        proc.wait(timeout=10)
 
 
 def _lock_free(path):
@@ -1049,20 +1056,22 @@ def test_the_run_lock_is_held_until_the_jail_itself_has_ended(tmp_path):
     life = jail.Lifeline(str(tmp_path))
     argv = jail.net_wrap([jail.find_bwrap(), "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "sleep", marker],
                          required=True, lifeline=life.path, run_lock=str(lock))
-    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
     try:
         # the launcher in this test holds no lock: only the watcher can (pasta's own command line names the marker too)
         assert wait_for(lambda: not _lock_free(lock), 10), "a running jail must hold the run lock"
         assert wait_for(lambda: _alive(marker), 10)
         os.close(life.fd)  # the launcher dies
         life.fd = None
+        deadline = time.monotonic() + 15
+        while proc.poll() is None and time.monotonic() < deadline:  # at each look: free only once the app is gone
+            assert not _lock_free(lock) or not _alive(marker), "the lock was released before the jail had ended"
         proc.wait(timeout=15)
         assert not _alive(marker)
         assert wait_for(lambda: _lock_free(lock), 5), "the lock outlived the jail"
     finally:
-        proc.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):  # the cleanup below runs either way
-            proc.wait(timeout=10)
+        _kill_group(proc)
         subprocess.run(["pkill", "-f", f"sleep {marker}$"], capture_output=True)
         life.close()
 
@@ -1078,7 +1087,8 @@ def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
     lock.touch()
     life = jail.Lifeline(str(tmp_path))
     argv = jail.net_wrap(["sleep", marker], required=True, lifeline=life.path, run_lock=str(lock))
-    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
     try:
         assert wait_for(lambda: not _lock_free(lock), 10), "the watcher must hold the run lock while the launcher lives"
         os.close(life.fd)  # the launcher dies
@@ -1087,9 +1097,7 @@ def test_a_namespace_left_with_only_its_pid_1_frees_the_run_lock(tmp_path):
         assert not _lock_free(lock), "released at once: a bwrap still setting up is given 5 seconds"
         assert wait_for(lambda: _lock_free(lock), 10), "a namespace with nothing but its pid 1 kept the lock"
     finally:
-        proc.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=10)
+        _kill_group(proc)
         subprocess.run(["pkill", "-KILL", "-f", f"^sleep {marker}$"], capture_output=True)  # a pid 1 ignores TERM
         life.close()
 

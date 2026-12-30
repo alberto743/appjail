@@ -35,17 +35,17 @@ So a separate microphone permission could not be a real promise on the host's so
   refuses to load modules, and after start-up the graph is checked to hold nothing but its own nodes. On your side, the
   app appears as one stream named after it.
 - **`audio_mode = pulse`** gives the host's Pulse socket instead, which follows your desktop's device choices but
-  always includes the microphone; `add` and `perms` say so whenever a change leads to that state, `--deny mic` in this
-  mode included (it saves `mic = no`, and capture stays). When the server behind that socket is PulseAudio itself, the
-  socket is never given, since an app could make it load its own code; nor is it when appjail cannot tell which program
-  serves it, since that could be PulseAudio, or when the host has no Pulse socket. The app then gets no sound, with a
-  message.
+  always includes the microphone; `add` and `perms` say so whenever a change leads to that state in an app without
+  `mic`, `--deny mic` in this mode included (it saves `mic = no`, and capture stays). When the server behind that
+  socket is PulseAudio itself, the socket is never given, since an app could make it load its own code; nor is it when
+  appjail cannot tell which program serves it, since that could be PulseAudio, or when the host has no Pulse socket. The
+  app then gets no sound, with a message.
 - **Fallback.** When the private graph cannot run (a tool missing from `/usr/bin` and `/bin`, the only places its jail
-  looks; no Pulse server to tunnel to; a graph that does not come up, or loses a daemon or its socket before the app
-  starts; daemons that cannot be started), an app with `mic` gets the host's Pulse socket with a warning, if there is
-  one that may be given (the conditions above; with no Pulse server there is none, and so no sound), and an app
-  without `mic` gets no sound, with a warning: silence is visible and harmless, a microphone opened without permission
-  is not.
+  looks; no Pulse server to tunnel to; a graph that does not come up, or has lost a daemon or its socket at the last
+  check before the launch; daemons that cannot be started), an app with `mic` gets the host's Pulse socket with a
+  warning, if there is one that may be given (the conditions above; with no Pulse server there is none, and so no
+  sound), and an app without `mic` gets no sound, with a warning: silence is visible and harmless, a microphone opened
+  without permission is not.
 
 ## Connections
 

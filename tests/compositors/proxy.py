@@ -14,6 +14,7 @@ give an app (the restricted one where the compositor makes one, else its own), e
   globals, at most at their reviewed version; `wayland-info` must read the same (each time on a compositor of its own,
   because Hyprland 0.53 stops listening on a restricted socket once wayland-info has run on it, with or without the
   proxy: recorded, not judged);
+* real clients must work: weston-simple-shm draws, a GTK 3 and a Qt 6 window open and close cleanly, a rootless Xwayland
   starts and an X client talks to it;
 * a bind to the real name of a hidden global (read on the socket behind) must end that connection with a protocol error;
 * on a compositor that lists gtk_shell1, a window behind the proxy tries to take the keyboard focus from another window
@@ -22,6 +23,7 @@ give an app (the restricted one where the compositor makes one, else its own), e
 * capture (`grim`), typing (`wtype`) and another client's clipboard (`wl-paste`) through the proxy must all fail, each
   implementation on a compositor of its own, because Muffin and Cinnamon die of the wl-copy that fills the clipboard;
   a clipboard read with no data-control visible is wl-paste's fallback (a window that
+  takes the focus), the ordinary path, and is recorded but not held against the proxy;
 * the same clients straight on the socket behind are the control: a client that fails there too (Xwayland where the
   compositor keeps `xwayland_shell_v1` for its own Xwayland) is not held against the proxy.
 

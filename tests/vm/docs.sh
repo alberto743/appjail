@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: MPL-2.0
 
 # Build the documentation site in the guest (GUEST=debian|ubuntu|fedora) with the pinned tooling of
-# .github/requirements-docs.txt, in strict mode, and copy the result to vm/<guest>/site for viewing on the host
-# (over HTTP, as its last line says: the links lead to directories, which a browser does not resolve in files). The venv
-# lives in the guest's ~/docs-venv, outside the synced tree, and is rebuilt when the requirements change.
+# .github/requirements-docs.txt, in strict mode, and copy the result to vm/<guest>/site for inspection. To read the site in a
+# browser, serve it from the container, as the last line says: the links lead to directories, which a browser does not
+# resolve in files. The venv lives in the guest's ~/docs-venv, outside the synced tree, and is rebuilt when the requirements
+# change.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/guest.sh"
@@ -21,4 +22,4 @@ fi
 cd ~/appjail && ~/docs-venv/bin/zensical build --strict --clean'
 rm -rf "$run/../site"
 "$here/ssh.sh" 'tar -C ~/appjail/site -cf - .' | { mkdir -p "$run/../site" && tar -C "$run/../site" -xf -; }
-echo "site: vm/$GUEST/site (to read it: python3 -m http.server -b 127.0.0.1 -d vm/$GUEST/site 62081)"
+echo "site: vm/$GUEST/site (to read the pages in a browser: tests/container/run.sh serve)"

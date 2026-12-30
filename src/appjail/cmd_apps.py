@@ -4,7 +4,6 @@
 """`appjail tools`, `history`, `list`, `remove`, `reset` and `perms`."""
 
 import os
-import shlex
 from dataclasses import replace
 from pathlib import Path
 
@@ -293,22 +292,21 @@ def cmd_perms(args, console):
     refused = manifest.refused(m)  # saved by an earlier appjail: the app does not start until all are removed
     for _key, _entry, reason in refused:
         console.warn(f"{reason}; the app does not start with it")
-    if refused:  # one command for all of them: a save is refused while any is left
-        words = [w for key, entry, _ in refused
-                 for w in (manifest.GRANT_FLAGS[key], entry.partition(":")[0] if key == "dirs" else entry)]
-        console.warn("this removes them: " + shlex.join(["appjail", "perms", name, *words]), max_len=None)  # to be copied: whole or useless
+    if refused and not args.rm_refused:
+        console.warn(f"`appjail perms {name} --rm-refused` removes what is refused")
+    kept = manifest.without_refused(m) if args.rm_refused else m  # the other options apply to this
     changes = flag_changes(args)
-    dirs = dir_changes(args, p.dirs)
-    if dirs != p.dirs:
+    dirs = dir_changes(args, kept.permissions.dirs)
+    if dirs != kept.permissions.dirs:
         changes["dirs"] = dirs
-    bus_and_portal_changes(args, p, changes)
-    env = env_from_args(m.env, args.set_env, args.unset_env)
-    if not changes and env == m.env:
+    bus_and_portal_changes(args, kept.permissions, changes)
+    env = env_from_args(kept.env, args.set_env, args.unset_env)
+    if not changes and kept == m and env == m.env:
         console.out(f"{name} permissions")
         for label, text in (*permission_lines(p), *env_lines(m.env)):
             console.kv("  " + label, text, width=10)
         return
-    new = replace(m, permissions=replace(p, **changes), env=env)
+    new = replace(m, permissions=replace(kept.permissions, **changes), env=env)
     manifest.validate(new)
     if new.permissions.network != p.network or new.permissions.network_host != p.network_host:
         require_network_isolation(new.permissions)

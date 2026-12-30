@@ -9,16 +9,19 @@ a runtime there instead ([Flatpak compared](../project/flatpak-comparison.md)). 
 is whether the host's view could be narrowed. The list of libraries an ELF file links does not answer it, because it
 leaves out the programs an app starts, the files it opens at run time and what the kernel opens by itself, so the
 [measurements](../../develop/host-view-evidence.md) traced real runs of htop, Galculator, Lagrange and ImageMagick in
-the Debian 13 guest, in four variants of the view, three rounds each, then on Ubuntu 26.04 and Fedora 45:
+the Debian 13 guest, in four variants of the view, three rounds each. The results below are Debian's. One round on
+Ubuntu 26.04 and Fedora 45 gave the same but for what is named here and for what each host has installed (such as `lsof`
+for htop):
 
 - **A**, a fixed minimal set (`sh`, `env`) with `/usr/bin`, `/usr/sbin`, `/usr/libexec` and `/usr/share/applications`
   emptied, broke two of four apps in every scenario: Galculator (its start-up hook runs `ln`) and ImageMagick (its
   `AppRun` needs `bash`, `dirname` and `readlink`). htop and Lagrange ran; htop lost the `strace` screen without an
-  error.
+  error. On Ubuntu and Fedora Lagrange aborted too: the host's GTK image loader runs programs of its own.
 - **A2**, the programs each app was seen to run, put back, ran everything it was trained on, and missed the helper of a
   feature that the training run did not use (htop's `strace`, trained on its text screen only).
-- **B**, only the files a run was seen to open, ran three of four apps, never ran Galculator (an XKB keymap compile
-  fails, cause not found), needs 1000 to 1250 single-file mounts for a GUI app, and depends on the host's own library
+- **B**, only the files a run was seen to open, ran three of four apps, not Galculator (an XKB keymap compile
+  fails, cause not found); on Ubuntu not Lagrange either, and on Fedora Galculator but not Lagrange. It
+  needs 1000 to 1250 single-file mounts for a GUI app, and depends on the host's own library
   versions. The first version started nothing at all, because the ELF loader and script interpreters are opened by the
   kernel and appear in no trace of open calls.
 - What narrowing hides is the list of programs and menu entries (1029 programs and 11 entries became 2 and 0). It does

@@ -71,3 +71,4 @@ def test_an_issue_closed_long_ago_is_found_by_its_title(monkeypatch):
     monkeypatch.setattr(cp, "gh", lambda *cmd: calls.append(cmd) or '[{"title": "platforms: Debian 14 is out"}]')
     assert "platforms: Debian 14 is out" in cp.reported("platforms: Debian 14 is out")
     assert '--search' in calls[0] and calls[0][-1] == 'in:title "platforms: Debian 14 is out"'
+    assert ("--state", "all") in zip(calls[0], calls[0][1:]), "closed issues are asked for too"

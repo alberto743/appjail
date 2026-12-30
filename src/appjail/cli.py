@@ -7,6 +7,8 @@ The names re-exported here are the ones tests and the `appjail` console script (
 """
 
 import argparse
+import contextlib
+import signal
 import sys
 from importlib import metadata
 
@@ -211,6 +213,8 @@ def build_parser():
     perms.add_argument("--rm-scheme", action="append", default=[], metavar="SCHEME")
     perms.add_argument("--set-env", action="append", default=[], metavar="NAME=VALUE", help="set an environment variable of the app (stored in the manifest in clear text)")
     perms.add_argument("--unset-env", action="append", default=[], metavar="NAME")
+    perms.add_argument("--rm-refused", action="store_true",
+                       help="remove every grant and variable that an earlier appjail saved and this one refuses")
     perms.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     run = sub.add_parser("run", help="run an installed app in its jail")
     run.add_argument("name")
@@ -285,7 +289,15 @@ COMMANDS = {
 }
 
 
+def default_sigchld():
+    """Undo an ignored SIGCHLD, which a parent process can hand down: the kernel would keep no exit status of a child,
+    and a check that failed would read as passed. Only the main thread can do it, so the window does it at its start."""
+    with contextlib.suppress(ValueError):
+        signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+
+
 def main(argv=None, client=None, console=None):
+    default_sigchld()
     argv = list(sys.argv[1:] if argv is None else argv)
     app_args = []
     if "--" in argv:  # everything after -- belongs to the app

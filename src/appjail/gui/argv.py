@@ -99,6 +99,14 @@ def perms_argv(name, old, new):
     for key in manifest.LIMIT_KEYS:  # empty means no limit; the command takes `infinity` to remove one
         if str(new.get(key, "")).strip() != str(old.get(key, "")).strip():
             argv += [LIMIT_FLAGS[key], str(new.get(key, "")).strip() or "infinity"]
+    # what the policy refuses now has an option of its own: the others cannot name every such entry
+    refused = {(key, entry) for key, entry, _ in manifest.refused_entries(old, _names(old.get("env", ())))}
+    left = {(key, entry) for key, _ in manifest.GRANT_LISTS for entry in new.get(key, ())}
+    left |= {("env", n) for n in _names(new.get("env", ()))}
+    if refused and not refused & left:
+        argv.append("--rm-refused")
+        lists = {key: tuple(v for v in old.get(key, ()) if (key, v) not in refused) for key, _ in manifest.GRANT_LISTS}
+        old = {**old, **lists, "env": tuple(v for v in old.get("env", ()) if ("env", v.partition("=")[0]) not in refused)}
     for key, add, rm in (("dirs", "--add-dir", "--rm-dir"), ("dbus_filter", "--add-dbus", "--rm-dbus"),
                          ("dbus_own", "--add-dbus-own", "--rm-dbus-own"),
                          ("portal_interfaces", "--add-portal", "--rm-portal"),
@@ -112,10 +120,14 @@ def perms_argv(name, old, new):
     return argv + _env_argv(old.get("env", ()), new.get("env", ()))
 
 
+def _names(env):
+    """The names of NAME=VALUE strings, each once."""
+    return list(dict.fromkeys(v.partition("=")[0] for v in env))
+
+
 def _env_argv(before, after):
     """--unset-env for the names that are gone and --set-env for each NAME=VALUE that is new or changed."""
-    names = {v.partition("=")[0] for v in after}
-    argv = _repeat("--unset-env", [n for n in dict.fromkeys(v.partition("=")[0] for v in before) if n not in names])
+    argv = _repeat("--unset-env", [n for n in _names(before) if n not in _names(after)])
     return argv + _repeat("--set-env", [v for v in after if v not in before])
 
 

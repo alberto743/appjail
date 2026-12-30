@@ -3,6 +3,7 @@
 
 import os
 import shutil
+import signal
 import stat
 import struct
 import subprocess
@@ -235,16 +236,23 @@ def test_the_timeout_holds_while_a_descendant_keeps_the_output_open():
     assert time.monotonic() - start < 4
 
 
-def test_the_watched_tree_is_checked_once_more_when_the_command_exits(tmp_path):
+def test_the_watched_tree_is_checked_once_more_when_the_command_exits(tmp_path, monkeypatch):
     """Grown past its limit just before exiting, between two polls."""
+    readable = jail.readable
+    monkeypatch.setattr(jail, "readable", lambda fd, timeout: readable(fd, 20))  # the first look finds it ended
+    monkeypatch.setattr(jail._Capture, "is_alive", lambda self: False)  # and its output read: no poll in between
     with pytest.raises(jail.OutputTooLarge):
         jail.supervise(["/bin/sh", "-c", f"head -c 3000000 /dev/zero > {tmp_path}/big"], timeout=20,
                        watch=(tmp_path, 1_000_000, 100))
 
 
-def test_a_command_that_closes_its_output_ends_normally():
-    proc = jail.supervise(["/bin/sh", "-c", "sleep 2 >/dev/null 2>&1 & echo done"], timeout=20)  # short: left behind
-    assert proc.returncode == 0 and proc.stdout == "done\n"
+def test_a_command_that_closes_its_output_ends_normally(tmp_path):
+    pid = tmp_path / "pid"
+    try:
+        proc = jail.supervise(["/bin/sh", "-c", f"sleep 30 >/dev/null 2>&1 & echo $! > {pid}; echo done"], timeout=20)
+        assert proc.returncode == 0 and proc.stdout == "done\n"
+    finally:
+        os.kill(int(pid.read_text()), signal.SIGKILL)  # a command that ended normally leaves its children
 
 
 def test_watchdog_kills_oversized_output(tmp_path):

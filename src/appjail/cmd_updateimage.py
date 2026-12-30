@@ -9,7 +9,6 @@ quarantine needs no second download. `file:` apps are replaced by `update APP --
 (the user holds the bytes).
 """
 
-import os
 import shutil
 from dataclasses import replace
 from urllib.parse import urlsplit
@@ -258,13 +257,10 @@ def start_quarantine(run, stage, staged, digest, info, expected):
     fp = url_fingerprint(staged, info)
     tier = check_expected(digest, expected)
     show_change(run.console, run.m, digest, tier, info["size"])
-    updater.clear_pending(run.name)
-    pending = updater.pending_image(run.name)
     part = stage / "pending.AppImage"  # this run's own copy, removed with its stage if anything fails
     shutil.copyfile(staged, part)
-    os.replace(part, pending)  # a crash leaves no half-written pending image under its real name
     seen = run.observed()
-    updater.record_url_candidate(run.name, version_of(digest), seen, digest, fp, info["etag"], info["last_modified"])
+    updater.keep_url_candidate(run.name, part, version_of(digest), seen, digest, fp, info["etag"], info["last_modified"])
     days = run.args.quarantine
     if days > 0:
         due = updater.quarantine_ends(seen.replace(microsecond=0), days)
@@ -277,10 +273,8 @@ def install_pending(run, pending, expected):
     """The quarantine is over and the server still serves the waiting candidate: install the file kept on disk."""
     with store.staging() as stage:
         staged = stage / "download.AppImage"
-        shutil.copyfile(updater.pending_image(run.name), staged)
-        if store.sha256_file(staged) != pending["sha256"]:  # the copy that is installed is the one checked
-            updater.clear_pending(run.name)
-            raise Abort("the stored candidate does not match its recorded hash; it was dropped, run update again")
+        if not updater.copy_url_candidate(run.name, pending, staged):
+            raise Abort("the stored candidate does not match its recorded hash, or another command replaced it; run update again")
         if not run.console.confirm(f"Install {pending['tag']} (kept since {pending['first_seen']})?"):
             return "declined"
         info = {"etag": pending.get("etag"), "last_modified": pending.get("last_modified")}

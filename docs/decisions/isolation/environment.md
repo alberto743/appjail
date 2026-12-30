@@ -33,8 +33,8 @@ runs in the same jail, with the same grants.
 `update` never changes `[env]`, as it never changes the permissions: a release cannot change how the app is started.
 
 **Consequences.** An app whose manifest sets a name added to the refused lists later no longer starts or updates:
-`perms NAME` still reads the manifest, shows the variable and prints the command that removes it
-(`perms NAME --unset-env VARIABLE`), and saves nothing else until it is gone. The manifest is
+`perms NAME` still reads the manifest and shows the variable, `perms NAME --rm-refused` removes it (with whatever else
+is refused), and nothing else is saved until it is gone. The manifest is
 plain text under git, so tokens and passwords do not belong in it; `perms` says so when a variable is set. A variable
 that is not in the refused lists can still change an app's behavior (a proxy, a config path); it cannot widen the jail,
 which is built outside the app.

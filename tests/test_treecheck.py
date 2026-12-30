@@ -283,6 +283,7 @@ def test_verify_does_not_extract_under_a_running_app(ready):
     with store.running("app"):
         code, console = verify("app", ex=ex)
     assert code == 1 and "is running" in console.text and ex.calls == 1
+    assert not store.check_record("app").exists(), "or the next start would accept the modified tree by its metadata"
 
 
 def test_verify_an_unknown_app(sandbox):

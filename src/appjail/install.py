@@ -168,8 +168,9 @@ def _swap_in(name, staged, stage, record, extract, fallback):
             if root.exists():
                 os.replace(root, old_root)
                 backups.append((root, old_root))
-            os.replace(dest, old_image)
-            backups.append((dest, old_image))
+            if dest.exists():  # not after an update killed between these moves: this one repairs the app
+                os.replace(dest, old_image)
+                backups.append((dest, old_image))
         os.replace(stage / "root", root)
         placed.append(root)
         os.replace(staged, dest)
@@ -254,8 +255,8 @@ def finish_update(run, record, entries, size):
     """After the new version is in place: forget the pending candidate, record the change, report, remake the icon from
     the new tree, refresh the menu entry."""
     name, m = run.name, run.m
-    updater.clear_pending(name)
     history.record(f"update {name} {m.version} -> {record.version} (tier {record.evidence_tier})", name)
+    updater.clear_pending(name)
     run.console.out(f"  updated {name}: {m.version} → {record.version}, sha256 {record.sha256}, {entries} entries, {human_size(size)}")
     save_icon(name, run.console)
     refresh_after_update(name, run.console)

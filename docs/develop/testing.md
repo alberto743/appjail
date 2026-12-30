@@ -85,45 +85,45 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
 - `permissions.blockReadsOutsideWorkingDirectories` refuses file reads outside the repository. Claude asks for another
   directory with `/add-dir`; the agent's own directories (its memory, its plans, its temporary files) belong in the
   untracked `.claude/settings.local.json` under `permissions.additionalDirectories`, since their paths name the user.
-- A `PreToolUse` hook on `Bash`, `.claude/hooks/host_exec_guard.py`, decides each command in one of three ways:
-    - **allowed** (it prints nothing): `git` without the options and subcommands that run other programs (`-c`,
-      `rebase --exec`, `config` writes and similar), the tracked and unmodified `tests/vm/*.sh` and
-      `tests/container/run.sh` (with `GUEST=` or `PARALLEL=` before them), read-only `gh` commands (plus `gh pr close N`
-      and `gh pr reopen N`, which restart a pull request's CI), read-only text tools (without the options of `sort`,
-      `uniq`, `tree`, `rg`, `file`, `date` and `find` that write a file or run a program; options are matched as the
-      program reads them, abbreviated, attached or in a cluster), `sleep`, `awk` programs that only read and print,
-      `timeout` and `time` around any of these, and the shell's own structure: `&&`, `||`, pipes,
-      `if`, `for`, `while`, `case`, `{ }` and `( )` groups. `export` and `unset` take only `GUEST`, `PARALLEL` and the
-      two token variables (`GITHUB_TOKEN=` and `GH_TOKEN=` emptied, before `gh`, so that the keyring login answers).
-      `mkdir`, `rm`, `cp`, `mv`, `touch`, `tee` and `tar` to create or list pass when every path they write or remove
-      is in the agent's temporary directory (`/tmp/claude-UID/`; removing needs a path inside a session's own
-      directory, not the directories sessions share). A path is read only when the hook can tell where it points: a
-      literal, or a variable set by a plain assignment that runs once, in order, and a `cd` is believed only for the
-      commands joined to it by `&&` (it may have failed).
-    - **ask** (the permission prompt, with the reason): what the hook cannot prove safe and a person can judge. A
-      repository script that is not tracked or differs from `HEAD` (the reason gives its checksum and the
-      `git diff HEAD -- FILE` for a tracked script that changed; read the file itself when it is new); a script named
-      relative to a directory the hook cannot establish (after a `cd` that may have failed); a redirection, `cp`,
-      `mv`, `rm` or `tar x` whose target is inside the repository (a binary the Write tool cannot make, a file
-      extracted from the guest), not known to the hook or a pattern in the temporary directory (it may match a link
-      that leads elsewhere); an `awk` program that could run or write something, or that the hook cannot read before
-      bash expands it; an argument of a tool with options that write or run that the hook cannot read (an expansion
-      it does not know, a bare pattern that could match a file named like an option); `sed -i` on a repository
-      file; arithmetic on a variable (`$((n+1))`); `git archive`, `bundle` and `format-patch` (they write files); a
-      `gh` command that changes something on GitHub (`pr create`, `pr merge`, `api -X`). Approve an ask only for
-      what you have read: it is the one place where the hook hands a decision to you.
+- A `PreToolUse` hook on `Bash`, `.claude/hooks/host_exec_guard.py`, decides each command in one of three ways. The
+  idea: what git shows and can bring back passes, what loses work or is public asks, what runs code on the host is
+  denied.
+    - **allowed** (it prints nothing): `git`, except as below; the tracked and unmodified `tests/vm/*.sh` and
+      `tests/container/run.sh` (with `GUEST=` or `PARALLEL=` before them); read-only `gh` commands (plus `gh pr close N`
+      and `gh pr reopen N`, which restart a pull request's CI); read-only text tools (without the options of `sort`,
+      `uniq`, `tree`, `rg`, `file`, `date` and `find` that write a file or run a program); `awk` programs that only read
+      and print, on the command line, in a file or in a heredoc of the same command; `sleep`, `timeout` and `time`;
+      and the shell's own structure: `&&`, `||`, pipes, `if`, `for`, `while`, `case`, groups. `export` and `unset` take
+      only `GUEST`, `PARALLEL` and the two token variables (`GITHUB_TOKEN=` and `GH_TOKEN=` emptied, so that the
+      keyring login of `gh` answers).
+      Writing (`>`, `cp`, `mkdir`, `touch`, `tee`, `sed -i`, `tar` to create) passes in the repository, as with the Edit
+      tool, and in the agent's temporary directory (`/tmp/claude-UID/`), where `rm` and `mv` pass too inside a
+      session's own directory. A target is known when it is a literal or a variable set by a plain assignment that runs
+      once, in order. A `cd` is believed when the directory is there and inside the repository or the temporary
+      directory, otherwise only for the commands joined to it by `&&`.
+    - **ask** (the permission prompt, with the reason): what loses work or changes what others see, and what the hook
+      cannot tell. The first: `git push` with force, deletion, a `+` or `:` refspec or a version tag (which publishes a
+      release), `git clean`, `reset --hard`, `restore`, `checkout` of a file, `stash drop`, `branch -D`, `apply` to the
+      work tree, `remote set-url` and similar; `gh` commands that change something on GitHub; removing or moving a file
+      of the repository; any write under `vm/`, which git does not track; `tar x`. The second: a repository script that
+      is not tracked or differs from `HEAD` (the reason gives its checksum and the `git diff HEAD -- FILE`); a target or
+      an argument of `git`, `tar` and similar that Bash has yet to expand; an `awk` program that could run or write
+      something. Approve an ask only for what you have read.
     - **denied**, in every permission mode, with the reason: interpreters, shells, absolute paths, `env`, `xargs` and
-      other wrappers, an environment set before a command or on a line of its own where it changes how programs run
-      (`PATH`, `LD_*`, `GIT_*`), arithmetic with a subscript or a substitution, function definitions, `gh` commands
-      that print a token or run a program (`auth` except `status`, `alias`, `extension`), `sed` scripts that run or
-      write, and writes outside the repository and the temporary directory or to `.claude/`, `.git/`, `.githooks/`
-      and the repository scripts.
+      other wrappers; an environment that changes how programs run (`PATH`, `LD_*`, `GIT_*`); arithmetic with a
+      subscript or a substitution; function definitions; `git` options and settings that run a program (`-c`,
+      `rebase --exec`, `config` writes) and `commit --no-verify`; `gh` commands that print a token or run a program;
+      `sed` scripts that may run a command or write a file (with `sed --sandbox`, where `sed` itself refuses only those,
+      any script passes, `-f` included); and writes outside the repository and the temporary directory or, by any
+      command, to `.claude/`, `.git/`, `.githooks/` and the repository scripts.
 
   Substitutions such as `$(...)` are checked as commands of their own, from the directory their command runs in;
   the body of a heredoc is data, except the `$(...)`, backtick and arithmetic substitutions of one with an unquoted
   delimiter, which Bash runs whatever quotes the body holds, after joining its backslash-newlines (`<(...)` is text
   there). A backslash-newline joins two lines into one command, as in Bash, except inside single quotes and at the end
-  of a comment, which ends at its newline; a comment is dropped, as Bash drops it. The arguments of `git`, `tar` and
+  of a comment, which ends at its newline; a comment is dropped, as Bash drops it. In a command with a heredoc, a
+  comment that holds a quote or a `<<` is denied unless it has a line of its own. A substitution
+  in an input redirection or a `case` word is checked with no variable known. The arguments of `git`, `tar` and
   the read-only tools are checked as Bash hands them over: an expansion the hook cannot read asks, since it may become
   an option or a remote archive, and so does one that expands to nothing, which Bash drops unless it is quoted (the
   hook cannot tell which: it checks the command without the word). Relative names are read from the directory Bash
@@ -134,7 +134,9 @@ tests/container/run.sh check    # ruff, reuse lint, and the tests that need no j
   for `Edit(./.claude/**)`, `Edit(./.git/**)` (where `core.fsmonitor` or an alias would run a program) and
   `Edit(./.githooks/**)` keep the agent from changing its own rails: the developer edits those files.
 
-The allowlist is a list of names, not a sandbox. Its limits:
+The hook is a guard rail against mistakes, not a sandbox. It reads Bash with rules of its own, so a command written to
+deceive it can pass: a spelling that an ordinary command could hold is fixed, one that only a contrived command holds is
+accepted. Its limits:
 
 - A repository script runs whatever it holds. "Tracked and equal to `HEAD`" proves that a change was committed, not
   that a person reviewed it: an agent allowed to commit can make the state the hook trusts, and a script it trusts can
@@ -142,8 +144,15 @@ The allowlist is a list of names, not a sandbox. Its limits:
 - The hook reads the command before Bash runs it, not the file Bash opens: an earlier part of the same command (a
   `git checkout`, a `git apply`, which write the work tree) can change a script the hook found unchanged, or a file the
   Edit rules protect.
+- A write in the repository is not asked for, so a command can overwrite a change that is not committed, as the Edit
+  tool can: commit at each step.
+- A variable in an arithmetic expansion is taken as a number, although Bash would evaluate a text in it.
 - The read-only tools are a list of names with the options that write or run refused, not an allowlist of options:
-  a tool that gains such an option in a later version is allowed until the list learns it.
+  a tool that gains such an option in a later version is allowed until the list learns it. The git commands that ask are
+  a list too: the common ways to lose work, not every one. An option of `sed` hidden in a variable (`O=-i; sed $O ...`)
+  is not seen.
+- It denies some harmless commands: a value that looks like an option it denies (`git grep -e -FOR`,
+  `git log --grep --output`, `file --separator -C`). Use the Grep tool, or write the value attached (`--grep=...`).
 
 `tests/test_claude_hook.py` checks the hook against a table of commands, among them each bypass the automated review
 found.

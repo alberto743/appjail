@@ -104,8 +104,8 @@ appjail remove lagrange          # delete the app and its private home
   no external review.
 - **Wayland goes through a filter appjail wrote.** A proxy in its own jail hides the privileged interfaces the
   compositor offers (screen capture, input, other windows). An app that needs one loses that feature unless you accept
-  them for that app (`full_wayland`). The requests that take the keyboard focus are dropped in any case, and an app
-  drawing without vsync is slowed.
+  them for that app (`full_wayland`). The three `gtk_shell1` requests that take the keyboard focus are dropped even
+  then, and an app drawing without vsync is slowed. `run --unfiltered-wayland` goes without the proxy.
 - **Evidence proves "unchanged", not "safe".** A publisher who ships malware from the start passes every check;
   containment is what limits it.
 - **An app sees your system's programs and libraries.** The host's `/usr` and `/lib*` are bound read-only: an app can

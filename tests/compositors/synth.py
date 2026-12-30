@@ -50,7 +50,7 @@ CLIENTS = 4
 REGIONS = 400
 MANY = 24
 NEXT = 3  # a raw client's next id after its registry (2): libwayland servers take new ids only in order
-GTK_RELEASE_VERSION = 5  # gtk_surface1.release works on a gtk_shell1 bound at 5 (Mutter); one of version 3 (Muffin, Wayfire) refuses it
+GTK_RELEASE_VERSION = 4  # gtk_surface1.release is there since version 4 of gtk_shell1; one of version 3 (Muffin, Wayfire) refuses it
 LIBWAYLAND_MAX = 4096  # the largest message libwayland's connection buffer takes by default (the wire allows 65532)
 
 
@@ -103,8 +103,8 @@ def ids(path, proto):
         if "gtk_shell1" in c.globals and c.globals["gtk_shell1"][1] < GTK_RELEASE_VERSION:
             out["gtk_id_reused"] = f"unsupported: gtk_shell1 version {c.globals['gtk_shell1'][1]} has no gtk_surface1.release"
         elif "gtk_shell1" in c.globals:
-            name, _version = c.globals["gtk_shell1"]
-            shell = c.request(c.registry, "bind", name, ("gtk_shell1", GTK_RELEASE_VERSION))
+            name, version = c.globals["gtk_shell1"]
+            shell = c.request(c.registry, "bind", name, ("gtk_shell1", min(version, 5)))
             surface = c.request(comp, "create_surface", "wl_surface")
             gtk = c.new_id("gtk_surface1")
             c.peer.send(wlproxy.message(shell, wlproxy.GTK_SHELL_GET_GTK_SURFACE, ws.u32(gtk, surface)))
@@ -223,7 +223,8 @@ def sessions(path, proto, hidden_name, proxy=None):
 def same(direct, proxied):
     """What must match between the straight run and a proxied one (frames, ids, errors, many clients)."""
     keys = []
-    if direct["windows"]["frames"] != proxied["windows"]["frames"]:
+    w, v = direct["windows"], proxied["windows"]
+    if (w["frames"], len(w["errors"])) != (v["frames"], len(v["errors"])):  # all the frames may be there and a client's end still fail
         keys.append("windows")
     for k in ("ok", "gtk_id_reused", "frame_on_reused_id"):
         if direct["ids"].get(k) != proxied["ids"].get(k):

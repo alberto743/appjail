@@ -3,6 +3,7 @@
 
 """The link relay: the host FIFO, the supervisor that reads it, and a single-instance app in a real jail."""
 
+import contextlib
 import errno
 import os
 import signal
@@ -82,7 +83,19 @@ def test_a_full_queue_is_reported(data):
             relay.send("app", ["gemini://x/" + "a" * 3900])
 
 
-def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data):
+@pytest.fixture
+def waiting(monkeypatch):
+    """Set once a sender has found a launch that is starting and waits for it."""
+    event = threading.Event()
+
+    def sleep(seconds):
+        event.set()
+        time.sleep(seconds)
+    monkeypatch.setattr(relay, "time", types.SimpleNamespace(monotonic=time.monotonic, sleep=sleep))
+    return event
+
+
+def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data, waiting):
     """A launch reserves the FIFO before its helpers start: a link is handed over only once it is marked ready."""
     got = []
 
@@ -97,7 +110,7 @@ def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data
     with relay.serving("app", ready=False) as path:
         sender = threading.Thread(target=lambda: got.append(relay.send("app", ["gemini://x/"], wait=10)))
         sender.start()
-        time.sleep(0.5)
+        assert waiting.wait(10)
         assert not got and queued(path) == b"", "handed over too early"
         relay.mark_ready("app")
         sender.join(10)
@@ -106,13 +119,13 @@ def test_a_link_waits_for_a_starting_launch_and_goes_to_it_once_it_is_ready(data
     assert not relay.fifo_path("app").exists() and not relay.fifo_path("app").with_suffix(".starting").exists()
 
 
-def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data):
+def test_a_launch_that_fails_to_start_returns_the_link_to_its_sender(data, waiting):
     """If the reserving launch ends before it is ready, the sender gets False and starts the app with the link."""
     got = []
     with relay.serving("app", ready=False):
         sender = threading.Thread(target=lambda: got.append(relay.send("app", ["gemini://x/"], wait=10)))
         sender.start()
-        time.sleep(0.3)
+        assert waiting.wait(10)
     sender.join(10)
     assert got == [False]
 
@@ -211,7 +224,24 @@ def test_a_stuck_directory_lock_fails_setup_and_cleanup_still_closes(data, monke
 HELPER = "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$LOG\"\n"
 
 
-def start(tmp_path, schemes, command, helper=None):
+@pytest.fixture
+def start(tmp_path):
+    """Start a supervisor; what it started is stopped at the end, also when the test fails."""
+    procs = []
+
+    def start(schemes, command, helper=None):
+        proc, fifo = _start(tmp_path, schemes, command, helper)
+        procs.append(proc)
+        return proc, fifo
+    yield start
+    for proc in procs:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=10)
+        proc.stderr.close()
+
+
+def _start(tmp_path, schemes, command, helper=None):
     helper = helper or tmp_path / "helper.sh"
     if not helper.exists():
         helper.write_text(HELPER)
@@ -220,7 +250,8 @@ def start(tmp_path, schemes, command, helper=None):
     if not fifo.exists():
         os.mkfifo(fifo)
     argv = [sys.executable, "-I", "-c", relay.RELAY, str(fifo), str(helper), ",".join(schemes), *command]
-    proc = subprocess.Popen(argv, env={"LOG": str(tmp_path / "log"), "PATH": "/usr/bin:/bin"}, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(argv, env={"LOG": str(tmp_path / "log"), "PATH": "/usr/bin:/bin"}, stderr=subprocess.PIPE,
+                            start_new_session=True)
     return proc, fifo
 
 
@@ -247,8 +278,8 @@ def push(fifo, *lines):
     os.close(fd)
 
 
-def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tmp_path):
-    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
+def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tmp_path, start):
+    proc, fifo = start(["gemini"], ["/bin/sleep", "30"])
     link = 'GEMINI://x/a b?q="1"&z=%20'
     push(fifo, link, "gopher://x/", "gemini://x/\x01bad", b"\xff\xfe\n", "gemini://" + "a" * 4000, "gemini://x/second")
     log = tmp_path / "log"
@@ -260,9 +291,9 @@ def test_the_supervisor_runs_the_helper_for_each_good_link_and_drops_the_rest(tm
     assert proc.stderr.read().count(b"refused") == 4
 
 
-def test_a_link_reaches_the_app_with_the_bytes_open_accepted(tmp_path):
+def test_a_link_reaches_the_app_with_the_bytes_open_accepted(tmp_path, start):
     """open accepts a link that is not UTF-8 (argv bytes): the relay must not replace the byte with U+FFFD."""
-    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
+    proc, fifo = start(["gemini"], ["/bin/sleep", "30"])
     push(fifo, b"gemini://x/\xff\n")
     log = tmp_path / "log"
     assert wait_for(lambda: log.exists() and log.read_bytes(), 10)
@@ -271,8 +302,8 @@ def test_a_link_reaches_the_app_with_the_bytes_open_accepted(tmp_path):
     assert log.read_bytes() == b"gemini://x/\xff\n"
 
 
-def test_the_end_of_a_line_too_long_to_hold_is_not_read_as_a_link(tmp_path):
-    proc, fifo = start(tmp_path, ["gemini"], ["/bin/sleep", "30"])
+def test_the_end_of_a_line_too_long_to_hold_is_not_read_as_a_link(tmp_path, start):
+    proc, fifo = start(["gemini"], ["/bin/sleep", "30"])
     fd = open_writer(fifo)
     os.write(fd, b"x" * 5000)  # no newline: the relay drops what it holds
     time.sleep(0.5)
@@ -287,10 +318,10 @@ def test_the_end_of_a_line_too_long_to_hold_is_not_read_as_a_link(tmp_path):
     assert proc.stderr.read().count(b"refused") == 1
 
 
-def test_the_supervisor_passes_the_exit_status_and_forwards_the_stop_signal(tmp_path):
-    proc, _ = start(tmp_path, ["gemini"], ["/bin/sh", "-c", "exit 7"])
+def test_the_supervisor_passes_the_exit_status_and_forwards_the_stop_signal(tmp_path, start):
+    proc, _ = start(["gemini"], ["/bin/sh", "-c", "exit 7"])
     assert proc.wait(timeout=10) == 7
-    proc, _ = start(tmp_path, ["gemini"], ["/bin/sh", "-c", "trap 'exit 9' TERM; while :; do sleep 0.1; done"])
+    proc, _ = start(["gemini"], ["/bin/sh", "-c", "trap 'exit 9' TERM; while :; do sleep 0.1; done"])
     time.sleep(0.5)
     proc.send_signal(signal.SIGTERM)
     assert proc.wait(timeout=10) == 9

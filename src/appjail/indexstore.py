@@ -159,10 +159,13 @@ def _unregister(name):
         raise IndexProblem("the built-in source cannot be removed")
     if name not in raw:
         raise IndexProblem(f"unknown index source '{name}'")
+    if name == BUILTIN:  # a source registered under the built-in's name: what the shared directory holds may be its
+        # catalogs, so all goes and the built-in is fetched again. The entry goes last: while it is there, nothing in
+        # that directory is served as the built-in's.
+        store.remove_tree(base() / name, strict=True)
     del raw[name]  # a malformed entry included: removing it is how it is fixed
     _save_registry(raw)
-    if name == BUILTIN:  # a source registered under the built-in's name: what the shared directory holds may be its
-        shutil.rmtree(base() / name, ignore_errors=True)  # catalogs, so all goes and the built-in is fetched again
+    if name == BUILTIN:
         return
     try:
         check_name(name)

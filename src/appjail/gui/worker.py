@@ -3,6 +3,7 @@
 
 """Run a CLI command off the Tk thread, either in-process (commands that prompt) or as a detached child (run, open)."""
 
+import contextlib
 import io
 import os
 import subprocess
@@ -50,7 +51,8 @@ def spawn_detached(argv, events):
     except OSError:
         drain.stdout.close()
         drain.kill()
-        drain.wait()
+        with contextlib.suppress(subprocess.TimeoutExpired):  # the error to tell is why the app did not start
+            drain.wait(5)
         raise
     finally:
         drain.stdin.close()  # the app holds the only writing end: tee ends with it

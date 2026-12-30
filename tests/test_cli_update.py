@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
+import contextlib
 import dataclasses
 import hashlib
 import json
 import os
-import shlex
+import subprocess
+import sys
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -258,7 +260,7 @@ def test_tier4_update_shows_the_new_hash_and_asks_again(h):
     assert "trust on first use" in c.text and manifest.load(path).evidence_tier == 4
     assert manifest.load(path).sha256 == NEW_SHA
     _code, c = update(h, FakeClient(release_=release2(sha="", tag="v3", published="2026-10-12T00:00:00Z")),
-                     answers=("y", "n"), days=0)
+                     answers=("y", "n"), days=0, download=h.download(NEW_IMAGE[:-1] + b"X"))
     assert manifest.load(path).version == "v2.0"
 
 
@@ -266,6 +268,15 @@ def test_renamed_repo_is_noted_and_recorded(h):
     path = installed(h)
     _code, c = update(h, FakeClient(info_=info(full_name="o/App2", renamed=True), release_=release2()), days=0)
     assert "renamed or transferred" in c.text and manifest.load(path).source == "github:o/App2"
+
+
+def test_an_update_repairs_an_app_whose_image_an_interrupted_one_had_moved_away(h):
+    path = installed(h)
+    store.appimage_path("app").unlink()
+    code, c = update(h, FakeClient(release_=release2()), days=0)
+    assert code == 0, c.text
+    m = manifest.load(path)
+    assert m.version == "v2.0" and store.sha256_file(store.appimage_path("app")) == m.sha256
 
 
 def test_missing_owner_pin_is_noted_and_filled_in(h):
@@ -479,14 +490,14 @@ def refused_grants(path):
 def test_a_grant_refused_since_it_was_saved_can_be_shown_and_removed(h):
     path = installed(h)
     refused_grants(path)
-    with pytest.raises(manifest.ManifestError, match="--rm-"):
+    with pytest.raises(manifest.ManifestError, match="perms app --rm-refused"):
         manifest.load(path)  # what a launch and an update read: refused, naming the way out
     shown = perms(h).text
-    command = shown.split("this removes them: ")[1].splitlines()[0]
-    assert command == "appjail perms app --rm-dbus org.freedesktop.a11y.Manager --rm-dir '~/.ssh'"  # one, quoted
+    assert "`appjail perms app --rm-refused` removes what is refused" in shown
     with pytest.raises(manifest.ManifestError):
         perms(h, "--allow", "gpu")  # a save keeps every grant the policy refuses: none is saved
-    perms(h, *shlex.split(command)[3:])  # the printed command, as a shell splits it
+    c = perms(h, "--rm-refused")
+    assert "removes what is refused" not in c.text  # it is being done
     p = manifest.load(path).permissions
     assert p.dirs == () and p.dbus_filter == ()
 
@@ -957,24 +968,101 @@ def test_a_variable_refused_by_a_later_appjail_can_be_seen_and_removed(h):
     path = installed(h)
     pinned = path.read_text()
     path.write_text(pinned + '\n[env]\nAT_SPI_BUS_ADDRESS = "unix:path=/x"\nGREETING = "hi"\n')
-    with pytest.raises(manifest.ManifestError, match=r"AT_SPI_BUS_ADDRESS is refused.*perms app --unset-env"):
+    with pytest.raises(manifest.ManifestError, match=r"AT_SPI_BUS_ADDRESS is refused.*perms app --rm-refused"):
         manifest.load(path)
     shown = perms(h).text
     assert "the app does not start with it" in shown and "AT_SPI_BUS_ADDRESS" in shown
     with pytest.raises(manifest.ManifestError, match="AT_SPI_BUS_ADDRESS is refused"):
         perms(h, "--allow", "gpu")  # nothing else is saved while it is there
-    command = shlex.split(shown.split("this removes them: ")[1].splitlines()[0])
-    assert command == ["appjail", "perms", "app", "--unset-env", "AT_SPI_BUS_ADDRESS"]
-    perms(h, *command[3:])
+    perms(h, "--rm-refused")
     assert manifest.load(path).env == (("GREETING", "hi"),)
 
 
-def test_the_command_that_removes_many_refused_entries_is_printed_whole(h):
+@pytest.mark.parametrize("key,entries", [
+    ("dirs", ("~/.ssh/", "~/.ssh/../.ssh", "--bad")), ("schemes", ("FILE", "file")), ("dbus_filter", ("--bad", "a b")),
+    ("dbus_own", ("--bad",)), ("portal_interfaces", ("--bad",)), ("env", tuple(f"LD_{'X' * 57}{i:02}" for i in range(31)))])
+def test_every_refused_entry_is_removed_however_it_is_spelled(h, key, entries):
+    """Entries the other options cannot name: they would normalize them, or read them as options of their own."""
     path = installed(h)
-    names = [f"LD_{'X' * 57}{i:02}" for i in range(32)]
-    path.write_text(path.read_text() + "\n[env]\n" + "".join(f'{n} = "x"\n' for n in names))
-    command = perms(h).text.split("this removes them: ")[1].split("app permissions")[0]
-    words = shlex.split(command)
-    assert words[:3] == ["appjail", "perms", "app"] and [w for w in words if w.startswith("LD_")] == names
-    perms(h, *words[3:])
-    assert manifest.load(path).env == ()
+    m = manifest.load(path)
+    if key == "env":
+        path.write_text(path.read_text() + "\n[env]\nFINE = \"1\"\n" + "".join(f'{n} = "x"\n' for n in entries))
+    else:
+        fine = {"dirs": "~/Documents", "schemes": "gemini", "dbus_filter": "org.example.Fine", "dbus_own": "org.example.Fine",
+                "portal_interfaces": "Screenshot"}[key]
+        p = dataclasses.replace(m.permissions, portals=True, **{key: (fine,)})
+        manifest.dump(path, dataclasses.replace(m, permissions=p))
+        text = path.read_text()
+        assert text.count(f'"{fine}"') == 1
+        path.write_text(text.replace(f'"{fine}"', ", ".join(f'"{v}"' for v in (*entries, fine))))
+    assert {e for _, e, _ in manifest.refused(manifest.load(path, lenient=True))} == set(entries)
+    perms(h, "--rm-refused", "--allow", "gpu")  # with another change in the same review
+    m = manifest.load(path)
+    assert m.permissions.gpu and (m.env == (("FINE", "1"),) if key == "env" else getattr(m.permissions, key) == (fine,))
+
+
+def test_with_nothing_refused_the_option_changes_nothing(h):
+    path = installed(h)
+    before = path.read_text()
+    assert "grants" in perms(h, "--rm-refused").text and path.read_text() == before
+
+
+def test_a_release_with_the_installed_content_is_recorded(h):
+    """Without a digest only the download tells: unless the release is recorded, each run would start over."""
+    path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    rel = dataclasses.replace(release2(sha=""), assets=release(asset(sha="")).assets)
+    code, c = update(h, FakeClient(release_=rel), days=0, download=h.download(FAKE_APPIMAGE))
+    m = manifest.load(path)
+    assert code == 0 and "the same content" in c.text and (m.version, m.published_at, m.sha256) == ("v2.0", rel.published_at, SHA)
+    code, c = update(h, FakeClient(release_=rel), days=0, download=None)
+    assert code == 0 and "up to date" in c.text and "candidate" not in c.text
+
+
+def test_a_reselected_asset_replaced_while_it_waits_starts_a_new_quarantine(h):
+    path = installed(h, client=FakeClient(release_=release(asset(sha=""))))
+    name = "App-1.0-aarch64.AppImage"
+    update(h, FakeClient(release_=release(asset(sha=""), asset(name=name, sha="", size=len(NEW_IMAGE)))), answers=("y",),
+           extra=("--pattern", name))
+    longer = NEW_IMAGE + b"X"
+    rel = release(asset(sha=""), asset(name=name, sha="", size=len(longer)))
+    late = T0 + timedelta(days=8)
+    code, c = update(h, FakeClient(release_=rel), now=late, download=h.download(longer))
+    assert code == 0 and "up to date" not in c.text and "can be installed from" in c.text
+    assert updater.load_pending("app")["first_seen"] == updater.stamp(late) and manifest.load(path).sha256 == SHA
+
+
+def test_the_pending_record_is_changed_under_the_lock_of_the_app(h, monkeypatch):
+    installed(h)
+    held, real = [], store.app_lock
+
+    @contextlib.contextmanager
+    def lock(name):
+        with real(name):
+            held.append(name)
+            yield
+            held.pop()
+    monkeypatch.setattr(store, "app_lock", lock)
+
+    def under_lock(change):
+        def checked(*args):
+            assert held == ["app"]
+            return change(*args)
+        return checked
+    monkeypatch.setattr(updater, "_write_pending", under_lock(updater._write_pending))
+    monkeypatch.setattr(updater, "_clear_pending", under_lock(updater._clear_pending))
+    updater.note_seen("app", "k", "t", T0)
+    updater.record_hash("app", "k", NEW_SHA)
+    updater.restart("app", "k", "t", T0, NEW_SHA)
+    updater.refresh_pending_validators("app", NEW_SHA, etag="e")
+    assert updater.load_pending("app")["etag"] == "e"
+    updater.clear_pending("app")
+    assert updater.load_pending("app") is None and not held
+
+
+def test_an_ignored_sigchld_does_not_hide_the_status_of_a_child():
+    code = ("import signal, subprocess, sys; from appjail import cli\n"
+            "signal.signal(signal.SIGCHLD, signal.SIG_IGN)\n"
+            "cli.main(['version'])\n"
+            "sys.exit(subprocess.run(['false']).returncode + 6)")
+    src = str(Path(cli.__file__).resolve().parent.parent)
+    assert subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": src}, timeout=30).returncode == 7

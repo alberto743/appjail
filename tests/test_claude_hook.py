@@ -9,7 +9,6 @@ ones from past sessions, with the paths made generic."""
 import importlib.util
 import io
 import json
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -32,6 +31,9 @@ def verdict(command):
 
 
 ALLOWED = [
+    "# it's a note about <<EOF\ncat <<'EOF'\nbody\nEOF\nls",
+    "cat <<EOF # note\nbody\nEOF",
+    "echo ''# x; ls",  # the quotes began a word: `#` goes on with it
     "git status",
     "git log --oneline -5 -- src/appjail/gui/app.py",
     "git log --oneline \\\n  -5 -- src",  # a backslash-newline continues the command
@@ -136,30 +138,83 @@ ALLOWED = [
     f"S={SP}; find \"$S\" -name '*.png'",
 ]
 
-ASKED = [
-    "git log \"$UNKNOWN\" -1",  # it may expand to an option
-    "E=; uniq in $E out",  # bash drops the empty word: out may be the second operand
-    "tar tf \"$UNKNOWN\"",  # it may name an archive on another host
-    "tests/vm/new.sh",  # not tracked, or changed since HEAD
-    "GUEST=ubuntu tests/vm/new.sh",
-    "timeout 5 tests/vm/new.sh",
+# A write in the repository passes, as with the Edit tool: git shows it and brings the file back.
+ALLOWED += [
     "echo x > src/appjail/cli.py",
     "cat x > measure.py",
     "echo x | tee out",
     f"cp {SP}/add-light.png docs/assets/screenshots/add-light.png",
     f"S={SP}; cp $S/add-light.png docs/assets/screenshots/add-light.png",
     "cp --target-directory=docs/assets x.png",
+    "mkdir docs/new",
+    "touch docs/x",
+    "tar --create -f x.tar a",
+    "cp x docs/",
+    "S=; cp \"$S\" docs/",
+    "cd tests/vm && S=../../.git/config && cp \"$S\" ./",  # writes tests/vm/config
+    "sed -i -e s/a/b/ docs/a.md",
+    f"S={SP}; mkdir -p '$S'",  # a single-quoted $S is a directory of that name, here
+    f"S={SP}; mkdir -p \\$S",
+    "sed -i --expression=s/a/b/ docs/a.md",
+    "sed -es/a/b/ -i docs/a.md",
+    "sed -i.bak s/a/b/ docs/a.md",
+    "sed -i s/a/b/ file",
+    "sed -i -e s/a/b/ docs/a.md docs/b.md",
+    "sed -i.bak 's/a/b/' src/x.py && tests/vm/test.sh -q",
+    "n=0; echo $((n+1))",
+    "echo $(( seen + 1 ))",
+    "uniq in.txt out.txt",  # the second operand is written
+    f"cd {PROJECT}; sed -i s/a/b/ docs/a.md; tests/vm/sync.sh",  # a cd to a directory that is there does not fail
+    f"cd {PROJECT}; tests/vm/test.sh",
+    "awk '/a|b/ {print \"x > y | z\"; getline; next} $1 > 2 && ($2 ~ /c|d/)' f",
+    "cat > p.awk <<'E'\n/a|b/ { print \"system | x > y\"; next }\n{ print }\nE\nawk -f p.awk f > docs/a.md",
+    f"cd {PROJECT}\nfor f in docs/a.md docs/b.md; do cat x > {SP}/o; done; tests/vm/ssh.sh true",
+    "while IFS= read -r l; do echo \"$l\"; done < file",
+    "sed --sandbox -i '403{N;s/w /e/;d}' src/x.py",  # sed itself refuses e, r and w there
+    f"sed --sandbox -i -f {SP}/a.sed src/x.py",
+    "git push origin main", "git push -q https://github.com/o/r.git main:refs/heads/review", "git push -qu origin work",
+    "git commit -m '-n is an option' -q", "git commit -qam note", "git clean -nd", "git clean --dry-run",
+    "git switch -q -c work", "git checkout -q -b work main", "git checkout main", "git branch -vv", "git stash pop -q",
+    "git reset -q", "git reset --soft HEAD~1", "git restore --staged docs/x.md", "git rm docs/x.md", "git mv docs/a docs/b",
+    "git apply --check vm/x.patch", "git apply --cached x.patch", "git remote -v", "git worktree list", "git tag --contains HEAD",
+    "git restore --staged .", "git restore -S tests/", "git restore -q --staged -- .",
+]
+
+ASKED = [
+    # what git cannot bring back, or what others see
+    "git push --force origin main", "git push -f", "git push -qf origin x", "git push --force-with-l origin x", "git push origin +main",
+    "git push origin :old", "git push --delete origin old", "git push --tags", "git push origin v1.2.3",
+    "git push origin main:refs/tags/v1.2.3", "git push --mirror",
+    "git clean -fdx", "git clean -fd docs", "git reset --hard HEAD~3", "git stash drop -q", "git stash clear", "git branch -D x",
+    "git branch -f work main", "git reflog expire --expire=now --all", "git gc --prune=now", "git update-ref -d refs/heads/x",
+    "git worktree remove --force x", "git remote set-url origin x", "git apply x.patch", "git restore docs/x.md",
+    "git checkout -- docs/x.md", "git switch --discard-changes main", "git -C . push -f",
+    "cp x vm/debian/run/disk.qcow2", "echo x > vm/note", "sed -i s/a/b/ vm/x", "cp x v*/debian/run/disk.qcow2",
+    "git rm -f README.md", "git rm -qrf docs", "git mv -f docs/a docs/b",
+    "cd docs extra; echo x > ../outside",  # bash stays where it was
+    "awk '{ print /\"/; system(\"date\") }' f",
+    # what is expanded at a moment the hook does not track: the variable may hold another value by then
+    f'T=.claude/settings.json; cat < "$(rm "$T"; printf /dev/null)"; T={SP}/n.txt',
+    f'T=.claude/settings.json; case "$(rm "$T")" in a) ls ;; esac; T={SP}/n.txt',
+    f'T=.claude/settings.json; cat <<< "$(rm "$T")"; T={SP}/n.txt',
+    f'T={SP}/n.txt; ls "$(T=.claude/settings.json; cat <<EOF\n$(rm "$T")\nEOF\n)"',
+    "git log \"$UNKNOWN\" -1",  # it may expand to an option
+    "E=; uniq in $E out",  # bash drops the empty word: out may be the second operand
+    "tar tf \"$UNKNOWN\"",  # it may name an archive on another host
+    "tests/vm/new.sh",  # not tracked, or changed since HEAD
+    "GUEST=ubuntu tests/vm/new.sh",
+    "timeout 5 tests/vm/new.sh",
     "tests/vm/ssh.sh 'cd ~/appjail/src/appjail/gui && tar cf - drawn.zip' | tar xf - -C src/appjail/gui",
     f"tar xf {SP}/x.tar -C {SP}",
     "echo a#b; rm -rf x",
     "{ ls; rm x; }",
     "mv a.md b.md",
-    "mkdir docs/new",
-    "touch docs/x",
     "awk '{print > \"x\"}' f",
     "awk 'BEGIN{system(\"id\")}'",
     "awk '{print | \"sh\"}' f",
-    "awk -f prog f",
+    "awk -f prog f",  # not there
+    "cat > p.awk <<'E'\n{ system(\"id\") }\nE\nawk -f p.awk f",
+    "cat > p.awk <<'E'\n{ print $1 > \"x\" }\nE\nawk -fp.awk f",
     "awk '\"id\" | getline x' f",
     "rm -rf $X/x",  # a variable the hook cannot read
     f"rm {SP}/{{a,b}}",
@@ -175,23 +230,12 @@ ASKED = [
     # what a `cd` that may have failed leaves behind: the next command runs where the hook cannot tell
     f"cd {SP} && true; echo x > a.txt",
     f"cd {SP} && true; tests/vm/test.sh",
-    "cd /work/appjail; tests/vm/test.sh",
     f"REPLY={SP}; read; rm $REPLY/a",
-    "tar --create -f x.tar a",
     "tar --create a",
     "rm -r docs",
-    "cp x docs/",
     f"cd {SP} && (true; true); printf '' > .claude/hooks/host_exec_guard.py",  # the group does not end the doubt
-    "S=; cp \"$S\" docs/",
-    "cd tests/vm && S=../../.git/config && cp \"$S\" ./",  # writes tests/vm/config
-    "sed -i -e s/a/b/ docs/a.md",
     f"cd {SP} && cd .&& printf ok; printf '' > .claude/hooks/host_exec_guard.py",  # the first cd may have failed
     f"S='{SP}/f .git/config'; echo x | tee $S",  # an unquoted variable splits into two files
-    f"S={SP}; mkdir -p '$S'",  # a single-quoted $S is a directory of that name, here
-    f"S={SP}; mkdir -p \\$S",
-    "sed -i --expression=s/a/b/ docs/a.md",
-    "sed -es/a/b/ -i docs/a.md",
-    "sed -i.bak s/a/b/ docs/a.md",
     # outward-facing or in-place: a person decides
     "gh pr create --fill",
     "gh pr merge 15",
@@ -201,12 +245,6 @@ ASKED = [
     "gh pr close",
     "gh api -X DELETE repos/o/r",
     "gh api repos/o/r/issues -f title=x",
-    "sed -i s/a/b/ file",
-    "sed -i -e s/a/b/ docs/a.md docs/b.md",
-    "sed -i.bak 's/a/b/' src/x.py && tests/vm/test.sh -q",
-    "x='a[$(id)]'; echo $((x))",
-    "n=0; echo $((n+1))",
-    "echo $(( seen + 1 ))",
     f"true && S={SP}; rm $S/a",  # the assignment may have been skipped
     f"cd /work/appjail && S={SP}; rm $S/a",
     f"S={SP}; true && S=/etc; rm $S/a",
@@ -223,7 +261,6 @@ ASKED = [
     "awk \"$P\" f",
     "awk \"$(cat prog)\" f",
     f"rm {SP}/*",  # a pattern may match a link that leads out of the scratchpad
-    "uniq in.txt out.txt",  # the second operand is written
     "gh api -XDELETE repos/o/r",
     "gh api -fkey=value repos/o/r",
     "gh api -iXPOST repos/o/r",
@@ -233,6 +270,33 @@ ASKED = [
 ]
 
 DENIED = [
+    # git as a way around the protected files and the commit check
+    "git rm -r .claude", "git mv .githooks x", "git checkout HEAD~1 -- .claude", "git restore -s HEAD~1 .githooks/commit-msg",
+    "git checkout -- .", "git restore .", "git restore --staged --worktree .", "git commit --no-verify -m x", "git commit -nm x",
+    "git commit --no-ver -m x", "git restore --staged --wor .claude/settings.json", "git restore -SW .claude/settings.json",
+    "rm -r *",
+    "sed -f a.sed docs/a.md", "IFS=x git status", "sed --sandbox -i s/a/b/ .claude/settings.json",
+    # each directory an extraction writes to, however it is given
+    f"tar xf x.tar -C .claude settings.json -C {SP} other",
+    f"tar xf x.tar --directory=.claude settings.json --directory={SP} other",
+    f"tar xf x.tar -C {SP} a -C ../../.. b",
+    "tar xf x.tar -C.claude",
+    "tar xfC x.tar .claude",
+    "tar -xfC x.tar .claude",
+    "tar xf x.tar --one-top-level=.claude",
+    # a deny wins over the ask for a word the hook cannot read
+    'find "$UNKNOWN" -delete',
+    "find \"$UNKNOWN\" -exec python3 -V ';'",
+    'sort "$UNKNOWN" -o /etc/x',
+    # `#` goes on with a word that an escape or a joined line began: what follows runs
+    "echo foo\\ #; python3 -V",
+    "echo foo\\\n#; python3 -V",
+    "echo \\;#; python3 -V",
+    # a heredoc that a comment only mentions: the lines after it run
+    "# <<EOF\npython3 -V\nEOF",
+    "ls # <<EOF\npython3 -V\nEOF",
+    "# it's\necho ' <<EOF '\npython3 -V\nEOF",
+    "ls # it's\necho ' <<EOF '\npython3 -V\nEOF",
     "python3 -c 1",
     "python3 tests/policy_tables.py --write",
     "bash -c ls",
@@ -406,6 +470,7 @@ DENIED = [
 @pytest.fixture(autouse=True)
 def _uid(monkeypatch):
     monkeypatch.setattr(guard.os, "getuid", lambda: "UID")
+    monkeypatch.setattr(guard.os.path, "isdir", lambda path: path == PROJECT)  # the made-up project is there
 
 
 @pytest.mark.parametrize("command", ALLOWED)
@@ -493,19 +558,23 @@ def test_deep_nesting_is_denied_not_an_error(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
-def test_a_link_before_dotdot_is_followed(monkeypatch):
+@pytest.fixture
+def scratch(monkeypatch):
+    """A session's temporary directory under a root that only this test uses: its name gives the user id."""
+    with tempfile.TemporaryDirectory(prefix="claude-", dir="/tmp") as root:
+        monkeypatch.setattr(guard.os, "getuid", lambda: Path(root).name.removeprefix("claude-"))
+        path = Path(root, "s/1/scratchpad")
+        path.mkdir(parents=True)
+        yield path
+
+
+def test_a_link_before_dotdot_is_followed(scratch):
     # {scratch}/link/../x is {scratch}/x by its letters, but the system follows the link first
-    monkeypatch.setattr(guard.os, "getuid", lambda: f"test-{guard.os.getpid()}")
-    scratch = Path(f"/tmp/claude-test-{guard.os.getpid()}/s/1/scratchpad")
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "inner").mkdir()
-        scratch.mkdir(parents=True)
-        try:
-            (scratch / "link").symlink_to(Path(tmp) / "inner")
-            result = guard.check(f"echo x > {scratch}/link/../x", "/work/appjail", lambda path: True)
-            assert result and result[0] == "deny"
-        finally:
-            shutil.rmtree(scratch.parents[2])
+        (scratch / "link").symlink_to(Path(tmp) / "inner")
+        result = guard.check(f"echo x > {scratch}/link/../x", "/work/appjail", lambda path: True)
+        assert result and result[0] == "deny"
 
 
 @pytest.mark.parametrize(("args", "physical"), [
@@ -538,25 +607,19 @@ def test_an_untracked_script_that_is_a_fifo_is_not_opened():
         assert "sha256 unavailable" in guard._untracked("tests/vm/x.sh", tmp)
 
 
-def test_a_link_in_the_temporary_directory_does_not_hide_a_protected_path(monkeypatch):
-    monkeypatch.setattr(guard.os, "getuid", lambda: f"test-{guard.os.getpid()}")
-    scratch = Path(f"/tmp/claude-test-{guard.os.getpid()}/s/1/scratchpad")
+def test_a_link_in_the_temporary_directory_does_not_hide_a_protected_path(scratch):
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / ".claude").mkdir()
-        scratch.mkdir(parents=True)
-        try:
-            (scratch / "link").symlink_to(Path(tmp) / ".claude")
-            result = guard.check(f"echo x > {scratch}/link/settings.json", tmp, lambda path: True)
-            assert result and result[0] == "deny"
-            assert guard.check(f"echo x > {scratch}/plain.txt", tmp, lambda path: True) is None
-        finally:
-            shutil.rmtree(scratch.parents[2])
+        (scratch / "link").symlink_to(Path(tmp) / ".claude")
+        result = guard.check(f"echo x > {scratch}/link/settings.json", tmp, lambda path: True)
+        assert result and result[0] == "deny"
+        assert guard.check(f"echo x > {scratch}/plain.txt", tmp, lambda path: True) is None
 
 
 def test_the_hook_denies_and_asks_through_its_output_and_lets_allowed_commands_through(monkeypatch, capsys):
     monkeypatch.setattr(guard, "tracked_unmodified", lambda project: lambda path: True)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", PROJECT)
-    for command, decision in (("python3 -c 1", "deny"), ("cp x docs/y", "ask"), ("git status", None)):
+    for command, decision in (("python3 -c 1", "deny"), ("rm docs/y", "ask"), ("git status", None)):
         monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})))
         assert guard.main() == 0
         out = capsys.readouterr().out
@@ -577,3 +640,11 @@ def test_settings_run_the_hook_and_block_reads_and_edits():
     assert perms["blockReadsOutsideWorkingDirectories"] is True
     assert perms["disableBypassPermissionsMode"] == "disable"
     assert {"Edit(./.claude/**)", "Edit(./.git/**)", "Edit(./.githooks/**)"} <= set(perms["deny"])
+
+
+def test_the_program_of_awk_is_read_from_its_file():
+    with tempfile.TemporaryDirectory() as project:
+        for text, decision in (("/a|b/ { print }\n", None), ('{ print | "sh" }\n', "ask")):
+            Path(project, "p.awk").write_text(text)
+            got = guard.check("awk -f p.awk f", project, lambda path: True)
+            assert (got and got[0]) == decision, (text, got)
