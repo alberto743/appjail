@@ -146,7 +146,7 @@ def build_parser():
                          help="days a new release must wait after it was first seen (default %(default)s; 0 = none)")
     upd_app.add_argument("--file", metavar="PATH", help="an app installed from a file: replace it with this AppImage")
     upd_app.add_argument("--sha256", metavar="HEX", help="url/file apps: the hash the publisher gives for the new content (keeps or earns tier 4)")
-    upd_app.add_argument("--verify", action="store_true", help="url apps: at the end of the quarantine download the file again and compare it with the candidate")
+    upd_app.add_argument("--verify", action="store_true", help="url apps: download a waiting candidate again and compare it (its quarantine is not shortened)")
     upd_app.add_argument("--pattern", metavar="GLOB",
                          help="GitHub apps: the file-name pattern (fnmatch) that selects the release asset, from now on")
     upd_app.add_argument("--allow-private-redirects", action="store_true",
@@ -161,12 +161,12 @@ def build_parser():
     dsk.add_argument("--mime-all", action="store_true", help="offer every file type the app declares (minus refused ones)")
     dsk.add_argument("--rw", action="store_true", help="opened files are writable (default: read-only)")
     dsk.add_argument("--remove", action="store_true", help="delete the app's menu entry and icons")
-    dsk.add_argument("--show", action="store_true", help="only show the file types registered, offered by the app and refused (writes nothing)")
+    dsk.add_argument("--show", action="store_true", help="only show the file types and link schemes registered, offered by the app and refused (writes nothing)")
     dsk.add_argument("--prune", action="store_true", help="delete the entries of apps that no longer exist")
     dsk.add_argument("--yes", action="store_true", help="do not ask (registers no file types unless --mime/--mime-all)")
-    opn = sub.add_parser("open", help="open files with an app, each bound alone into its jail (used by the menu entry)")
+    opn = sub.add_parser("open", help="open files, each bound alone into the jail, or links with an app (used by the menu entry)")
     opn.add_argument("app")
-    opn.add_argument("files", nargs="*", help="files; put them after -- when a name could look like an option")
+    opn.add_argument("files", nargs="*", help="files, or links of the schemes the app was granted; put them after -- when a name could look like an option")
     opn.add_argument("--rw", action="store_true", help="the app may write to the files (default: read-only)")
     ver = sub.add_parser("verify", help="hash the stored AppImage and the extracted tree now (a start compares only "
                                         "their metadata); extract the tree again if it was modified")
@@ -250,7 +250,7 @@ def _add(args, client, console, app_args):
     if not args.source or not manifest.REPO_RE.fullmatch(args.source):
         raise Abort("source must be a GitHub owner/repo (or use --file / --url)")
     if args.sha256 or args.max_size is not None or args.allow_private_redirects:
-        raise Abort("--sha256 and --max-size apply to --file / --url, --allow-private-redirects to --url only")
+        raise Abort("--sha256 applies to --file / --url, --max-size and --allow-private-redirects to --url only")
     cmd_add(args, client or github.Client(), console)
 
 

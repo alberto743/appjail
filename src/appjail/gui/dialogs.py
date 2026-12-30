@@ -233,10 +233,10 @@ def _scrolled_listbox(parent, items, **options):
 
 
 class ListEditor(ttk.LabelFrame):
-    """A list of strings with add and remove. browse="dir" or "file" adds a chooser; for directories a box makes the entry writable.
-    bare=True draws no frame or title and lays the controls around the list (the Access cards of the Add page and the
-    permissions editor, beside their segments); on_change() is
-    called when the list changes; tidy(text) is the entry made of what was typed ("" for none)."""
+    """A list of strings with add and remove. browse="dir" or "file" adds a chooser; for directories a box makes the entry
+    writable. bare=True draws no frame or title and lays the controls around the list (the Access cards of the Add page
+    and the permissions editor, beside their segments); on_change() is called when the list changes; tidy(text) is the
+    entry made of what was typed ("" for none)."""
 
     def __init__(self, parent, title, values, hint="", browse=None, height=3, bare=False, on_change=None, width=16, tidy=str.strip):
         super().__init__(parent, text="" if bare else title, padding=0 if bare else 6, **({"style": "Bare.TLabelframe"} if bare else {}))
@@ -399,9 +399,10 @@ class ChoiceList(ttk.LabelFrame):
 
 
 def options_dialog(parent, title, fields, intro="", ok="Continue", validate=None):
-    """A small form. fields: (kind, key, label[, extra]) with kind "check" (extra: its starting value), "text", "combo" (extra: values), "list"
-    (extra: {"hint":..., "browse":...}) or "choice" (extra: {"items":..., "selected":..., "hint":...}). validate(values)
-    returns an error text to keep the form open. Returns {key: value} or None when canceled."""
+    """A small form. fields: (kind, key, label[, extra]) with kind "check" (extra: its starting value), "text", "combo"
+    (extra: values), "list" (extra: {"hint":..., "browse":...}) or "choice" (extra: {"items":..., "selected":...,
+    "hint":...}). validate(values) returns an error text to keep the form open. Returns {key: value} or None when
+    canceled."""
     top = _modal(parent, title)
     frame = ttk.Frame(top, padding=PAD)
     frame.pack(fill="both", expand=True)

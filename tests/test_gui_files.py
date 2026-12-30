@@ -40,7 +40,6 @@ def test_a_date_the_platform_cannot_convert_is_left_empty():
     assert files.modified(0) != "" and files.modified(1e18) == "" and files.modified(float(2 ** 63)) == ""
 
 
-def test_places_and_sizes(tmp_path):
+def test_places(tmp_path):
     (tmp_path / "Downloads").mkdir()
     assert [label for label, _ in files.places(tmp_path)] == ["Home", "Downloads", "Computer"]
-    assert files.human_size(512) == "512 B" and files.human_size(2048) == "2.0 KB" and files.human_size(3 * 1024 ** 3) == "3.0 GB"

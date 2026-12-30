@@ -5,8 +5,8 @@
 
 Each rule has two lists, keyed by (module, function):
 - ALLOWED: places that follow the rule's intent although they match its pattern, each with its reason;
-- KNOWN: places that break the rule and are still to be fixed. The list only
-  shrinks: a test fails when a place is fixed and is still listed here, so the list stays true.
+- KNOWN: places that break the rule and are still to be fixed. The list only shrinks: a test fails when a place is fixed
+  and is still listed here, so the list stays true.
 A new place that matches a pattern and is in neither list fails the test."""
 
 import ast

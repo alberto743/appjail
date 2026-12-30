@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-"""Restricted Wayland socket for an app, through the `wp_security_context_v1` protocol, and what its registry offers.
+"""The Wayland socket of an app: a restricted one through the `wp_security_context_v1` protocol where the compositor has
+it, the tables that say which globals an app may see, and the start of the filtering proxy (wlproxy.py) in front of it.
 
 The host compositor's own socket gives a client every protocol the compositor offers, including
 screen capture and input injection where it has them. When the compositor implements the security

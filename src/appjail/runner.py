@@ -370,7 +370,7 @@ def _wayland_socket(stack, name, perms, env, restricted_socket, offered, warn, n
     if found and perms.full_wayland:
         warn(f"the Wayland socket lists {wayland.describe(found)}; full_wayland is granted, so {name} sees them")
     elif found and note:
-        note(f"Wayland globals hidden from {name}: {', '.join(n for names in found.values() for n in names)}")
+        note(f"Wayland globals hidden from {name}: {wayland.describe(found)}")
     return stack.enter_context(wl_proxy(upstream, env["XDG_RUNTIME_DIR"], full=perms.full_wayland, warn=warn, debug=note))
 
 
@@ -430,7 +430,8 @@ def launch(name, extra_args=(), host_env=None, extract=appimage.extract, say=pri
             root=root, home=home, etc_dir=etc, perms=perms, uid=os.getuid(), host_env=env,
             command=[f"{runtimejail.APP_DIR}/AppRun", *extra_args], dbus_socket=bus,
             wayland_socket=wl_sock, audio_sockets=audio and (audio.pipewire_socket, audio.pulse_socket),
-            host_audio=audio_backend == audiomode.PULSE, seccomp_fd=PASTA_SECCOMP_FD if in_pasta else filter_fd, portal_docs=docs, status_fd=pipes and (PASTA_STATUS_FD if in_pasta else pipes["status_w"]),
+            host_audio=audio_backend == audiomode.PULSE, seccomp_fd=PASTA_SECCOMP_FD if in_pasta else filter_fd,
+            portal_docs=docs, status_fd=pipes and (PASTA_STATUS_FD if in_pasta else pipes["status_w"]),
             block_fd=pipes and (PASTA_BLOCK_FD if in_pasta else pipes["block_r"]), binds=opened.args(in_pasta), user_env=m.env,
             link_fifo=link_fifo, a11y_socket=a11y_socket)
         argv = [jail.find_bwrap(), *args]

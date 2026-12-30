@@ -785,7 +785,7 @@ class App:
                 ("text", "quarantine", "Quarantine days (default 7)"),
                 ("text", "file", "New AppImage (file apps)"),
                 ("text", "sha256", "sha256 of the new content"),
-                ("check", "verify", "URL apps: verify after the quarantine"),
+                ("check", "verify", "URL apps: download the waiting file again and compare it"),
                 ("text", "pattern", "Asset pattern, from now on (GitHub apps)"),
                 ("check", "private", "URL apps: follow redirects to private addresses (the LAN, loopback); only for a server of your own")),
             "The update shows its review and asks before installing.", validate=self._busy_problem)

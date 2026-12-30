@@ -230,7 +230,6 @@ def load(name, which="current"):
             continue
         except OSError as e:
             raise IndexProblem(f"cannot read {path}: {e}") from e
-    # deleted, or kept in the layout of an earlier appjail, which this one does not read (no compatibility before 1.0)
     raise CatalogMissing(f"the {which} catalog of index source '{name}' is missing; "
                          f"`appjail index update {name}` fetches it again")
 
@@ -253,8 +252,7 @@ def _write_state(directory, current, previous):
 
 
 def _prune(name, state):
-    """Remove every file of the source that the state no longer names, after it was written (an earlier appjail's
-    files included)."""
+    """Remove every file of the source that the state no longer names, after it was written."""
     keep = {"state.json"} | {f"{e['sha256']}.json" for e in state.values() if e}
     for path in (base() / name).glob("*.json"):
         if path.name not in keep:
