@@ -13,10 +13,10 @@ compared, with the size, to the fingerprint recorded at install. Every window is
 `ETag` of the first answer, else its `Last-Modified`), so a file replaced during the check is answered in full, not
 mixed into the fingerprint. When the first answer has neither, each later one must only cover the window asked for in a
 file of the same size: a file replaced by one of that size during the check can give a mixed fingerprint, and in the
-worst case the installed one, until the next check. A strong `ETag` also counts as different, even when the windows
+worst case the installed one. A strong `ETag` also counts as different, even when the windows
 match, if the recorded one is strong too and is another. Anything different, or a server that does not answer ranges,
-means one full download in the jail, after
-asking; when its hash is the installed one, only the validators are recorded. A changed file is a candidate keyed by its
+means one full download in the jail, after asking; when its hash is the installed one, only the validators are recorded.
+A changed file is a candidate keyed by its
 hash and goes through the quarantine; the candidate is kept on disk and installed from there, after a last conditional
 request confirms the server still serves it. `--verify` downloads a waiting candidate again and compares it,
 without shortening its quarantine; with no candidate waiting, or when the server is seen to serve the installed file, it
