@@ -28,7 +28,6 @@ the publisher's hash (`--sha256`).
 | GitHub no longer gives a digest for the asset of a tier 3 app | **block**: tier 3 would become 4 |
 | a tier 4 candidate hashes differently at the end of the quarantine | **block**; the clock restarts |
 | a URL or file app at tier 4 changes without a matching `--sha256` | **block**, with the hint to pass it |
-| no owner id pinned yet (an app added before owner pinning) | caution; pinned once you approve |
 | the repository was renamed or transferred (same account) | caution; the new name is recorded |
 | the repository is archived | caution |
 

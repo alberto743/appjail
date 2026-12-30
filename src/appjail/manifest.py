@@ -125,7 +125,7 @@ class Manifest:
     published_at: str  # UTC, YYYY-MM-DDTHH:MM:SSZ
     asset_pattern: str = None  # github only: fnmatch pattern for the release asset name
     fingerprint: "Fingerprint" = None  # url only: cheap "has it changed" evidence (docs/understand/updates/url-and-file.md)
-    owner_id: int = None  # GitHub account id of the owner; pins the account, not just the name
+    owner_id: int = None  # GitHub account id of the owner (github only); pins the account, not just the name
     channel: str = "stable"  # which releases `update` follows: stable, prerelease, or pinned (never)
     permissions: Permissions = field(default_factory=Permissions)
     env: tuple = ()  # (name, value) pairs of [env], the app's own variables; checked by grants.check_env_table
@@ -307,9 +307,9 @@ def validate(m, lenient=False):
     if m.kind != "github" and m.evidence_tier not in (4, 5):
         raise ManifestError("an app from a url or a file is tier 4 (sha256 confirmed) or tier 5 (trust on first use)")
     _published_at(m.published_at)
-    if m.owner_id is not None and (type(m.owner_id) is not int or m.owner_id < 1):
+    if m.kind == "github" and (type(m.owner_id) is not int or m.owner_id < 1):
         raise ManifestError("owner_id must be a positive integer")
-    if m.owner_id is not None and m.kind != "github":
+    if m.kind != "github" and m.owner_id is not None:
         raise ManifestError("owner_id applies to a github source only")
     if m.channel not in CHANNELS:
         raise ManifestError(f"channel must be one of {', '.join(CHANNELS)}")
@@ -358,8 +358,9 @@ def loads(text, lenient=False):
     missing = sorted(TOP_KEYS - {"permissions", "env", "owner_id", "channel", "schema", "asset_pattern", "fingerprint"} - set(data))
     if missing:
         raise ManifestError(f"missing key(s): {', '.join(missing)}")
-    if str(data["source"]).startswith("github:") and "asset_pattern" not in data:
-        raise ManifestError("missing key(s): asset_pattern")
+    missing = sorted({"asset_pattern", "owner_id"} - set(data)) if str(data["source"]).startswith("github:") else []
+    if missing:
+        raise ManifestError(f"missing key(s): {', '.join(missing)}")
     return validate(Manifest(
         name=data["name"], source=data["source"], asset_pattern=data.get("asset_pattern"),
         version=data["version"], sha256=data["sha256"], evidence_tier=data["evidence_tier"],

@@ -33,7 +33,7 @@ dirs = ["~/Downloads:rw", "/mnt/data"]
 
 def make(**kw):
     base = {"name": "gh", "source": "github:cli/cli", "asset_pattern": "*.AppImage", "version": "v1",
-                "sha256": SHA, "evidence_tier": 4, "published_at": "2026-09-30T02:40:02Z"}
+                "sha256": SHA, "evidence_tier": 4, "published_at": "2026-09-30T02:40:02Z", "owner_id": 59704711}
     base.update(kw)
     return Manifest(**base)
 
@@ -110,14 +110,14 @@ FP = manifest.Fingerprint(size=1234, chunks="c" * 64, etag='"abc"', last_modifie
 
 
 def make_url(**kw):
-    base = {"source": "url:https://example.org/dl/App-x86_64.AppImage", "asset_pattern": None, "evidence_tier": 5,
+    base = {"source": "url:https://example.org/dl/App-x86_64.AppImage", "asset_pattern": None, "owner_id": None, "evidence_tier": 5,
             "fingerprint": FP}
     base.update(kw)
     return make(**base)
 
 
 def make_file(**kw):
-    base = {"source": "file:My App.AppImage", "asset_pattern": None, "evidence_tier": 5}
+    base = {"source": "file:My App.AppImage", "asset_pattern": None, "owner_id": None, "evidence_tier": 5}
     base.update(kw)
     return make(**base)
 
@@ -143,7 +143,7 @@ def test_url_manifest_text():
     make_file(source="file:a/b"), make_file(source="file:.."), make_file(source="file:"),
     make_url(fingerprint=manifest.Fingerprint(size=0, chunks="c" * 64)),
     make_url(fingerprint=manifest.Fingerprint(size=5, chunks="zz")),
-    make(asset_pattern=None),
+    make(asset_pattern=None), make(owner_id=None),
 ])
 def test_kind_rules(bad):
     with pytest.raises(ManifestError):
@@ -225,10 +225,10 @@ def test_dumps_is_deterministic():
     assert manifest.dumps(m) == manifest.dumps(manifest.loads(manifest.dumps(m)))
 
 
-def test_owner_id_optional_and_round_trips():
-    assert manifest.loads(GOOD.replace("owner_id = 59704711\n", "")).owner_id is None
+def test_a_github_app_needs_its_owner_id():
+    with pytest.raises(ManifestError, match="missing key.*owner_id"):
+        manifest.loads(GOOD.replace("owner_id = 59704711\n", ""))
     assert manifest.loads(manifest.dumps(make(owner_id=7))).owner_id == 7
-    assert "owner_id" not in manifest.dumps(make())
 
 
 def test_quoting():

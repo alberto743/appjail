@@ -19,7 +19,7 @@ from .helpers import Script, integration, run_in_jail
 
 
 def sample(**perms):
-    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
 
 
 def perms(*command, answers=("y",)):

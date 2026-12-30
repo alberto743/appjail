@@ -88,7 +88,7 @@ def test_an_app_gets_a_frame_of_a_real_camera_through_the_camera_portal(sandbox,
     perms = {"portals": True, "portal_interfaces": ("Camera",)}
     kw = app_root(sandbox, runtime, perms)
     (kw["root"] / "AppRun").write_text("#!/usr/bin/python3\n" + (HERE / "camera_client.py").read_text())
-    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     monkeypatch.setattr(portal, "bus_call", real_bus_call)  # conftest stubs it: this test talks to the private bus
     portal.store_call(env, "SetPermission", "string:devices", "boolean:true", "string:camera", f"string:{portal.app_id('app')}",
@@ -107,7 +107,7 @@ def test_a_stored_refusal_gives_the_app_no_camera_remote(sandbox, runtime, camer
     perms = {"portals": True, "portal_interfaces": ("Camera",)}
     kw = app_root(sandbox, runtime, perms)
     (kw["root"] / "AppRun").write_text("#!/usr/bin/python3\n" + (HERE / "camera_client.py").read_text())
-    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     monkeypatch.setattr(portal, "bus_call", real_bus_call)
     portal.store_call(env, "SetPermission", "string:devices", "boolean:true", "string:camera", f"string:{portal.app_id('app')}",
