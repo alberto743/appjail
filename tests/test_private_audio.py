@@ -333,7 +333,7 @@ def descendants(pid):
     for p in Path("/proc").iterdir():
         if p.name.isdigit():
             try:
-                ppid = int(re.search(r"^PPid:\s+(\d+)", (p / "status").read_text(), re.MULTILINE).group(1))
+                ppid = int(re.search(r"^PPid:\s+(\d+)", (p / "status").read_text(errors="replace"), re.MULTILINE).group(1))
             except (OSError, AttributeError):
                 continue
             kids.setdefault(ppid, []).append(int(p.name))
@@ -347,7 +347,7 @@ def descendants(pid):
 
 def rss_kib(pid):
     try:
-        return int(re.search(r"^VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text(), re.MULTILINE).group(1))
+        return int(re.search(r"^VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text(errors="replace"), re.MULTILINE).group(1))
     except (OSError, AttributeError):
         return 0
 
