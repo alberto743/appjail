@@ -7,6 +7,7 @@ import contextlib
 import os
 import select
 import subprocess
+import time
 
 
 def start_xvfb(number, size, timeout=30):
@@ -20,10 +21,14 @@ def start_xvfb(number, size, timeout=30):
         finally:
             os.close(tell)  # the server holds the only one: its end is the end of the pipe
         try:
-            if not select.select([ready], [], [], timeout)[0]:
-                raise RuntimeError(f"Xvfb :{number} was not ready in {timeout} seconds")
-            if not os.read(ready, 16):
-                raise RuntimeError(f"Xvfb :{number} ended before it was ready (is the display taken?)")
+            deadline, said = time.monotonic() + timeout, b""
+            while not said.endswith(b"\n"):  # the number, then the end of the line: it ends itself if it cannot write both
+                if not select.select([ready], [], [], max(0.0, deadline - time.monotonic()))[0]:
+                    raise RuntimeError(f"Xvfb :{number} was not ready in {timeout} seconds")
+                part = os.read(ready, 16)
+                if not part:
+                    raise RuntimeError(f"Xvfb :{number} ended before it was ready (is the display taken?)")
+                said += part
         except BaseException:  # the caller never gets the process, so nobody else would end it
             proc.kill()
             with contextlib.suppress(subprocess.TimeoutExpired):

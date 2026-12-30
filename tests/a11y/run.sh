@@ -23,9 +23,11 @@ for tk in gtk qt; do
 	python3 at.py events 15 &  # beyond the app's end: the window's closing is an event too
 	events=$!
 	sleep 1
-	$H proxy python3 /a11y/apps.py $tk 9 >/dev/null 2>&1 &
+	timeout -k 5 30 $H proxy python3 /a11y/apps.py $tk 9 >/dev/null 2>&1 &
 	app=$!
-	sleep 3; python3 at.py tree apps 2>&1 | grep -v dbind; wait $app $events  # alone: every event is this app's
+	sleep 3; python3 at.py tree apps 2>&1 | grep -v dbind
+	wait $app; [ $? -lt 124 ] || echo "NOT VALID: the $tk app did not end by itself"
+	wait $events  # one app at a time: every event is this one's
 done
 
 there() {  # there COMMAND: whether it succeeds within 20 tries

@@ -9,8 +9,9 @@ a runtime there instead ([Flatpak compared](../project/flatpak-comparison.md)). 
 is whether the host's view could be narrowed. The list of libraries an ELF file links does not answer it, because it
 leaves out the programs an app starts, the files it opens at run time and what the kernel opens by itself, so the
 [measurements](../../develop/host-view-evidence.md) traced real runs of htop, Galculator, Lagrange and ImageMagick in
-the Debian 13 guest, in four variants of the view, three rounds each. The same runs on Ubuntu 26.04 and Fedora 45 gave
-the same, except where a system is named:
+the Debian 13 guest, in four variants of the view, three rounds each. The results below are Debian's. One round on
+Ubuntu 26.04 and Fedora 45 gave the same but for what is named here and for what each host has installed (such as `lsof`
+for htop):
 
 - **A**, a fixed minimal set (`sh`, `env`) with `/usr/bin`, `/usr/sbin`, `/usr/libexec` and `/usr/share/applications`
   emptied, broke two of four apps in every scenario: Galculator (its start-up hook runs `ln`) and ImageMagick (its

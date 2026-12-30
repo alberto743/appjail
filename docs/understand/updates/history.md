@@ -53,7 +53,8 @@ behind appjail's back would make it trust other bytes without you knowing.
 - A rollback that fails part way (a full disk, an I/O error) leaves the app as the steps that did succeed left it; the
   error lists what could not be undone. A process killed during the swap gets no rollback at all: the next start finds
   no image, or one that does not match the manifest's pin, and refuses it, or a tree that does not match its marker, and
-  extracts it again. The manifest still names the previous version, so `appjail update` installs the new one again.
+  extracts it again. The manifest still names the previous version, so `appjail update` installs the new one again (for
+  an app added from a file, `appjail update APP --file PATH`).
 
 ## References
 
