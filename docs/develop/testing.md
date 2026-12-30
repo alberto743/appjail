@@ -148,7 +148,9 @@ accepted. Its limits:
   tool can: commit at each step.
 - A variable in an arithmetic expansion is taken as a number, although Bash would evaluate a text in it.
 - The read-only tools are a list of names with the options that write or run refused, not an allowlist of options:
-  a tool that gains such an option in a later version is allowed until the list learns it.
+  a tool that gains such an option in a later version is allowed until the list learns it. The git commands that ask are
+  a list too: the common ways to lose work, not every one. An option of `sed` hidden in a variable (`O=-i; sed $O ...`)
+  is not seen.
 - It denies some harmless commands: a value that looks like an option it denies (`git grep -e -FOR`,
   `git log --grep --output`, `file --separator -C`). Use the Grep tool, or write the value attached (`--grep=...`).
 

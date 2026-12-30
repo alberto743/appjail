@@ -95,6 +95,7 @@ GIT_ASK = {
     "reset": (("--hard", "--merge"), "", ""), "worktree": (("--force",), "f", ""), "gc": (("--prune",), "", ""),
     "branch": (("--force", "--delete"), "DMCdf", "u"), "update-ref": (("--stdin",), "d", "m"),
     "switch": (("--discard-changes", "--force", "--force-create"), "fC", "c"), "checkout": (("--force",), "fB", "b"),
+    "rm": (("--force",), "f", ""), "mv": (("--force",), "f", ""),
 }
 GIT_ASK_VERBS = {"stash": {"drop", "clear"}, "reflog": {"expire", "delete"}, "remote": {"add", "set-url", "remove", "rm", "rename"}}
 GIT_PATHS = {"rm", "mv", "checkout", "restore"}  # the subcommands that change the files their arguments name
@@ -610,7 +611,7 @@ def _kind(path, ctx, recursive):
             rel = os.path.relpath(path, project)
             if rel.split("/")[0] in PROTECTED_DIRS or SCRIPTS.fullmatch(rel):
                 return "protected"
-            if rel.split("/")[0] == KEPT_DIR:
+            if fnmatch.fnmatchcase(KEPT_DIR, rel.split("/")[0]):  # also of a pattern that can match it
                 return "kept"
             if any(c in rel for c in "*?[") and _glob_reaches(rel, recursive):
                 return "protected"  # a pattern that can match a protected path
@@ -869,7 +870,7 @@ def _cd(args, ctx):
             break
         for letter in a[1:]:
             physical = True if letter == "P" else False if letter == "L" else physical
-    ctx.set_cwd(None if target in (None, "-") else target, physical)
+    ctx.set_cwd(None if target in (None, "-") or len(pos) > 1 else target, physical)  # bash refuses a second operand
 
 
 def _export(name, args, ctx, certain):
@@ -915,7 +916,8 @@ def _awk(args, ctx):
         if program is None:
             ctx.ask(f"awk {_raw(args[i])!r}: a program the hook cannot read before bash expands it")
             return
-    if program and AWK_RISK.search(AWK_TEXT.sub('""', "\n" + program).replace("||", "")):
+    # system( as written too: a quote in a pattern the hook does not recognize would hide it as text
+    if program and (re.search(r"\bsystem\s*\(", program) or AWK_RISK.search(AWK_TEXT.sub('""', "\n" + program).replace("||", ""))):
         ctx.ask("awk with a program that could run a command or write a file")
 
 
@@ -1093,7 +1095,8 @@ def _git_loses(sub, rest, ctx):
     words = [r for r in rest if not r.startswith("-")]
     if sub == "commit" and _option_hit(rest, ("--no-verify",), "n", "mFcCt"):
         raise Denied("git commit without its hook, which looks for personal data")
-    if sub in GIT_PATHS and any(_classify(w, ctx, recursive=True) == "protected" for w in words):
+    index_only = sub == "restore" and {"--staged", "-S"} & set(rest) and not {"--worktree", "-W"} & set(rest)
+    if sub in GIT_PATHS and not index_only and any(_classify(w, ctx, recursive=True) == "protected" for w in words):
         raise Denied(f"git {sub}: .claude, .git, .githooks and the repository scripts are edited by the developer")
     hit = _option_hit(rest, *GIT_ASK[sub]) if sub in GIT_ASK else None
     hit = hit or next((w for w in words[:1] if w in GIT_ASK_VERBS.get(sub, ())), None)
@@ -1103,7 +1106,7 @@ def _git_loses(sub, rest, ctx):
         hit = "without -n"
     if sub == "apply" and not any(r in ("--check", "--stat", "--numstat", "--summary", "--cached") for r in rest):
         hit = "changes the files that the patch names"
-    if sub == "restore" and ("--staged" not in rest and "-S" not in rest or "--worktree" in rest or "-W" in rest):
+    if sub == "restore" and not index_only:
         hit = "over changes that are not committed"
     if sub == "checkout" and not hit and not {"-b", "--orphan"} & set(rest) and ("--" in rest or any(
             os.path.lexists(os.path.join(ctx.cwd or ctx.project, w)) for w in words)):

@@ -177,6 +177,7 @@ ALLOWED += [
     "git switch -q -c work", "git checkout -q -b work main", "git checkout main", "git branch -vv", "git stash pop -q",
     "git reset -q", "git reset --soft HEAD~1", "git restore --staged docs/x.md", "git rm docs/x.md", "git mv docs/a docs/b",
     "git apply --check vm/x.patch", "git apply --cached x.patch", "git remote -v", "git worktree list", "git tag --contains HEAD",
+    "git restore --staged .", "git restore -S tests/",
 ]
 
 ASKED = [
@@ -188,7 +189,10 @@ ASKED = [
     "git branch -f work main", "git reflog expire --expire=now --all", "git gc --prune=now", "git update-ref -d refs/heads/x",
     "git worktree remove --force x", "git remote set-url origin x", "git apply x.patch", "git restore docs/x.md",
     "git checkout -- docs/x.md", "git switch --discard-changes main", "git -C . push -f",
-    "cp x vm/debian/run/disk.qcow2", "echo x > vm/note", "sed -i s/a/b/ vm/x",
+    "cp x vm/debian/run/disk.qcow2", "echo x > vm/note", "sed -i s/a/b/ vm/x", "cp x v*/debian/run/disk.qcow2",
+    "git rm -f README.md", "git rm -qrf docs", "git mv -f docs/a docs/b",
+    "cd docs extra; echo x > ../outside",  # bash stays where it was
+    "awk '{ print /\"/; system(\"date\") }' f",
     # what is expanded at a moment the hook does not track: the variable may hold another value by then
     f'T=.claude/settings.json; cat < "$(rm "$T"; printf /dev/null)"; T={SP}/n.txt',
     f'T=.claude/settings.json; case "$(rm "$T")" in a) ls ;; esac; T={SP}/n.txt',
@@ -268,7 +272,8 @@ ASKED = [
 DENIED = [
     # git as a way around the protected files and the commit check
     "git rm -r .claude", "git mv .githooks x", "git checkout HEAD~1 -- .claude", "git restore -s HEAD~1 .githooks/commit-msg",
-    "git checkout -- .", "git restore .", "git commit --no-verify -m x", "git commit -nm x", "git commit --no-ver -m x",
+    "git checkout -- .", "git restore .", "git restore --staged --worktree .", "git commit --no-verify -m x", "git commit -nm x",
+    "git commit --no-ver -m x",
     "sed -f a.sed docs/a.md", "IFS=x git status", "sed --sandbox -i s/a/b/ .claude/settings.json",
     # each directory an extraction writes to, however it is given
     f"tar xf x.tar -C .claude settings.json -C {SP} other",
