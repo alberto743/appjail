@@ -224,7 +224,7 @@ def _roll_back(failure, fresh, app, placed, backups, marks):
     for mark, text in marks:
         if text is not None:
             attempt(f"restore {mark.name}", store.atomic_write, mark, text)
-        else:  # none before (a record from an older appjail): none of the new one either
+        else:  # none before: none of the new one either
             attempt(f"remove {mark.name}", mark.unlink, True)
 
 

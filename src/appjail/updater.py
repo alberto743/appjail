@@ -191,9 +191,7 @@ def clear_pending(name):
 
 def _clear_pending(name):
     pending_path(name).unlink(missing_ok=True)
-    image = pending_image(name)
-    image.unlink(missing_ok=True)
-    image.with_name(image.name + ".part").unlink(missing_ok=True)  # left by an older appjail that copied it there
+    pending_image(name).unlink(missing_ok=True)
 
 
 def installed():

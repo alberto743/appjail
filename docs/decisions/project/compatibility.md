@@ -34,10 +34,7 @@ This is about the format of saved state. A grant that a newer appjail refuses on
 it still loads, so that `perms` can remove it ([the manifest](../../understand/acquisition/manifest.md)).
 
 **Consequences.** Downgrading is done by restoring the state of the older version as well, or by removing the keys
-the older one names. An index in an older layout costs one `appjail index update`. A source that an appjail before 0.3
-let you register under the built-in's name `appjail-db` costs more: until `appjail index remove appjail-db` drops it,
-the built-in is skipped too; the warning names its location, so `appjail index add` can add it again under another
-name, and the next `appjail index update` fetches the built-in again.
+the older one names. An index in an older layout costs one `appjail index update`.
 
 **Revisit when** 1.0 is released: from then on the format changes only with a migration, and a new key gets a default
 that an older reader can do without.

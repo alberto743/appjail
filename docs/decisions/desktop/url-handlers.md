@@ -45,10 +45,8 @@ running jail does reach it, and a host process can talk to one through a unix so
   mark that it is still starting (`run/NAME.starting`), removed once its jail runs: a client waits while the mark is
   there (30 seconds at most), so a link is never handed to a launch that fails before its jail starts; if the FIFO
   goes away first, the client tries again to take it, and failing that starts the app with the link itself. A launch
-  that finds the FIFO taken tries once more after its helpers are up, in case its holder failed meanwhile. The mark
-  is of a launch starting rather than of one ready, so an app started by an older appjail, which makes none, still
-  gets links after an upgrade. The lock on the run directory is held for a few system calls at a time, and waited for
-  5 seconds at most.
+  that finds the FIFO taken tries once more after its helpers are up, in case its holder failed meanwhile. The lock on
+  the run directory is held for a few system calls at a time, and waited for 5 seconds at most.
 - **The client** is `appjail open`. Given only links, it writes them to the FIFO when a launch holds it and says so;
   when none does, it starts the app with the links as its arguments after `--`. Given files, it starts the app as
   before: a file is bound into a jail when the jail starts, so a running app cannot be given one, and the gap for files
