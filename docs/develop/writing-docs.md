@@ -21,7 +21,8 @@ line: Markdown processing would otherwise insert a `<br />`, and a `<br>` inside
 so nothing is drawn. Colors come from the theme's CSS variables, so the diagram follows light and dark mode.
 
 The logo in `docs/assets/` is a copy of `assets/logo-light.svg` (`logo.svg`, used in the header and on light pages) and
-`assets/logo-dark.svg`; the colors in `docs/stylesheets/appjail.css` are the logo's. Change them together.
+`assets/logo-dark.svg`; the colors in `docs/stylesheets/appjail.css` are the logo's, with darker blues for links on
+light pages, where the logo's own has too little contrast for text. Change them together.
 
 ## Structure
 

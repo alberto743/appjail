@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Alberto P */
 /* SPDX-License-Identifier: MPL-2.0 */
-/* The colors of the appjail logo (assets/logo-light.svg and logo-dark.svg). */
+/* The colors of the appjail logo (assets/logo-light.svg and logo-dark.svg); on light pages links are darker, for contrast. */
 :root,
 [data-md-color-scheme="default"] {
   --md-primary-fg-color: #1f2937;
