@@ -96,8 +96,7 @@ Ordinary copy and paste works everywhere: it uses the core clipboard, which need
   [X11 and the private Xwayland](xwayland.md).
 - The proxy is built like the D-Bus one: a helper in a jail of its own that lives as long as the app ([D-Bus and the
   filtering proxy](dbus.md)).
-- How a compositor is measured: [Assessing a compositor](../../develop/assessing-compositors.md). The design and its
-  cost: [the design](../../develop/wayland-proxy-design.md),
+- How a compositor is measured: [Assessing a compositor](../../develop/assessing-compositors.md). The cost of the proxy:
   [performance](../../develop/performance-evidence.md#a-wayland-proxy-in-python).
 - Decisions: [Wayland goes through a filtering proxy](../../decisions/desktop/wayland-proxy.md),
   [Unknown Wayland interfaces are hidden](../../decisions/desktop/wayland-allowlist.md),

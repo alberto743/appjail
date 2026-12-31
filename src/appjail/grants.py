@@ -224,9 +224,9 @@ PERSIST_HOME_DIRS = (".local/bin", ".config/autostart", ".config/systemd", ".con
                      # configuration (they run code), tmux's configuration (it runs commands)
                      ".cargo/bin", ".vim", ".emacs.d", ".config/tmux")
 # Writable access would let the app change what the desktop's own apps show or decode outside the jail: GTK settings
-# and style sheets (gtk.css, applied to every GTK app of the user), KDE and Qt style settings, themes, fonts (parsed by the host's font loaders)
-# and the fontconfig configuration. Not code, but a way to spoof the interface of other apps or reach a parser outside
-# any jail. Read-only grants stay possible, to share the look.
+# and style sheets (gtk.css, applied to every GTK app of the user), KDE and Qt style settings, themes, fonts (parsed by
+# the host's font loaders) and the fontconfig configuration. Not code, but a way to spoof the interface of other apps or
+# reach a parser outside any jail. Read-only grants stay possible, to share the look.
 APPEARANCE_HOME_DIRS = (".config/gtk-2.0", ".gtkrc-2.0", ".config/gtk-3.0", ".config/gtk-4.0", ".local/share/themes",
                         ".themes", ".config/fontconfig", ".local/share/fonts", ".fonts", ".config/kdeglobals",
                         ".config/qt5ct", ".config/qt6ct", ".config/Kvantum")

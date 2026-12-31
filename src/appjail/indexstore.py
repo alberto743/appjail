@@ -24,7 +24,6 @@ from datetime import UTC, datetime
 from . import catalog, manifest, store
 from .catalog import CatalogMissing, IndexProblem
 from .github import COMMIT_RE
-from .textsafe import clean
 
 BUILTIN = "appjail-db"
 BUILTIN_REPO = "alberto743/appjail-db"  # GitHub owner/repo of the reference catalog
@@ -87,14 +86,7 @@ def _registry():
 
 
 def _entry_problem(name, spec):
-    if name == BUILTIN:
-        where = spec.get("location") if isinstance(spec, dict) else None
-        where = f" ({clean(where, 200)})" if isinstance(where, str) else ""
-        return (f"a source{where} was added as '{BUILTIN}' before that became the built-in's name; it and the "
-                f"built-in, which share a directory, are skipped until it is removed: `appjail index remove {BUILTIN}` "
-                f"drops it with the catalogs kept under that name, the next `appjail index update` fetches the "
-                f"built-in again, and `appjail index add` adds yours again under another name")
-    if (not SOURCE_RE.fullmatch(name) or name.endswith(".json") or not isinstance(spec, dict)
+    if (name == BUILTIN or not SOURCE_RE.fullmatch(name) or name.endswith(".json") or not isinstance(spec, dict)
             or spec.get("kind") not in EXTRA_KINDS or not isinstance(spec.get("location"), str)):
         return f"the registered index source {name!r} is malformed and is skipped (`appjail index remove` drops it)"
     return None
@@ -108,8 +100,6 @@ def sources():
         raw = _registry()
     except IndexProblem:
         return found
-    if BUILTIN in raw:  # its directory may hold that source's catalogs: none of them is served as the built-in's
-        del found[BUILTIN]
     for name in sorted(raw):
         if _entry_problem(name, raw[name]) is None:
             found[name] = Source(name, raw[name]["kind"], raw[name]["location"])
@@ -159,13 +149,9 @@ def _unregister(name):
         raise IndexProblem("the built-in source cannot be removed")
     if name not in raw:
         raise IndexProblem(f"unknown index source '{name}'")
-    if name == BUILTIN:  # a source registered under the built-in's name: what the shared directory holds may be its
-        # catalogs, so all goes and the built-in is fetched again. The entry goes last: while it is there, nothing in
-        # that directory is served as the built-in's.
-        store.remove_tree(base() / name, strict=True)
     del raw[name]  # a malformed entry included: removing it is how it is fixed
     _save_registry(raw)
-    if name == BUILTIN:
+    if name == BUILTIN:  # an entry that never was a source: the directory of that name is the built-in's
         return
     try:
         check_name(name)
@@ -244,7 +230,6 @@ def load(name, which="current"):
             continue
         except OSError as e:
             raise IndexProblem(f"cannot read {path}: {e}") from e
-    # deleted, or kept in the layout of an earlier appjail, which this one does not read (no compatibility before 1.0)
     raise CatalogMissing(f"the {which} catalog of index source '{name}' is missing; "
                          f"`appjail index update {name}` fetches it again")
 
@@ -267,8 +252,7 @@ def _write_state(directory, current, previous):
 
 
 def _prune(name, state):
-    """Remove every file of the source that the state no longer names, after it was written (an earlier appjail's
-    files included)."""
+    """Remove every file of the source that the state no longer names, after it was written."""
     keep = {"state.json"} | {f"{e['sha256']}.json" for e in state.values() if e}
     for path in (base() / name).glob("*.json"):
         if path.name not in keep:

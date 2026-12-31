@@ -279,15 +279,6 @@ def test_an_update_repairs_an_app_whose_image_an_interrupted_one_had_moved_away(
     assert m.version == "v2.0" and store.sha256_file(store.appimage_path("app")) == m.sha256
 
 
-def test_missing_owner_pin_is_noted_and_filled_in(h):
-    path = installed(h)
-    m = manifest.load(path)
-    from dataclasses import replace
-    manifest.dump(path, replace(m, owner_id=None))
-    _code, c = update(h, FakeClient(release_=release2()), days=0)
-    assert "before owner pinning" in c.text and manifest.load(path).owner_id == 42
-
-
 def test_an_asset_replaced_in_the_installed_release_is_a_candidate_not_an_older_release(h):
     """Same release, same publish time, other content: it waits out the quarantine like any new candidate."""
     installed(h)

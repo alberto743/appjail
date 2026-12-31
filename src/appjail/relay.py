@@ -194,8 +194,7 @@ def _starting_path(path):
 
 def mark_ready(name):
     """The launch holding the app's FIFO has passed its startup checks: from now on links are handed to it. Before, a
-    sender waits (see send), so a link is never acknowledged by a launch that then fails to start. The mark is of a
-    launch still starting (not of one that is ready), so a launch of an older appjail, which makes none, counts as ready."""
+    sender waits (see send), so a link is never acknowledged by a launch that then fails to start."""
     with contextlib.suppress(FileNotFoundError):
         os.unlink(_starting_path(fifo_path(name)))
 

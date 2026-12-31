@@ -3,7 +3,7 @@
 Working notes, not a specification. Written in December 2026 from measurements in the Debian 13 guest with
 `tests/bench/bench.py`, run by hand (pytest does not collect it). The question: which parts of appjail's own work cost
 time a user notices, and what would a filtering Wayland proxy written in Python cost
-([deferred](../decisions/deferred.md))?
+([since built](../decisions/desktop/wayland-proxy.md))?
 
 ## Method
 
@@ -287,7 +287,7 @@ reproduces a loss of that kind and size; read the sixth as the cost on a busy ma
   hundredths of a millisecond a round trip. It costs about a sixth of the frame rate of a client that draws
   unthrottled (a benchmark, a game with vsync off) on a machine whose CPUs are all busy, and none on an idle one
   ([measured](#the-filtering-proxy-python-and-c)). This sets the performance side of the language choice
-  ([the proxy design](wayland-proxy-design.md)).
+  ([the decision](../decisions/desktop/wayland-proxy.md)).
 - **The filter built, in both languages** ([measured](#the-filtering-proxy-python-and-c)): the C++ one takes a quarter
   of the CPU per gibibyte, a quarter per descriptor message and a sixteenth per small message, moves data as fast as
   no proxy at all where Python moves a third to a half of that, starts in 1 ms instead of 14 ms, idles in 3 MiB

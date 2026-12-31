@@ -11,7 +11,7 @@ unrestricted one would allow, and how appjail narrows it.
 <figure>
 <svg viewBox="0 0 720 488" role="img" aria-labelledby="dk-title dk-desc" style="max-width:100%;height:auto;font-family:inherit">
   <title id="dk-title">The channels between an app jail and the desktop</title>
-  <desc id="dk-desc">The app jail on the left; each channel to the desktop on the right passes a check or a helper that narrows it: the registry rule on the Wayland socket, a private Xwayland inside the jail, the D-Bus proxy in its own jail, the portal identity, the private audio graph in its own jail, pasta for the network, only the device nodes granted, the menu entry with its link relay, and the accessibility bus behind a proxy of its own.</desc>
+  <desc id="dk-desc">The app jail on the left; each channel to the desktop on the right passes a check or a helper that narrows it: the filtering proxy on the Wayland socket, a private Xwayland inside the jail, the D-Bus proxy in its own jail, the portal identity, the private audio graph in its own jail, pasta for the network, only the device nodes granted, the menu entry with its link relay, and the accessibility bus behind a proxy of its own.</desc>
   <style>
     .dk-jail { fill: var(--md-code-bg-color, #f2f4f7); stroke: var(--md-accent-fg-color, #0284c7); stroke-width: 1.6; }
     .dk-help { fill: var(--md-code-bg-color, #f2f4f7); stroke: var(--md-accent-fg-color, #0284c7); stroke-width: 1.4; stroke-dasharray: 6 3; }
@@ -26,7 +26,7 @@ unrestricted one would allow, and how appjail narrows it.
   <text class="dk-s" x="26" y="76">a private Xwayland</text>
   <text class="dk-s" x="26" y="92">for X11-only apps</text>
   <rect class="dk-help" x="230" y="22" width="220" height="44" rx="6"/>
-  <text class="dk-t" x="242" y="41">registry rule</text>
+  <text class="dk-t" x="242" y="41">Wayland proxy (own jail)</text>
   <text class="dk-s" x="242" y="58">no privileged interfaces (1)</text>
   <rect class="dk-host" x="500" y="22" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="49">compositor (Wayland)</text>
@@ -52,7 +52,7 @@ unrestricted one would allow, and how appjail narrows it.
   <text class="dk-t" x="512" y="281">the internet</text>
   <rect class="dk-help" x="230" y="312" width="220" height="44" rx="6"/>
   <text class="dk-t" x="242" y="331">device binds</text>
-  <text class="dk-s" x="242" y="348">render nodes, capture nodes</text>
+  <text class="dk-s" x="242" y="348">GPU nodes, capture nodes</text>
   <rect class="dk-host" x="500" y="312" width="210" height="44" rx="6"/>
   <text class="dk-t" x="512" y="339">GPU, camera</text>
   <rect class="dk-help" x="230" y="370" width="220" height="44" rx="6"/>
@@ -86,8 +86,8 @@ events.</figcaption>
 
 ## The pages
 
-1. **[Wayland](wayland.md)**: the display protocol, its privileged interfaces, and the rule that reads what the app's
-   socket offers.
+1. **[Wayland](wayland.md)**: the display protocol, its privileged interfaces, and the proxy that hides them from the
+   app ([its limits and exceptions](wayland.md#limits)).
 2. **[X11 and the private Xwayland](xwayland.md)**: why the host's X server is never shared, and how X11-only apps get a
    server of their own.
 3. **[D-Bus and the filtering proxy](dbus.md)**: the session bus, why names alone are not enough, confined services,
@@ -107,8 +107,8 @@ this part are in [Decisions: desktop access](../../decisions/desktop/index.md).
 Three ideas recur on every page:
 
 - **What decides is what the channel lets a client do**, measured where possible, not what a name or a protocol
-  promises. The Wayland rule reads the socket's registry; the D-Bus check reads who owns a name; the audio graph is
-  inspected after it starts.
+  promises. The Wayland proxy filters the registry the socket lists; the D-Bus check reads who owns a name; the audio
+  graph is inspected after it starts.
 - **Where the host cannot restrict a client, appjail gives the app a private copy** of the service instead of a share
   of the host's: a private Xwayland, a private audio graph, a private network namespace.
 - **The host's services trust their clients by identity**, and an app in a jail has none they recognize. PipeWire and

@@ -12,7 +12,7 @@ from .helpers import Script, permission_lines_text
 
 
 def sample(**perms):
-    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
 
 
 def perms(h, *argv, answers=("y",)):

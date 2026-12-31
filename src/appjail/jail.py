@@ -400,22 +400,24 @@ def extract_args(appimage, outdir, command, tools=()):
                              "--remount-ro", "/", "--chdir", "/out", "--"] + command)
 
 
-def download(url, stage_dir, filename, expected_size):
-    """Download url into stage_dir/filename inside the network-only jail."""
-    cmd = ["/usr/bin/python3", "-I", "/fetcher.py", url, f"/stage/{filename}", str(int(expected_size))]
-    proc = run(download_args(stage_dir, cmd))
+def _fetch(args, stage_dir):
+    """Run the fetcher in the network-only jail with `args` and return what it printed."""
+    proc = run(download_args(stage_dir, ["/usr/bin/python3", "-I", "/fetcher.py", *args]))
     if proc.returncode != 0:
         raise JailError("download failed: " + clean(proc.stderr.strip() or f"exit {proc.returncode}", 400))
+    return proc.stdout
+
+
+def download(url, stage_dir, filename, expected_size):
+    """Download url into stage_dir/filename inside the network-only jail."""
+    _fetch([url, f"/stage/{filename}", str(int(expected_size))], stage_dir)
     return Path(stage_dir) / filename
 
 
 def _fetcher_json(args, stage_dir):
-    """Run the fetcher in the network-only jail with `args` and return its one JSON line, checked and cleaned."""
-    proc = run(download_args(stage_dir, ["/usr/bin/python3", "-I", "/fetcher.py", *args]))
-    if proc.returncode != 0:
-        raise JailError("download failed: " + clean(proc.stderr.strip() or f"exit {proc.returncode}", 400))
+    """Run the fetcher with `args` and return its one JSON line, checked and cleaned."""
     try:
-        data = json.loads(proc.stdout.strip().splitlines()[-1])
+        data = json.loads(_fetch(args, stage_dir).strip().splitlines()[-1])
     except (ValueError, IndexError):
         raise JailError("the fetcher gave no usable answer") from None
     if not isinstance(data, dict):

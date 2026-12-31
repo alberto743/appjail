@@ -3,9 +3,9 @@
 
 """Update policy: what blocks an update, the quarantine clock, and the pending-candidate state.
 
-No network and no downloads here; `cmd_update` and `cmd_updateimage` drive the I/O. The pending file records when
-a given candidate was first seen, so the delay cannot be shortened by republishing or waiting
-on an old `published_at`: a different candidate starts a new clock.
+No network and no downloads here; `cmd_update` and `cmd_updateimage` drive the I/O. The pending file records when a given
+candidate was first seen, so the delay cannot be shortened by republishing or by an old `published_at`: a different
+candidate starts a new clock.
 """
 
 import json
@@ -43,7 +43,7 @@ def blocks(m, info, asset, attested=None):
     install_release refuses it unless its attestation verifies.
     """
     out = []
-    if m.owner_id is not None and info.owner_id != m.owner_id:
+    if info.owner_id != m.owner_id:
         out.append(f"OWNER CHANGE: the repository is now owned by {info.owner} (account id {info.owner_id}), "
                    f"not the account pinned when it was added (id {m.owner_id})")
     if m.evidence_tier == 1 and asset.sha256 and not attested:
@@ -61,8 +61,6 @@ def blocks(m, info, asset, attested=None):
 def cautions(m, info):
     """Things the user must see, which do not block."""
     out = []
-    if m.owner_id is None:
-        out.append("this app was added before owner pinning: the owner account cannot be checked")
     if info.full_name.lower() != m.target.lower():
         out.append(f"the repository was renamed or transferred: {m.target} → {info.full_name}")
     if info.archived:
@@ -130,11 +128,11 @@ def restart(name, key, tag, now, digest):
 
 
 def record_hash(name, key, digest):
-    """Remember the sha256 of the pending candidate (tier 4: no GitHub digest to compare with later).
+    """Remember the sha256 of the pending candidate (tier 4: no GitHub digest to compare with later). Ignored when the
+    pending candidate is not this one.
 
-    The hash is compared with the download that is finally installed, so an asset swapped in place
-    during the quarantine is noticed. Ignored when the pending candidate is not this one.
-    """
+    The hash is compared with the download that is finally installed, so an asset swapped in place during the quarantine
+    is noticed."""
     with store.app_lock(name):
         prev = load_pending(name)
         if prev and prev["key"] == key:
@@ -191,9 +189,7 @@ def clear_pending(name):
 
 def _clear_pending(name):
     pending_path(name).unlink(missing_ok=True)
-    image = pending_image(name)
-    image.unlink(missing_ok=True)
-    image.with_name(image.name + ".part").unlink(missing_ok=True)  # left by an older appjail that copied it there
+    pending_image(name).unlink(missing_ok=True)
 
 
 def installed():

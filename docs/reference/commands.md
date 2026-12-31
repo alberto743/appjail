@@ -47,19 +47,18 @@ An option that does not apply to the chosen source is refused, never ignored.
 
 ### `remove`
 
-`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal
-grants and decisions: when the portal services do not answer, the removal goes on and says which step failed (also for
-an app that no longer has `portals`, which may have had it before); `appjail portals APP --revoke-all` retries both
-later.
+`appjail remove APP [--yes]`: delete the app, its private home and its menu entry, and try to delete its portal grants
+and decisions: when the portal services do not answer, the removal goes on and says which step failed (also for an app
+that no longer has `portals`, which may have had it before); `appjail portals APP --revoke-all` retries both later.
 Directories the app made unreadable are opened up first; if anything cannot be deleted the command fails, names the path
 and keeps the manifest, so it can be repeated. Refused while the app runs: close it first.
 
 ### `reset`
 
 `appjail reset APP [--yes]`: delete the app's private home (its settings and data), keeping the app, its manifest, its
-permissions and its menu entry. The next run starts with an empty home.
-If anything in the home cannot be deleted the command fails instead of reporting success. Refused while the app runs:
-close it first. Document-portal grants are kept (`appjail portals APP` lists and revokes them).
+permissions and its menu entry. The next run starts with an empty home. If anything in the home cannot be deleted the
+command fails instead of reporting success. Refused while the app runs: close it first. Document-portal grants are kept
+(`appjail portals APP` lists and revokes them).
 
 ## Running
 
@@ -161,7 +160,7 @@ registers the granted `schemes` that the app's own entry declares.
 | `--mime TYPE` | offer the app for this file type; repeatable |
 | `--mime-all` | offer every file type the app declares, minus refused ones |
 | `--rw` | files opened from the menu are writable (default: read-only) |
-| `--show` | show the file types registered, offered by the app and refused, and the link schemes; writes nothing |
+| `--show` | show the file types registered, offered by the app and refused, and the link schemes, also those an outdated entry still registers; writes nothing |
 | `--remove` | delete the app's menu entry and icons |
 | `--prune` | delete the entries of apps that no longer exist |
 | `--yes` | do not ask (registers no file types unless `--mime` or `--mime-all`) |
@@ -178,7 +177,7 @@ registers the granted `schemes` that the app's own entry declares.
 | Command | Effect |
 |---|---|
 | `appjail index add NAME --url URL` or `--file FILE` | add a catalog source (an https URL, or a local file); `--allow-private-redirects` with `--url` |
-| `appjail index remove NAME` | remove a source you added (`appjail-db` cannot be removed; a source an appjail before 0.3 let you register under that name can, and with it the catalogs kept under that name: the next update fetches the built-in again) |
+| `appjail index remove NAME` | remove a source you added (the built-in `appjail-db` cannot be removed) |
 | `appjail index update [NAME] [--commit COMMIT] [--allow-private-redirects]` | refresh one source or all; `--commit` (40 hex digits, `appjail-db` only) fetches that commit |
 | `appjail index rollback [NAME]` | go back to the previous catalog of a source (default `appjail-db`); can itself be rolled back |
 | `appjail index status [--json]` | the sources, their revisions, commits and update times |

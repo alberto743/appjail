@@ -195,7 +195,8 @@ for g in $guests; do
 		case $answer in
 		y|Y|yes) ;;
 		*)
-			echo "the $g guest does not exist and was not created: run GUEST=$g tests/vm/create.sh (it downloads $url)" >>"$d/test.log"
+			echo "the $g guest does not exist and was not created: run GUEST=$g tests/vm/create.sh" \
+				"(it downloads $url)" >>"$d/test.log"
 			echo 1 >"$d/test.status"
 			continue ;;
 		esac
@@ -217,8 +218,9 @@ if [ -n "$ready" ]; then
 		echo "Not enough free memory for every guest at once: running on$ready one after the other."
 		(for g in $ready; do
 			run_guest "$g" "$@"
+			# started for this run, and not again since: give its memory back
 			started=$(cat "$vm_root/$g/run/test.started" 2>/dev/null || true)
-			if [ -n "$started" ] && [ "$started" = "$(qemu_pid "$g" || true)" ]; then  # started for this run and not since: give its memory back
+			if [ -n "$started" ] && [ "$started" = "$(qemu_pid "$g" || true)" ]; then
 				GUEST=$g "$here/down.sh" >/dev/null 2>&1 || true
 			fi
 		done) &

@@ -23,6 +23,10 @@ def test_kv_pads_the_label(con):
     assert cap.readouterr().out == "Size        1 KiB\n"
 
 
+def test_sizes_are_in_binary_units():
+    assert [console_mod.human_size(n) for n in (512, 2048, 3 * 1024 ** 3)] == ["512 B", "2.0 KiB", "3.0 GiB"]
+
+
 def test_table_aligns_cleans_and_drops_empty_columns(con):
     c, cap = con
     c.table(("NAME", "TIER", "CHANNEL"), [("a", "3", ""), ("long-name\x1b[2J", "4", "")])

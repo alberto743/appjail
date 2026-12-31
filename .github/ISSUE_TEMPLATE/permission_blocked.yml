@@ -17,7 +17,7 @@ body:
     attributes:
       label: appjail version
       description: Output of `appjail version`.
-      placeholder: appjail 0.5.0
+      placeholder: appjail X.Y.Z
     validations:
       required: true
   - type: input

@@ -17,19 +17,12 @@ from pathlib import Path
 from tkinter import ttk
 
 from .. import textsafe
+from ..console import human_size
 from . import dialogs, drawn, theme
 
 MAX_ENTRIES = 5000  # a folder with more is listed in part, and says so
 ALL = ("All files", "*")
 _last = {"dir": None}  # the folder of the last choice, for this session
-
-
-def human_size(n):
-    for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024 or unit == "GB":
-            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
-        n /= 1024
-    return ""
 
 
 def modified(mtime):

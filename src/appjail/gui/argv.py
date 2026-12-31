@@ -81,8 +81,10 @@ def add_followup(before, after, rw=False):
 def perms_argv(name, old, new):
     """`appjail perms NAME ...` for the difference between two permission states.
 
-    A state is a dict: the boolean flags by name, "audio_mode", "display", "display_size", the limits "memory_max", "cpu_quota" and "tasks_max" (strings, empty for none), and the tuples "dirs", "dbus_filter", "dbus_own",
-    "portal_interfaces", "schemes", "env" ("NAME=VALUE" strings). The command shows the before/after review and asks; the option that skips the question is never added here.
+    A state is a dict: the boolean flags by name, "audio_mode", "display", "display_size", the limits "memory_max",
+    "cpu_quota" and "tasks_max" (strings, empty for none), and the tuples "dirs", "dbus_filter", "dbus_own",
+    "portal_interfaces", "schemes", "env" ("NAME=VALUE" strings). The command shows the before/after review and asks; the
+    option that skips the question is never added here.
     """
     argv = ["perms", name]
     for flag in PERMISSION_FLAGS:

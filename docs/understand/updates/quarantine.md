@@ -27,8 +27,7 @@ that has been public, unchanged, for the whole period.
   `pending.json` (in a run over several apps, the time each app is checked). The candidate can be installed once that
   time plus the quarantine has passed: seven days by default, `--quarantine DAYS` for one run (with a warning below
   seven; 0 disables it). A different candidate starts a new clock, including an asset with other content in the same
-  release.
-  A release without digests that turns out to hold the installed bytes is recorded as the installed one.
+  release. A release without digests that turns out to hold the installed bytes is recorded as the installed one.
 - **The tier 4 hash.** Without a digest nothing identifies the content, so the first run that sees a candidate offers to
   download it once, in the download jail, only to hash it. When the quarantine ends, the download that would be
   installed must hash the same; if it does not, nothing is installed ("changed during quarantine"), the clock starts

@@ -333,9 +333,8 @@ def _run(argv):
         print("refusing URL", file=sys.stderr)
         return 2
     opener = urllib.request.build_opener(_Guard)
-    req = urllib.request.Request(url, headers={"User-Agent": "appjail", "Accept": "application/octet-stream"})
     total = 0
-    with opener.open(req, timeout=30) as resp, open(out, "xb") as f:
+    with _open(opener, url) as resp, open(out, "xb") as f:
         while True:
             chunk = resp.read(CHUNK)
             if not chunk:

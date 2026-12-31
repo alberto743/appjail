@@ -345,9 +345,8 @@ def _private_icon_cleaned(name):
 
 
 def install_icon(name, root, fields, convert=None):
-    """Install the app's icon under hicolor as a validated PNG, from the private copy (made first when an app installed
-    before it existed has none). Returns the size string, or None (with a reason raised as DesktopError only when an
-    SVG could not be converted)."""
+    """Install the app's icon under hicolor as a validated PNG, from the private copy (made first when there is none).
+    Returns the size string, or None (with a reason raised as DesktopError only when an SVG could not be converted)."""
     cleaned = _private_icon_cleaned(name)
     if cleaned is None:
         cleaned = _cleaned_icon(root, fields, convert)

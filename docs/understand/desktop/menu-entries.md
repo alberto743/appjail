@@ -24,14 +24,14 @@ meant to give it.
 - **Generated, never copied.** `appjail desktop NAME` (or `add --desktop`) writes the entry itself. From the AppImage's
   file it takes only display text (name, comment, generic name, categories, keywords), cleaned and capped, and adds
   " (appjail)" to the name so an app cannot pose as a host app. The command is always appjail's own: `appjail run NAME`,
-  or `appjail open` with file types or schemes (below). Only files
-  carrying appjail's marker are ever replaced or deleted. An entry carries what you allowed one app (files opened
-  read-write, the links it handles), so `add` deletes the entry an earlier app of the same name left behind (one removed
-  outside appjail), and `open` deletes it when no app of that name is installed.
+  or `appjail open` with file types or schemes (below). Only files carrying appjail's marker are ever replaced or
+  deleted. An entry carries what you allowed one app (files opened read-write, the links it handles), so `add` deletes
+  the entry an earlier app of the same name left behind (one removed outside appjail), and `open` deletes it when no app
+  of that name is installed.
 - **File types are opt-in.** Nothing is registered unless you pick types the app declares, and only types that pass a
   filter can be picked: at most 32, and none of the usual types of executables, scripts and installers (a list of names,
-  so a type it does not have passes). URL schemes are a separate opt-in, below.
-  appjail never makes an app the default for anything; with types, the entry runs `appjail open NAME -- FILE...`.
+  so a type it does not have passes). URL schemes are a separate opt-in, below. appjail never makes an app the default
+  for anything; with types, the entry runs `appjail open NAME -- FILE...`.
 - **Links are a second opt-in.** An app may be given a list of schemes (`schemes`, `--scheme` and `perms --add-scheme`);
   the entry registers those that the app's own entry also declares, and runs `appjail open NAME -- %U`. When the app is
   running and only links are opened (a file with them starts a second jail), `open` writes the checked link to a FIFO
@@ -43,8 +43,7 @@ meant to give it.
   link is refused if the app's manifest changed during the wait (a scheme revoked, another app under the name): open it
   again. The jail counts as started a moment before the app runs in it, so a link handed over is lost when the app then
   fails to start, and also while the jail ends ([why](../../decisions/desktop/url-handlers.md)). Files cannot be handed
-  to a running app.
-  Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
+  to a running app. Decision: [Links reach a running app through a relay](../../decisions/desktop/url-handlers.md).
 - **Opening binds one file.** `appjail open` grants each file alone for that run, read-only unless the entry was created
   with `--rw`, with the same path checks as any grant. Choosing the file in the file manager is the consent, as in the
   portal's file chooser. A `file://` URL is decoded to the bytes of the name, so a name that is not UTF-8 opens that
@@ -55,9 +54,8 @@ meant to give it.
   its data inflated to exactly the size its header states, and only the essential chunks written. An SVG icon is first
   rendered to PNG by `rsvg-convert` in a jail without network, then rebuilt the same way. This happens at `add` and
   `update`, with or without a menu entry, and the result is kept beside the app; the entry's icon is a copy of it. The
-  window (`appjail-gui`)
-  shows the rebuilt icon by decoding it in Python and handing Tk a new PNG of its own, so Tk never reads
-  the app's bytes: [A drawn theme for the window](../../decisions/project/gui-look.md).
+  window (`appjail-gui`) shows the rebuilt icon by decoding it in Python and handing Tk a new PNG of its own, so Tk
+  never reads the app's bytes: [A drawn theme for the window](../../decisions/project/gui-look.md).
 
 ## Connections
 

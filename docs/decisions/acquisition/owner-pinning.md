@@ -12,5 +12,4 @@ on, the app must be removed and added again after checking the repository. A ren
 account, and an archived repository, are shown as cautions, not blocks.
 
 **Consequences.** One more API request per check. A project that moves to a new organization on purpose needs a
-`remove` and `add`, which also deletes the app's private home. Manifests written before owner pinning get a warning,
-and the id is pinned once the user approves an update.
+`remove` and `add`, which also deletes the app's private home.

@@ -2,11 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-# Build the documentation site in the guest (GUEST=debian|ubuntu|fedora) with the pinned tooling of
-# .github/requirements-docs.txt, in strict mode, and copy the result to vm/<guest>/site for inspection. To read the site in a
-# browser, serve it from the container, as the last line says: the links lead to directories, which a browser does not
-# resolve in files. The venv lives in the guest's ~/docs-venv, outside the synced tree, and is rebuilt when the requirements
-# change.
+# Build the documentation site in the guest (GUEST, see guest.sh) in strict mode, with the pinned tooling of
+# .github/requirements-docs.txt, and copy the result to vm/<guest>/site for inspection. To read it in a browser, serve it
+# from the container, as the last line says: its links lead to directories, which a browser does not resolve in files.
+# The venv is in the guest's ~/docs-venv, outside the synced tree, and is made again when the requirements change.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/guest.sh"

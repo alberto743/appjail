@@ -3,14 +3,15 @@
 
 """A private PipeWire graph for one app's `audio` and `mic`.
 
-Three daemons (pipewire, wireplumber, pipewire-pulse) run in their own jail, with the seccomp filter of the helper jails: no
-network, no host files except their runtime directory, a read-only configuration and the host's Pulse socket. The app can
-ask `pipewire-pulse` to load modules (`pactl load-module`), and a tunnel module it loaded would reach that socket and open
-the microphone; so `pipewire-pulse` is configured with `pulse.allow-module-loading = false`. The only nodes in their graph are tunnels to
-the host's Pulse server: a sink always, a source only with `mic`. The app jail gets this graph's sockets and nothing of
-the host's PipeWire, so it sees neither the host's devices, nor cameras, nor other apps' streams, and without `mic` it
-has no microphone at all. The tunnels connect to the devices that are the host's defaults when the app starts; a later default is
-added to their links, and nothing re-attaches by itself (docs/decisions/desktop/audio-graph.md).
+Three daemons (pipewire, wireplumber, pipewire-pulse) run in their own jail, with the seccomp filter of the helper jails:
+no network, no host files except their runtime directory, a read-only configuration and the host's Pulse socket. The app
+can ask `pipewire-pulse` to load modules (`pactl load-module`), and a tunnel module it loaded would reach that socket and
+open the microphone; so `pipewire-pulse` is configured with `pulse.allow-module-loading = false`. The only nodes in their
+graph are tunnels to the host's Pulse server: a sink always, a source only with `mic`. The app jail gets this graph's
+sockets and nothing of the host's PipeWire, so it sees neither the host's devices, nor cameras, nor other apps' streams,
+and without `mic` it has no microphone at all. The tunnels connect to the devices that are the host's defaults when the
+app starts; a later default is added to their links, and nothing re-attaches by itself
+(docs/decisions/desktop/audio-graph.md).
 """
 
 import collections
@@ -38,12 +39,13 @@ DUMP_TIMEOUT = 4.0  # one look at the graph; a daemon that is not answering yet 
 SETTLE = 0.6  # WirePlumber's device monitors start a moment after it connects; look for strays after that
 WIREPLUMBER_CONF = ("wireplumber.profiles = { main = { hardware.audio = disabled, hardware.video-capture = disabled, "
                     "hardware.bluetooth = disabled } }\n")
-# WirePlumber connects to PipeWire once and, if the socket is not there yet, stays up without a connection for good (found on a
-# loaded Ubuntu 26.04 guest: "Failed to connect to PipeWire" 0.4 ms before the socket appeared). So the others start only once
-# PipeWire answers.
-# Module loading by clients is refused: the app is a Pulse client of this daemon and would otherwise load a tunnel to the host's
-# microphone (`module-tunnel-source`) next to the one it was or was not granted. The modules the graph needs are in PIPEWIRE_CONF.
+# Module loading by clients is refused: the app is a Pulse client of this daemon and would otherwise load a tunnel to the
+# host's microphone (`module-tunnel-source`) next to the one it was or was not granted. The modules the graph needs are in
+# PIPEWIRE_CONF.
 PULSE_CONF = "pulse.properties = { pulse.allow-module-loading = false }\n"
+# WirePlumber connects to PipeWire once and, if the socket is not there yet, stays up without a connection for good (found
+# on a loaded Ubuntu 26.04 guest: "Failed to connect to PipeWire" 0.4 ms before the socket appeared). So the others start
+# only once PipeWire answers.
 DAEMONS = "pipewire & until pw-dump >/dev/null 2>&1; do sleep 0.05; done; wireplumber & pipewire-pulse & wait"
 
 

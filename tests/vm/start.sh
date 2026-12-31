@@ -2,9 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-# Boot an appjail test guest (GUEST=debian, ubuntu, fedora, debian-pulse, debian-compositors, ubuntu-compositors or fedora-compositors, see guest.sh; KVM,
-# user-mode networking, ssh on 127.0.0.1 at the port guest.sh gives).
-# Images live in ../../vm; nothing here touches the host outside this directory.
+# Boot a test guest (GUEST, see guest.sh) with KVM and user-mode networking; ssh listens on 127.0.0.1 at the port guest.sh
+# gives. The images are in ../../vm; nothing here touches the host outside this directory.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/guest.sh"

@@ -59,7 +59,7 @@ One term per idea, used everywhere.
 | **candidate** | a release not yet installed that `update` found | |
 | **quarantine** | the delay before a candidate may be installed | |
 | **pin** | the recorded hash, owner id, version and channel | "pinned" is also a channel value; say "pinned channel" for that |
-| **registry rule** | the Wayland check on the app's socket | the measurement tools call it "rule A" |
+| **filtering proxy** | the helper that hides globals from an app (Wayland) or limits its calls (D-Bus) | say which one; "registry rule" (in the measurement tools "rule A") is the earlier Wayland check it replaced |
 | **confined service** | a D-Bus name with `--call` rules | |
 | **private graph** | the per-app PipeWire instance | also "private audio graph" |
 

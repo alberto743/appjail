@@ -22,7 +22,7 @@ from .helpers import COMPOSITOR, build, integration, needs_proxy, pairs
 
 
 def _manifest(**perms):
-    return manifest.Manifest("a", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage",
+    return manifest.Manifest("a", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1,
                              permissions=Permissions(**perms))
 
 

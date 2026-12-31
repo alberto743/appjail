@@ -574,6 +574,29 @@ def test_linger_waits_for_the_threads_of_a_leader_that_exited(sandbox):
     assert (out / "done").exists(), "the jail ended while the app's thread was still running"
 
 
+ODD_NAME_APP = """
+import ctypes, os, time
+if os.fork() == 0:  # detached, under a name that is not UTF-8
+    ctypes.CDLL(None).prctl(15, b"\\xff) \\xfe", 0, 0, 0)  # PR_SET_NAME
+    time.sleep(1)
+    with open("/tmp/out/done", "w") as f:
+        f.write("x")
+os._exit(0)
+"""
+
+
+@integration
+def test_linger_waits_for_a_process_whose_name_is_not_utf8(sandbox):
+    out = sandbox / "out"
+    out.mkdir()
+    argv = [jail.find_bwrap(), "--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc",
+            "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(out), "/tmp/out", "--",
+            *linger.wrap([linger.PYTHON, "-I", "-c", ODD_NAME_APP])]
+    proc = jail.supervise(argv, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert (out / "done").exists(), "the supervisor ended on a process name it could not decode"
+
+
 @integration
 @pytest.mark.parametrize("mode", ["rootless", "rootful"])
 def test_linger_does_not_wait_for_the_xwayland_helper(sandbox, mode):
@@ -764,7 +787,7 @@ def test_launch_applies_the_seccomp_filter_in_every_network_mode(sandbox, runtim
     kw = build(sandbox, runtime, **perms)
     (kw["root"] / "AppRun").write_text(FILTER_PROBE)
     (kw["root"] / "AppRun").chmod(0o755)
-    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage",
+    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1,
                           permissions=manifest.Permissions(**perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     code = runner.launch("app", host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
@@ -845,7 +868,7 @@ def _launch_pasta_probe(sandbox, runtime, monkeypatch, capfd, args=(), **perms):
     kw = build(sandbox, runtime, network=True, **perms)
     (kw["root"] / "AppRun").write_text(PASTA_PROBE)
     (kw["root"] / "AppRun").chmod(0o755)
-    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage",
+    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1,
                           permissions=manifest.Permissions(network=True, **perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     code = runner.launch("app", host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
@@ -870,7 +893,7 @@ def test_linger_under_pasta_waits_for_the_detached_child(sandbox, runtime, monke
     kw = build(sandbox, runtime, network=True, linger=True)
     (kw["root"] / "AppRun").write_text(DETACHING_APP)
     (kw["root"] / "AppRun").chmod(0o755)
-    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage",
+    m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1,
                           permissions=manifest.Permissions(network=True, linger=True))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     code = runner.launch("app", host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},
@@ -930,7 +953,7 @@ def test_ipv6_forwarding_inside_the_fake_namespace(sandbox, runtime, monkeypatch
         kw = build(sandbox, runtime, network=True)
         (kw["root"] / "AppRun").write_text(V6_PROBE)
         (kw["root"] / "AppRun").chmod(0o755)
-        m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage",
+        m = manifest.Manifest("app", "github:o/a", "v1", SHA, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1,
                               permissions=manifest.Permissions(network=True))
         monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
         code = runner.launch("app", host_env={"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-test"},

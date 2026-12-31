@@ -333,7 +333,7 @@ def descendants(pid):
     for p in Path("/proc").iterdir():
         if p.name.isdigit():
             try:
-                ppid = int(re.search(r"^PPid:\s+(\d+)", (p / "status").read_text(), re.MULTILINE).group(1))
+                ppid = int(re.search(r"^PPid:\s+(\d+)", (p / "status").read_text(errors="replace"), re.MULTILINE).group(1))
             except (OSError, AttributeError):
                 continue
             kids.setdefault(ppid, []).append(int(p.name))
@@ -347,7 +347,7 @@ def descendants(pid):
 
 def rss_kib(pid):
     try:
-        return int(re.search(r"^VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text(), re.MULTILINE).group(1))
+        return int(re.search(r"^VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text(errors="replace"), re.MULTILINE).group(1))
     except (OSError, AttributeError):
         return 0
 
@@ -471,7 +471,7 @@ def test_launch_runs_the_app_on_its_private_graph(sandbox, host, monkeypatch):
         "/usr/bin/pw-dump | /usr/bin/python3 -c \"import json,sys; print(sorted(o['info']['props']['node.name'] for o in json.load(sys.stdin) "
         "if o['type'].endswith('Node')))\" > /home/app/nodes.txt\n")
     (kw["root"] / "AppRun").chmod(0o755)
-    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     said = []
     # The test host's own tone source is now and then silent for a second or more on a loaded machine (a plain recording from it,
@@ -518,7 +518,7 @@ def test_a_launch_with_every_device_grant_behind_pasta(sandbox, host, monkeypatc
         "/usr/bin/pw-dump | /usr/bin/python3 -c \"import json,sys; print(sorted(o['info']['props']['node.name'] for o in json.load(sys.stdin) "
         "if o['type'].endswith('Node')))\" > /home/app/nodes.txt\n")
     (kw["root"] / "AppRun").chmod(0o755)
-    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    m = Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
     monkeypatch.setattr(runner, "prepare", lambda *a, **k: (m, kw["root"], kw["home"], kw["etc_dir"]))
     said = []
     code = runner.launch("app", host_env=dict(host.env), say=said.append, warn=said.append, **COMPOSITOR)

@@ -20,16 +20,25 @@ job needs more. CI runs on Ubuntu only; Debian and Fedora are verified in their 
 ## Making a release
 
 1. Everything is merged to `main` and `ci.yml` is green there.
-2. Tag the commit `vX.Y.Z` (a suffix makes a pre-release) and push the tag. The version comes from the tag
-   (`hatch-vcs`).
-3. `release.yml`, `pypi.yml` and `docs.yml` run after the gate: the GitHub release, PyPI, and this site.
+2. Write the highlights in a file: a subject line (`appjail X.Y.Z`), an empty line, then Markdown that says what is new,
+   what behaves differently and what users must do.
+3. Tag the commit with that text and push the tag (a suffix in the version makes a pre-release). The version comes from
+   the tag (`hatch-vcs`). `--cleanup=whitespace` keeps the Markdown headings, which git would drop as comments:
+
+    ```sh
+    git tag -a --cleanup=whitespace -F FILE vX.Y.Z
+    git push origin vX.Y.Z
+    ```
+
+4. `release.yml`, `pypi.yml` and `docs.yml` run after the gate: the GitHub release, PyPI, and this site.
 
 The build tools are pinned by version and hash in `.github/requirements-build.txt`, the documentation tools in
 `.github/requirements-docs.txt`; both are installed with `--require-hashes --only-binary=:all:`. Release notes are made
-by `.github/scripts/release_notes.py` from the commits since the previous tag, grouped by the files they touch
-(Security, Interface, Logic, Documentation, Tests, Other); merge commits are not listed, and commits that came through a
-pull request are left to GitHub's generated notes, categorized by `.github/release.yml`. The scripts are tested offline
-(`tests/test_release_notes.py`, `tests/test_bump_tools.py`, `tests/test_check_platforms.py`,
+by `.github/scripts/release_notes.py`: the text of the annotated tag first, then the commits since the previous tag,
+grouped by the files they touch (Security, Interface, Logic, Documentation, Tests, Other). Merge commits and commits
+that touch only working records (`.claude/`) are not listed, and commits that came through a pull request are left to
+GitHub's generated notes, categorized by `.github/release.yml` ([why](../decisions/project/release-notes.md)). The
+scripts are tested offline (`tests/test_release_notes.py`, `tests/test_bump_tools.py`, `tests/test_check_platforms.py`,
 `tests/test_commit_hygiene.py`).
 
 ## Pull requests from automation

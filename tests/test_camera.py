@@ -22,7 +22,7 @@ from .helpers import build, integration, pairs, png_info, wait_for
 
 
 def sample(**perms):
-    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", permissions=Permissions(**perms))
+    return Manifest("app", "github:o/a", "v1", "a" * 64, 3, "2026-01-01T00:00:00Z", asset_pattern="*.AppImage", owner_id=1, permissions=Permissions(**perms))
 
 
 def test_camera_is_denied_by_default_and_written_only_when_granted():

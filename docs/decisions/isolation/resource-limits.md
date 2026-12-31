@@ -37,7 +37,7 @@ Without a key nothing changes: no scope, no extra process. Only the app's own ja
 - **Running out of memory ends the whole app.** Exit status 137 (or 143) on Debian, Ubuntu and Fedora, no process left
   in the scope, on Fedora with `systemd-oomd` running as well. With `OOMPolicy=kill` the status was 137; without it 143
   on Debian and Fedora, the same teardown with a different status, so the policy makes the status predictable. The user
-  journal names the cause ("killed by the OOM killer"), which appjail can point to when a jail ends with 137.
+  journal names the cause ("killed by the OOM killer"); appjail returns the status and does not guess at it.
 - **`MemorySwapMax=0`.** Otherwise the limit counts only resident memory and an app can push the rest into swap and
   slow the whole host. The limit then means what it says.
 - **No user session, no limits.** Without `XDG_RUNTIME_DIR` and the session bus (a cron job, a bare `su`)

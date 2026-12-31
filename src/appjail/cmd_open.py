@@ -5,8 +5,9 @@
 
 Each file is bound alone (read-only unless --rw) for that run, like `run --file`; a link is checked against the app's
 `schemes` and passed on as one argument, or, when the app is already running and only links were given, written to its
-relay (relay.py), so the running app receives it. A file cannot be: it is bound when a jail starts. The desktop may name a local file by its path or as a `file:` URL. The menu has
-no terminal, so a refusal is also shown as a notification when notify-send exists.
+relay (relay.py), so the running app receives it. A file cannot be: it is bound when a jail starts. The desktop may name a
+local file by its path or as a `file:` URL. The menu has no terminal, so a refusal is also shown as a notification when
+notify-send exists.
 """
 
 import contextlib

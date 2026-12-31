@@ -15,7 +15,6 @@ window at all can be given `display = none`, chosen by you, never inferred. The 
 default audio mode; `audio_mode = pulse`, which you have to choose, always includes it.
 
 **Consequences.** Installing a media or Electron app takes one more option. A missing grant fails visibly (no sound,
-slow rendering) and is fixed with `perms APP --allow ...`; an unneeded grant fails silently. Apps installed before the
-change keep the grants recorded in their manifests.
+slow rendering) and is fixed with `perms APP --allow ...`; an unneeded grant fails silently.
 
 **Revisit when** the audio defaults change.

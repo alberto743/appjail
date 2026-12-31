@@ -1,7 +1,9 @@
 # Flatpak compared
 
 *Decision on [the project](index.md). Facts as read in Flatpak 1.18's documentation and in the `main` branch of its
-source in November 2026; check them before relying on them. Flatpak was not installed or run.*
+source in November 2026, and compared on 2026-12-30 with the notes of 1.19.4 and the subjects of the commits to
+`common/` since then: none of them touches a fact below. Check them before relying on them. Flatpak was not installed
+or run.*
 
 **Context.** Flatpak and appjail both confine desktop apps with bubblewrap, and appjail follows Flatpak's choices where
 they fit (the [seccomp](../isolation/seccomp.md) deny list, `xdg-dbus-proxy`, the [portal

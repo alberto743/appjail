@@ -35,6 +35,7 @@ adds `io_uring` and, unless the app has `userns`, the refusal of nested namespac
 | `ptrace`, `process_vm_readv`, `process_vm_writev` | `EPERM` | reading and changing the memory of other processes; `ptrace` is lifted by the `devel` permission |
 | `name_to_handle_at`, `open_by_handle_at` | `EPERM` | opening files by handle, which bypasses the paths a mount namespace controls |
 | memory-policy calls (`mbind`, `set_mempolicy`, `migrate_pages`, `move_pages`, ...) | `EPERM` | as in Flatpak: rarely needed, a source of bugs |
+| obsolete calls (`uselib`, `_sysctl`, `nfsservctl`, `lookup_dcookie`) | `EPERM` | no current program needs them |
 | `ioctl` with `TIOCSTI` or `TIOCLINUX` | `EPERM` | pushing characters into a terminal's input, which runs commands in the shell the app was started from (`TIOCLINUX` does the same on a virtual console: CVE-2023-28100) |
 | `socket` and `socketpair` of any family other than unix, IPv4, IPv6 and netlink | `EAFNOSUPPORT` | Bluetooth, packet, vsock, TIPC, crypto (`AF_ALG`) and other families: rarely needed by desktop apps, a steady source of kernel bugs |
 | `personality` other than the default and the query | `EPERM` | switching personality can turn off address-space randomization or make data executable for the programs the app starts; `devel` also allows the value that turns randomization off, which `gdb` asks for |
@@ -55,7 +56,7 @@ than x86-64 appjail refuses to start an app at all rather than run it unfiltered
 - [bubblewrap](bubblewrap.md) loads the filter; appjail passes it as an in-memory file, or, behind `pasta`, which closes
   inherited descriptors, as a private temporary file opened inside the network namespace.
 - The `userns` permission removes exactly the namespace rows of the table; everything else stays. The `devel` permission
-  removes the `ptrace` row and adds one `personality` value, and nothing else: `perf_event_open` stays refused, because
+  allows `ptrace` and one more `personality` value, and nothing else: `perf_event_open` stays refused, because
   it cannot work in the jail ([debugging](../../decisions/isolation/debugging.md)).
 - [Landlock](landlock.md) is the other kernel restriction appjail adds: seccomp filters *calls*, Landlock filters
   *access to objects*.

@@ -4,9 +4,10 @@
 """Open an issue when a supported system has a newer release (run by check-platforms.yml, monthly).
 
 Compares what the project targets (Debian, Ubuntu and Fedora from the guest images of tests/vm/guest.sh; the workflows run
-on `ubuntu-latest`, which names no release) with endoflife.date (https://endoflife.date/docs/api/v1/): the current Debian stable, the newest
-Ubuntu LTS and the newest Fedora. It only reports: moving to a new release is a decision (support matrix, CI, docs). The API answer is parsed as
-JSON and never executed; text that reaches an issue is reduced to a safe alphabet. Stdlib only; `gh` comes from the runner.
+on `ubuntu-latest`, which names no release) with endoflife.date (https://endoflife.date/docs/api/v1/): the current Debian
+stable, the newest Ubuntu LTS and the newest Fedora. It only reports: moving to a new release is a decision (support
+matrix, CI, docs). The API answer is parsed as JSON and never executed; text that reaches an issue is reduced to a safe
+alphabet. Stdlib only; `gh` comes from the runner.
 """
 
 import datetime
@@ -58,7 +59,7 @@ def targets(guest_sh):
     m = re.search(r"debian-(\d+)-genericcloud", guest_sh)
     if m:
         out["debian"] = m.group(1)
-    m = re.search(r"^#\s*ubuntu:\s*Ubuntu (\d+\.\d+) \(", guest_sh, re.M)  # the guest's header comment
+    m = re.search(r"^#\s*ubuntu\s+\d+\s+Ubuntu (\d+\.\d+) \(", guest_sh, re.M)  # its row in the header's table
     if m:
         out["ubuntu"] = m.group(1)
     m = re.search(r"/fedora/linux/releases/(\d+)/", guest_sh)

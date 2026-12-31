@@ -42,7 +42,8 @@ from a repository whose owner id changed is blocked: the name now belongs to som
   `update` leaves it alone).
 - Among the assets, only files ending in `.AppImage` whose download address is under that repository's own releases are
   considered. Files for other architectures are excluded by name (`aarch64`, `armhf`, `i686`, ...), and names that say
-  `x86_64` or `amd64` win over names that say nothing. If several remain, you choose; if none, the install stops.
+  `x86_64`, `x86-64`, `amd64` or `x64` win over names that say nothing. If several remain, you choose; if none, the
+  install stops.
 - appjail derives a pattern from the chosen file name, replacing the version with `*`, and records it as
   `asset_pattern`, so later updates pick the same file.
 - GitHub's per-asset **digest** (a SHA-256 computed by GitHub when the file was uploaded) is read and, when there is

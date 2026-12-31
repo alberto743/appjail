@@ -455,24 +455,13 @@ def test_an_unreadable_registry_leaves_the_built_in_and_is_never_overwritten():
     assert (indexstore.base() / "sources.json").read_text() == "{"
 
 
-def test_a_source_added_under_the_built_ins_name_before_it_was_one_is_skipped_until_removed(monkeypatch):
-    # what an appjail before 0.3 left: a source registered as appjail-db, its catalog in the built-in's directory
-    indexstore.install(DB, catalog.dumps(cat(("custom", "not the built-in's", ""))), NOW)
+def test_an_entry_under_the_built_ins_name_is_malformed_and_leaves_the_built_in_alone():
+    indexstore.install(DB, catalog.dumps(BASE), NOW)
     spec = {"kind": "url", "location": "https://x.org/a"}
     (indexstore.base() / "sources.json").write_text(json.dumps({"sources": {DB: spec}}))
-    problem = indexstore.problems()[0]
-    assert f"`appjail index remove {DB}` drops it" in problem and "(https://x.org/a)" in problem
-    assert DB not in indexstore.sources() and indexstore.loaded() == []  # its catalog is not served as the built-in's
-    with pytest.raises(IndexProblem, match="no local index"):
-        index.search(["custom"])
-    with monkeypatch.context() as patch:  # its catalogs cannot be removed: they must not become the built-in's
-        patch.setattr(store, "remove_tree", lambda path, strict=False: (_ for _ in ()).throw(OSError("in use")))
-        with pytest.raises(OSError, match="in use"):
-            indexstore.unregister(DB)
-    assert DB not in indexstore.sources() and indexstore.loaded() == []
+    assert "is malformed" in indexstore.problems()[0] and indexstore.sources()[DB].kind == "repo"
     indexstore.unregister(DB)
-    assert indexstore.problems() == [] and indexstore.load(DB) is None  # gone: the next update fetches the built-in
-    assert DB in indexstore.sources()
+    assert indexstore.problems() == [] and indexstore.load(DB).revision == C1  # the built-in's catalog stays
     with pytest.raises(IndexProblem, match="cannot be removed"):
         indexstore.unregister(DB)
 
@@ -493,7 +482,6 @@ def test_a_source_name_cannot_take_a_file_name_of_the_index(name):
 
 
 def test_changes_to_the_index_wait_for_each_other(monkeypatch):
-    from appjail import store
     monkeypatch.setattr(store, "LOCK_TIMEOUT", 0.1)
     with store.index_lock():
         with pytest.raises(store.StoreBusy, match="working on the index"):

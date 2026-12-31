@@ -144,9 +144,8 @@ def locate_fs(path):
 def check_tree(root):
     """Validate an extracted tree and make it safe to handle. Never follows symlinks.
 
-    Only regular files, directories and symlinks are allowed. Set-id and sticky bits are
-    cleared, files are made readable by their owner (the tree is hashed and mounted) and directories owner-accessible so the
-    tree can always be removed.
+    Only regular files, directories and symlinks are allowed. Set-id and sticky bits are cleared, files are made readable
+    by their owner (the tree is hashed and mounted) and directories owner-accessible, so the tree can always be removed.
     Sizes are apparent sizes, so sparse files cannot hide a huge tree. The root itself must be a real directory: the
     image's own runtime can name the output, and a symlink there would send every chmod below to its target.
     Returns (entries, bytes).

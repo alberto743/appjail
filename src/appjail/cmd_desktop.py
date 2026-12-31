@@ -57,6 +57,9 @@ def show_file_types(name, console):
         console.kv("Links", ", ".join(s + (" *" if s in linked else "") for s in registrable) or "none")
         if missing:
             console.kv("", f"granted but not declared by the app: {', '.join(missing)}")
+        stale = [s for s in linked if s not in registrable]
+        if stale:
+            console.kv("", f"still registered, but not offered any more: {', '.join(stale)}")
 
 
 def _select(console, declared, args, current, yes):

@@ -11,7 +11,6 @@ reviews:
     enabled: true
     drafts: false
   path_filters:
-    - "!coderabbit-review/**"
     - "!site/**"
     - "!vm/**"
     - "!src/appjail/gui/drawn.zip"
