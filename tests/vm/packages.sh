@@ -2,17 +2,36 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-# The package names of packages.txt, one per line, without comments. GUEST=debian-pulse also gets PulseAudio proper, which
-# provision.sh makes the host's sound server (PipeWire's units masked); pipewire-pulse stays installed there for the private
-# graph. The *-compositors guests also get packages-compositors.txt, without hyprland on Debian (it is in backports:
-# provision.sh). The fedora guests get the Fedora names of packages-fedora.map instead of the Debian ones.
+# Print the packages a guest needs (GUEST, see guest.sh), one name per line: those of packages.txt, and
+#   *-compositors: those of packages-compositors.txt too; not hyprland on Debian, where it is in backports (provision.sh);
+#   debian-pulse: PulseAudio proper too, which provision.sh makes the host's sound server; pipewire-pulse stays installed
+#     for the private graph;
+#   fedora*: the Fedora names of packages-fedora.map instead of the Debian ones.
 here=$(dirname "$0")
-{
-	cat "$here/packages.txt"
-	case "${GUEST:-}" in *-compositors) cat "$here/packages-compositors.txt" ;; esac
-} | sed 's/#.*//' | tr -s ' \t' '\n\n' | grep -v '^$' \
-	| if [ "${GUEST:-}" = debian-pulse ]; then sed 's/^pipewire-pulse$/pipewire-pulse\npulseaudio/'; else cat; fi \
-	| if [ "${GUEST:-}" = debian-compositors ]; then grep -v '^hyprland$'; else cat; fi \
-	| case "${GUEST:-}" in fedora*) awk -v map="$here/packages-fedora.map" '
-		BEGIN { while ((getline l < map) > 0) { sub(/#.*/, "", l); n = split(l, f, " "); if (n) { m[f[1]] = 1; v = ""; for (i = 2; i <= n; i++) v = v " " f[i]; r[f[1]] = v } } }
-		{ if ($0 in m) { n = split(r[$0], f, " "); for (i = 1; i <= n; i++) print f[i] } else print }' ;; *) cat ;; esac
+guest=${GUEST:-}
+
+listed() {  # the names in the lists, without comments
+	{
+		cat "$here/packages.txt"
+		case $guest in *-compositors) cat "$here/packages-compositors.txt" ;; esac
+	} | sed 's/#.*//' | tr -s ' \t' '\n\n' | grep -v '^$'
+}
+
+fedora_names() {  # each line of the map: a Debian name, then the Fedora names that replace it (none: leave it out)
+	awk -v map="$here/packages-fedora.map" '
+		BEGIN {
+			while ((getline line < map) > 0) {
+				sub(/#.*/, "", line)
+				if (split(line, field, " ")) { name = field[1]; sub(/^[ \t]*[^ \t]+/, "", line); mapped[name] = line }
+			}
+		}
+		$0 in mapped { n = split(mapped[$0], field, " "); for (i = 1; i <= n; i++) print field[i]; next }
+		{ print }'
+}
+
+case $guest in
+debian-pulse) listed | sed 's/^pipewire-pulse$/pipewire-pulse\npulseaudio/' ;;
+debian-compositors) listed | grep -v '^hyprland$' ;;
+fedora*) listed | fedora_names ;;
+*) listed ;;
+esac

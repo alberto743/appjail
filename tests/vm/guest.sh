@@ -2,16 +2,19 @@
 # SPDX-FileCopyrightText: 2026 Alberto P
 # SPDX-License-Identifier: MPL-2.0
 
-# Sourced by the other scripts: which guest they work on and where its files are. GUEST=debian (default), ubuntu,
-# debian-pulse, debian-compositors, ubuntu-compositors, fedora or fedora-compositors; they can run side by side (own overlay, key, ssh port, console log
-# under vm/<guest>/).
-#   debian: Debian 13, the reference guest, ssh on 127.0.0.1:2222
-#   ubuntu: Ubuntu 26.04 (resolute), the runner's operating system, ssh on 127.0.0.1:2223
-#   debian-pulse: Debian 13 with PulseAudio proper instead of pipewire-pulse (packages.sh), for tests/test_pulseaudio.py; it
-#     uses the image downloaded for debian, ssh on 127.0.0.1:2224
-#   fedora: Fedora 45, the third supported system, ssh on 127.0.0.1:2227; SELinux stays enforcing
-#   debian-compositors, ubuntu-compositors, fedora-compositors: the base guest plus the Wayland compositors the distribution
-#     packages (packages-compositors.txt), for tests/compositors/; same image as the base, ssh on 127.0.0.1:2225, :2226 and :2228
+# Sourced by the other scripts: which guest they work on (GUEST, default debian) and where its files are. Each guest has its
+# own overlay disk, key, ssh port and console log under vm/<guest>/, so they can run side by side.
+#
+#   GUEST               port  what it is
+#   debian              2222  Debian 13, the reference guest
+#   ubuntu              2223  Ubuntu 26.04 (resolute), the runner's operating system
+#   fedora              2227  Fedora 45, the third supported system; SELinux stays enforcing
+#   debian-pulse        2224  Debian 13 with PulseAudio proper instead of pipewire-pulse, for tests/test_pulseaudio.py
+#   debian-compositors  2225  the base guest plus the Wayland compositors its distribution packages
+#   ubuntu-compositors  2226    (packages-compositors.txt), for tests/compositors/
+#   fedora-compositors  2228
+#
+# ssh listens on 127.0.0.1 only. A variant uses the image downloaded for its base.
 here=$(cd "$(dirname "$0")" && pwd)
 GUEST=${GUEST:-debian}
 vm_root=${VM_DIR:-$here/../../vm}
@@ -35,7 +38,10 @@ fedora|fedora-compositors)  # the images are numbered by build, so the release i
 	sums=Fedora-Cloud-45-1.4-x86_64-CHECKSUM sumtool=sha256sum
 	port=2227 cloud_kernel=none kernel_pkg=
 	if [ "$GUEST" = fedora-compositors ]; then port=2228; fi ;;
-*) echo "GUEST must be debian, ubuntu, fedora, debian-pulse, debian-compositors, ubuntu-compositors or fedora-compositors" >&2; exit 2 ;;
+*)
+	echo "GUEST must be debian, ubuntu, fedora, debian-pulse, debian-compositors, ubuntu-compositors" \
+		"or fedora-compositors" >&2
+	exit 2 ;;
 esac
 mem_mib=4096  # the guest's memory (start.sh); test-guests.sh counts it before running guests in parallel
 provision_stamp() {  # what provision.sh installed from: written in the guest when it ends, compared by test-guests.sh
