@@ -59,7 +59,7 @@ def targets(guest_sh):
     m = re.search(r"debian-(\d+)-genericcloud", guest_sh)
     if m:
         out["debian"] = m.group(1)
-    m = re.search(r"^#\s*ubuntu:\s*Ubuntu (\d+\.\d+) \(", guest_sh, re.M)  # the guest's header comment
+    m = re.search(r"^#\s*ubuntu\s+\d+\s+Ubuntu (\d+\.\d+) \(", guest_sh, re.M)  # its row in the header's table
     if m:
         out["ubuntu"] = m.group(1)
     m = re.search(r"/fedora/linux/releases/(\d+)/", guest_sh)
