@@ -87,7 +87,7 @@ events.</figcaption>
 ## The pages
 
 1. **[Wayland](wayland.md)**: the display protocol, its privileged interfaces, and the proxy that hides them from the
-   app.
+   app ([its limits and exceptions](wayland.md#limits)).
 2. **[X11 and the private Xwayland](xwayland.md)**: why the host's X server is never shared, and how X11-only apps get a
    server of their own.
 3. **[D-Bus and the filtering proxy](dbus.md)**: the session bus, why names alone are not enough, confined services,
