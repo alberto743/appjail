@@ -9,10 +9,14 @@ updates:
       prefix: ci
   # The release tooling (.github/requirements-build.txt) and the documentation tooling (.github/requirements-docs.txt) are
   # pinned by version and hash, and the linter (.github/requirements-ruff.txt) pinned by version; Dependabot proposes new
-  # versions (with their hashes where there are any), to be reviewed like any dependency.
+  # versions (with their hashes where there are any), to be reviewed like any dependency. zensical requires one exact
+  # version of zensical-ui, so the two move together.
   - package-ecosystem: pip
     directory: /.github
     schedule:
       interval: weekly
     commit-message:
       prefix: ci
+    groups:
+      zensical:
+        patterns: ["zensical*"]
