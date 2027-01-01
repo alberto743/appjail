@@ -30,8 +30,8 @@ Each new feature had added instances of the same classes.
   as accepted choices, and leaves out generated material (`site/`, `vm/`).
 - The maintainer's changes are reviewed in the replay repository before they are merged. On the public repository the
   reviewer sees only pull requests, which there come from contributors and from automation.
-- A review by the agent that wrote the change does not replace this one: several such reviews of the whole project, and
-  suites passing on every guest, came before the 418 findings.
+- The author of a change, agent or not, reviews it with the same blind spots that wrote it, and the author's tests share
+  them. Neither the author's own review nor a passing suite replaces this one.
 - Fixes are reviewed again, since they bring findings of their own. The review of a change stops when no major finding
   is open and each minor one is fixed, documented as a limit, or declined with its reason.
 - A feature is reviewed before the next one starts, so that a class of defect is met once and not in every feature.

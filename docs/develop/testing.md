@@ -317,26 +317,26 @@ new or changed test follows these rules:
 - **Skip only for what is missing** (a tool, a device, a kernel feature), with the reason. A skip on a symptom matches
   the one known signature and nothing wider.
 - **Wait for a condition, with a deadline.** Use `helpers.wait_for`, not a sleep that is usually long enough. A fixed
-  wait is right only when it is the window being observed ("nothing reconnects within 3 s"). Every read, FIFO open and
+  wait is right only when it is the window being observed ("nothing reconnects for a while"). Every read, FIFO open and
   `join` that can block has a limit.
 - **Leave nothing behind, also on failure.** Processes, mounts, descriptors, environment variables, the umask and the
   working directory are restored in a fixture or a `finally`; end only what the test started.
 - **Depend on nothing of the machine:** its uid, groups, locale, load, free ports, or other processes and their names.
   Text below `/proc` is read with `errors="replace"` (`tests/test_rules.py` checks it).
 
-**An intermittent failure is a defect until its cause is known.** Several were real races in appjail, not in the test.
-Reproduce it in the guest under load (busy processes on every CPU, the test repeated 20 times or more), read the log of
-the failing run, and fix the cause; then repeat the same loaded runs. A longer wait or a retry is a fix only when the
-cause is known to be outside appjail, and the commit message says what it is.
+**An intermittent failure is a defect until its cause is known.** It can be a real race in appjail, not in the test.
+Keep the guest busy and repeat the test until the failure shows, read the log of the failing run, and fix the cause.
+Then repeat the test under the same load for long enough that the old failure would have shown. A longer wait or a retry
+is a fix only when the cause is known to be outside appjail, and the commit message says what it is.
 
 ### The mutation run
 
-At each minor release, look for behavior that no test holds. In a copy of the tree in the guest, inject one fault at a
-time (a comparison turned round, a limit off by one, a condition removed, an error ignored) into the modules that decide
-or parse: the policy modules, the parsers of untrusted data, the state changes in `install.py`, `updater.py` and
-`indexstore.py`, and the data modules of the window. Run the unit suite for each. A fault that no test notices gets a
-test, or a reason why it changes nothing. No tool for it is kept in the repository; the first run (November 2026) is
-described in commit `a4bdd74`.
+A passing suite says that the tests agree with the code, not that they would notice a mistake in it. So at each minor
+release, look for behavior that no test holds. In a copy of the tree in the guest, inject one fault at a time (a
+comparison turned round, a limit moved, a condition removed, an error ignored) and run the unit suite. Start with the
+modules where a silent mistake costs most: those that decide what is allowed, parse untrusted data or change saved
+state. A fault that no test notices gets a test, or a reason why it changes nothing. No tool for it is kept in the
+repository.
 
 ## Test conventions
 
