@@ -31,6 +31,18 @@ Open work, its status and what unblocks it are in the table of `docs/decisions/d
 ## Code
 The code layout, the rules the code relies on and walk-throughs of `add`, `run` and `update` are in `docs/develop/architecture.md` and `docs/develop/source-tour.md`. In short: `cli.py` is only the parser and the command table (new commands go in `cmd_<name>.py`); untrusted work runs in a jail built by `jail.py` or `runtimejail.py`; policy modules (`grants.py`, `valid.py`, `manifest.py`) do no I/O; every line printed goes through `console.Console`; every write uses `store.atomic_write` or `store.staging`. The GUI (`gui/`) runs the CLI and never reimplements a command or adds `--yes`.
 
+The defects that came back in feature after feature, each a rule in the table of `docs/develop/source-tour.md` ("Rules the code relies on"; read it before changing `src/`):
+- Saved state: read, change and write back under the lock (`store.app_lock`, `store.index_lock`); after a confirmation or a download read it again and stop if it changed. One write commits a change to several files.
+- Checks fail closed: an error, a timeout or an unreadable answer refuses. Text from `/proc` is never decoded strictly.
+- Resolve a path before normalizing it; never pass display text on as data.
+- Every wait has an upper bound (except the wait for the app the user runs), and every error path releases the descriptors, processes and threads it took.
+- A saved value that is refused now still loads, so that `perms` can remove it.
+- A sentence that promises something names its exceptions.
+
+When a defect is found, look for the same class everywhere (`src/`, `native/`, `tests/`, the hook) and fix all of it; a new class becomes a row of that table, with a check in `tests/test_rules.py` where a test can find it.
+
+Review: your own review and a passing suite do not replace the independent review (`docs/decisions/project/code-review.md`). When a feature is complete, and before it is merged or another one starts, tell the user it is ready for that review; the user starts it. Fixes are reviewed again, until no major finding is open and each minor one is fixed, documented as a limit or declined with its reason.
+
 ## Testing environment
 The guests, the scripts, the opt-in suites, the coverage and the known CI behavior are in `docs/develop/testing.md`. The rules for Claude:
 - Everything that runs software runs in the qemu-kvm guest (see Hard rules). Change guest requirements in `tests/vm/packages.txt` (Fedora names in `tests/vm/packages-fedora.map`), never ad hoc in the guest. Keep images, disks and scripts under this directory or the scratchpad, never in the user's home.
@@ -38,6 +50,7 @@ The guests, the scripts, the opt-in suites, the coverage and the known CI behavi
 - Approved test AppImages (guest only; anything else needs a new approval): `AppImage/appimagetool`, `AppImage/AppImageKit`, `skyjake/lagrange` (the GUI test app), `pkgforge-dev/htop-AppImage` and `pkgforge-dev/Galculator-AppImage` (DwarFS), `ImageMagick/ImageMagick` (X11-only), `mhx/dwarfs` universal-small and `cli/cli` gh tarball (pinned tools), `laurent22/joplin` and `obsidianmd/obsidian-releases` (Electron apps with `joplin://` and `obsidian://` handlers, for the URL-handler checks; Obsidian's single-instance check works, Joplin's does not). `hluk/CopyQ` cannot run in the Debian 13 guest (glibc 2.43 needed). `cli/cli` is also the repository for API metadata checks. `alberto743/appjail-db` (`catalog.json`, ~1.5 MB text) is approved for the index e2e test. The docs tooling of `.github/requirements-docs.txt` is approved for the guest, and with the ruff of `.github/requirements-ruff.txt` and the `debian:13-slim` base image for the podman tooling container (`tests/container/run.sh`).
 - GitHub limit: 60 unauthenticated requests per hour, shared by every run from the guest. Check `https://api.github.com/rate_limit` (free) before an e2e run and run one group at a time.
 - Before a milestone commit, run the full suite on Debian: `tests/vm/test.sh`. Before any push, run it on every guest: also `GUEST=ubuntu tests/vm/test.sh` and `GUEST=fedora tests/vm/test.sh`, or all three with `tests/vm/test-guests.sh` (it also starts, provisions and, with the user's consent, creates the guests), plus the compositor guests when the change touches what they measure. A pass on Debian is not a pass for the push. `tests/test_lint.py` (ruff) must stay clean.
+- Writing a test: follow "Writing a test" in `docs/develop/testing.md`. See it fail first, wait for a condition and not a fixed time, leave nothing behind on failure. An intermittent failure is a defect until its cause is known: reproduce it under load before touching the test.
 - A documentation-only commit (it changes only `docs/`, Markdown files outside `src/` and `tests/`, or `zensical.toml`; not `docs/reference/policy.md`, which is generated from the source) needs no guest suite: `tests/container/run.sh build` and `tests/container/run.sh check` instead (or, without the container, `tests/vm/docs.sh` and `tests/vm/test.sh tests/test_docs.py tests/test_reuse.py` on one guest). A push whose batch includes any other commit still needs every guest.
 
 ## CI

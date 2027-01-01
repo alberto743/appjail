@@ -304,6 +304,40 @@ window's look changes, take them again and replace those in `docs/assets/screens
   then downloads the small signature files it found and tells their formats apart (minisign, GPG, other).
 - What is not verified yet is listed in [Deferred and planned work](../decisions/deferred.md#not-yet-verified).
 
+## Writing a test
+
+The [automated review](../decisions/project/code-review.md) found the same few defects in the tests again and again. A
+new or changed test follows these rules:
+
+- **See it fail first.** Run it against the code without the change, or with the behavior broken on purpose, and check
+  that it fails for the reason it names. A test that was never seen failing may be testing nothing.
+- **Check the effect, not a stand-in for it.** Compare with a value read independently of the code under test, and check
+  that a loop or a search found something before judging what it found. What could not be tried is a skip or "untested",
+  never a pass.
+- **Skip only for what is missing** (a tool, a device, a kernel feature), with the reason. A skip on a symptom matches
+  the one known signature and nothing wider.
+- **Wait for a condition, with a deadline.** Use `helpers.wait_for`, not a sleep that is usually long enough. A fixed
+  wait is right only when it is the window being observed ("nothing reconnects within 3 s"). Every read, FIFO open and
+  `join` that can block has a limit.
+- **Leave nothing behind, also on failure.** Processes, mounts, descriptors, environment variables, the umask and the
+  working directory are restored in a fixture or a `finally`; end only what the test started.
+- **Depend on nothing of the machine:** its uid, groups, locale, load, free ports, or other processes and their names.
+  Text below `/proc` is read with `errors="replace"` (`tests/test_rules.py` checks it).
+
+**An intermittent failure is a defect until its cause is known.** Several were real races in appjail, not in the test.
+Reproduce it in the guest under load (busy processes on every CPU, the test repeated 20 times or more), read the log of
+the failing run, and fix the cause; then repeat the same loaded runs. A longer wait or a retry is a fix only when the
+cause is known to be outside appjail, and the commit message says what it is.
+
+### The mutation run
+
+At each minor release, look for behavior that no test holds. In a copy of the tree in the guest, inject one fault at a
+time (a comparison turned round, a limit off by one, a condition removed, an error ignored) into the modules that decide
+or parse: the policy modules, the parsers of untrusted data, the state changes in `install.py`, `updater.py` and
+`indexstore.py`, and the data modules of the window. Run the unit suite for each. A fault that no test notices gets a
+test, or a reason why it changes nothing. No tool for it is kept in the repository; the first run (November 2026) is
+described in commit `a4bdd74`.
+
 ## Test conventions
 
 A test that starts a jail behind `pasta` must kill the whole process group: stopping `pasta` alone leaves the jail
@@ -319,6 +353,6 @@ fixtures and the `Services` seam: [Reading the source](source-tour.md#testing-a-
   involved; the X11 end-to-end test skips on that signature (the "Caught signal 11" message, or the client's "X
   connection to :0 broken" when the message does not reach standard error). Re-check when the runner's Xwayland changes.
 - `e2e.yml` has shown two intermittent failures whose cause was not found: the GUI test hitting its 60 s limit, and a
-  read timeout downloading a pinned tool. Rerun once before investigating.
+  read timeout downloading a pinned tool. For these two only, rerun once before investigating.
 - A test that fails only on CI is often a fixture assumption (the runner's uid is 1001, the guest's 1000): find the
   cause with a captured log before adding a workaround.

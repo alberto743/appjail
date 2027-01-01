@@ -341,7 +341,7 @@ def descendants(pid):
     for p in Path("/proc").iterdir():
         if p.name.isdigit():
             with contextlib.suppress(OSError, ValueError, IndexError):
-                stat = (p / "stat").read_text()
+                stat = (p / "stat").read_text(errors="replace")
                 kids.setdefault(int(stat.rpartition(")")[2].split()[1]), []).append(int(p.name))
     out, todo = set(), [pid]
     while todo:

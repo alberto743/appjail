@@ -19,7 +19,10 @@ job needs more. CI runs on Ubuntu only; Debian and Fedora are verified in their 
 
 ## Making a release
 
-1. Everything is merged to `main` and `ci.yml` is green there.
+1. Everything is merged to `main` and `ci.yml` is green there. Every change since the last release has had its
+   [independent review](../decisions/project/code-review.md), and its stopping rule is met. For a minor release, the
+   [mutation run](testing.md#the-mutation-run) and the recurring checks of [the open work](../decisions/deferred.md)
+   are done.
 2. Write the highlights in a file: a subject line (`appjail X.Y.Z`), an empty line, then Markdown that says what is new,
    what behaves differently and what users must do.
 3. Tag the commit with that text and push the tag (a suffix in the version makes a pre-release). The version comes from

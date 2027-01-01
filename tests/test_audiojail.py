@@ -354,7 +354,7 @@ def test_the_scanning_process_finds_its_own_socket_above_a_free_fd():
             for fd in placeholders:
                 os.close(fd)
             placeholders = []
-            assert audiomode.host_server(str(base / "s"), wait=0) == Path("/proc/self/comm").read_text().strip()
+            assert audiomode.host_server(str(base / "s"), wait=0) == Path("/proc/self/comm").read_text(errors="surrogateescape").strip()
     finally:
         for fd in placeholders:
             os.close(fd)

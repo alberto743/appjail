@@ -356,7 +356,7 @@ def rss_kib(pid):
 def test_the_daemons_are_jailed_and_nothing_outlives_the_graph(host):
     with private(host) as audio:
         kids = descendants(audio.proc.pid)
-        names = {Path(f"/proc/{k}/comm").read_text().strip() for k in kids if Path(f"/proc/{k}/comm").exists()}
+        names = {Path(f"/proc/{k}/comm").read_text(errors="replace").strip() for k in kids if Path(f"/proc/{k}/comm").exists()}
         assert {"pipewire", "wireplumber", "pipewire-pulse"} <= names
         assert sum(rss_kib(k) for k in kids) < 200 * 1024  # about 36 MiB measured
         base = audio.base
@@ -450,7 +450,7 @@ def test_a_tunnel_on_a_headset_that_is_unplugged_goes_silent_for_good(sandbox, h
 def test_the_tunnel_does_not_reconnect_after_the_hosts_pulse_server_restarts(host):
     with private(host):
         assert wait_for(lambda: any(s.get("device") == "host-mic" for s in host.streams("source-output")), SETTLE)
-        old = next(p for p in host.procs if Path(f"/proc/{p.pid}/comm").read_text().strip() == "pipewire-pulse")
+        old = next(p for p in host.procs if Path(f"/proc/{p.pid}/comm").read_text(errors="replace").strip() == "pipewire-pulse")
         old.terminate()
         old.wait(10)
         host.start("pipewire-pulse")

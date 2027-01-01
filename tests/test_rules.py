@@ -130,6 +130,68 @@ def test_proc_is_read_without_strict_decoding():
     _check(found, {}, PROC_TEXT_KNOWN)
 
 
+# The same rule in the tests and the measuring tools. There `proc` is usually a subprocess, so only a call whose path comes
+# from "/proc" counts, in the call itself or through a name of the function. Programs kept in a string are not read.
+PROC_NUMBERS_ALLOWED = {
+    ("test_devel.py", "yama_forbids_tracing"): "ptrace_scope is a number",
+    ("test_devel.py", "test_what_a_debugger_can_attach_to_follows_the_hosts_yama_setting"): "ptrace_scope is a number",
+    ("test_relay_stress.py", "children"): "task/TID/children is a list of numbers",
+    ("wlsynth.py", "cpu"): "schedstat is a list of numbers",
+}
+
+
+def _from_proc(node, names):
+    return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("/proc")
+               or isinstance(n, ast.Name) and n.id in names for n in ast.walk(node))
+
+
+def _strict_proc_reads(func_node):
+    """The calls of a function that read text below /proc with strict decoding."""
+    names = set()
+    for n in ast.walk(func_node):  # p = Path("/proc/..."), for p in Path("/proc").iterdir()
+        if isinstance(n, ast.Assign):
+            targets, value = n.targets, n.value
+        elif isinstance(n, (ast.For, ast.comprehension)):
+            targets, value = [n.target], n.iter
+        else:
+            continue
+        if _from_proc(value, ()):
+            names |= {t.id for t in targets if isinstance(t, ast.Name)}
+    out = []
+    for call in (n for n in ast.walk(func_node) if isinstance(n, ast.Call)):
+        if _name(call) == "open" and call.args:
+            path = call.args[0]
+            text = not any(isinstance(a, ast.Constant) and "b" in str(a.value) for a in call.args[1:])
+        else:
+            path = call.func
+            text = isinstance(path, ast.Attribute) and path.attr == "read_text"
+        if text and not _lenient(call) and _from_proc(path, names):
+            out.append(call)
+    return out
+
+
+def test_the_tests_read_proc_without_strict_decoding():
+    tests = ROOT / "tests"
+    found = {(path.relative_to(tests).as_posix(), func.name) for path in sorted(tests.rglob("*.py"))
+             for func in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
+             if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)) and _strict_proc_reads(func)}
+    _check(found, PROC_NUMBERS_ALLOWED, set())
+
+
+@pytest.mark.parametrize(("body", "strict"), [
+    ("Path(f'/proc/{pid}/comm').read_text()", True),
+    ("Path(f'/proc/{pid}/comm').read_text(errors='replace')", False),
+    ("p = Path('/proc/1/stat')\n    p.read_text()", True),
+    ("for p in Path('/proc').iterdir():\n        (p / 'stat').read_text()", True),
+    ("open('/proc/1/status')", True),
+    ("open('/proc/1/status', 'rb')", False),
+    ("open('/proc/1/status', errors='replace')", False),
+    ("log.read_text() == Path('/proc/1/comm').read_bytes()", False),
+    ("proc = run()\n    proc.read_text()", False)])
+def test_a_strict_read_of_proc_is_found(body, strict):
+    assert bool(_strict_proc_reads(ast.parse(f"def f():\n    {body}\n").body[0])) is strict
+
+
 # Bounded waits: a sleep on a computed value is capped with min(...), or listed with the bound that holds.
 SLEEP_ALLOWED = {
     ("relay.py:RELAY", "take"): "tokens is in [0, 1) here, so the wait is below 1 / RATE",
@@ -194,7 +256,8 @@ def test_window_threads_are_not_daemons():
     _check(found, DAEMON_ALLOWED, DAEMON_KNOWN)
 
 
-@pytest.mark.parametrize("allowed", [NORMPATH_ALLOWED, SLEEP_ALLOWED, DUMP_ALLOWED, DAEMON_ALLOWED])
+@pytest.mark.parametrize("allowed", [NORMPATH_ALLOWED, PROC_NUMBERS_ALLOWED, SLEEP_ALLOWED, DUMP_ALLOWED,
+                                     DAEMON_ALLOWED])
 def test_every_exception_has_a_reason(allowed):
     assert all(isinstance(why, str) and why for why in allowed.values())
 

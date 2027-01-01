@@ -565,7 +565,7 @@ WLPROXY = Path(__file__).resolve().parents[2] / "src" / "appjail" / "wlproxy.py"
 
 def proc_cpu(pid):
     """Seconds of CPU a process used so far (utime + stime of /proc/PID/stat)."""
-    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    fields = Path(f"/proc/{pid}/stat").read_text(errors="replace").rsplit(")", 1)[1].split()
     return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
 
 

@@ -642,7 +642,7 @@ class ProxyProcess:
 
     def status(self, key):
         """A value of /proc/PID/status in KiB (VmRSS, VmHWM)."""
-        for line in Path(f"/proc/{self.proc.pid}/status").read_text().splitlines():
+        for line in Path(f"/proc/{self.proc.pid}/status").read_text(errors="replace").splitlines():
             if line.startswith(key + ":"):
                 return int(line.split()[1])
         return 0

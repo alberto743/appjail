@@ -30,6 +30,11 @@ Each new feature had added instances of the same classes.
   as accepted choices, and leaves out generated material (`site/`, `vm/`).
 - The maintainer's changes are reviewed in the replay repository before they are merged. On the public repository the
   reviewer sees only pull requests, which there come from contributors and from automation.
+- A review by the agent that wrote the change does not replace this one: several such reviews of the whole project, and
+  suites passing on every guest, came before the 418 findings.
+- Fixes are reviewed again, since they bring findings of their own. The review of a change stops when no major finding
+  is open and each minor one is fixed, documented as a limit, or declined with its reason.
+- A feature is reviewed before the next one starts, so that a class of defect is met once and not in every feature.
 - What came of a finding is recorded in its pull request and in the message of the commit that fixes it. The findings
   of the history review and their verdicts were kept in the tree while they were worked on; they were removed when all
   were closed, and are in `coderabbit-review/` at commit `4b6bdf1`.

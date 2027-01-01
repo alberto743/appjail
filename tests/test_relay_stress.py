@@ -523,8 +523,8 @@ def test_a_link_that_came_first_waits_for_the_app_to_settle(tmp_path):
     write_links(fifo, ["gemini://x/early"])
     log, when = tmp_path / "log", tmp_path / "log.when"
     assert wait_for(lambda: when.exists() and when.read_text().endswith("\n"), 30)
-    app = next(pid for pid in children(proc.pid) if Path(f"/proc/{pid}/comm").read_text() == "sleep\n")
-    born = int(Path(f"/proc/{app}/stat").read_text().rpartition(")")[2].split()[19]) / os.sysconf("SC_CLK_TCK")
+    app = next(pid for pid in children(proc.pid) if Path(f"/proc/{pid}/comm").read_text(errors="replace") == "sleep\n")
+    born = int(Path(f"/proc/{app}/stat").read_text(errors="replace").rpartition(")")[2].split()[19]) / os.sysconf("SC_CLK_TCK")
     assert float(when.read_text()) - born >= 0.98  # SETTLE in relay.RELAY is 1.0; both clocks count in hundredths
     assert log.read_text() == "gemini://x/early\n" and proc.poll() is None
 
@@ -543,14 +543,14 @@ def children(pid):
 
 def state(pid):
     try:
-        with open(f"/proc/{pid}/stat") as f:
+        with open(f"/proc/{pid}/stat", errors="replace") as f:
             return f.read().rpartition(")")[2].split()[0]
     except OSError:
         return None
 
 
 def rss_kb(pid):
-    with open(f"/proc/{pid}/status") as f:
+    with open(f"/proc/{pid}/status", errors="replace") as f:
         return next(int(line.split()[1]) for line in f if line.startswith("VmRSS"))
 
 

@@ -253,7 +253,7 @@ def test_a_terminal_that_cannot_start_leaves_no_jail_running(instance, tmp_path)
 
     def gone():
         try:
-            return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z"
+            return Path(f"/proc/{pid}/stat").read_text(errors="replace").rpartition(")")[2].split()[0] == "Z"
         except (FileNotFoundError, ProcessLookupError):
             return True
     try:
